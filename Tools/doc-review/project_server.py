@@ -40,6 +40,7 @@ def artifact_path(directory, value):
 def project_tabs(root, directory=None):
     entries = feature_state.list_features(root)
     labels = {}
+    hidden = set()
     order_file = root / 'feature-home-order.json'
     if order_file.is_file():
         order = json.loads(order_file.read_text(encoding='utf-8'))
@@ -48,13 +49,18 @@ def project_tabs(root, directory=None):
         for item in order:
             if isinstance(item, str):
                 labels.setdefault(item, item)
+            elif isinstance(item, dict) and isinstance(item.get('name'), str) and item.get('hidden') is True:
+                hidden.add(item['name'])
             elif isinstance(item, dict) and isinstance(item.get('name'), str) and isinstance(item.get('title'), str):
                 name = item['name']
                 labels.setdefault(name, f"{name} · {item['title']}")
             else:
-                raise ValueError('Home order entries must be feature names or objects with name and title')
+                raise ValueError('Home order entries must be feature names or objects with name and title or hidden')
         priorities = {name: index for index, name in enumerate(labels)}
         entries.sort(key=lambda entry: priorities.get(entry['feature'], len(order)))
+    if directory and directory.name in hidden:
+        raise ValueError('Unknown feature')
+    entries = [entry for entry in entries if entry['feature'] not in hidden]
     rows = ['# Active features', '']
     for entry in entries:
         name = Path(entry.get('feature_dir', root / entry['feature'])).name

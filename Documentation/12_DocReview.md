@@ -5,6 +5,8 @@ in the configured features directory. List feature directory names in a JSON
 array, highest priority first. A feature can also use an object such as
 `{"name": "DSE-01", "title": "Editor input and dummy reply"}` to display the
 title beside its ID. Other active features follow in last-updated order.
+Use `{"name": "RetiredFeature", "hidden": true}` to exclude a feature from
+Home and direct preview links.
 Keep the file in sync with the backlog when changing priorities or titles.
 
 `Tools/doc-review/` previews a document and its Mermaid diagrams as a tabbed page on your own

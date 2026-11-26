@@ -65,6 +65,16 @@ class ProjectPreviewTests(unittest.TestCase):
         handler.project_tabs = project_server.project_tabs(self.root)
         self.assertNotEqual(before, handler._topology())
 
+    def test_hidden_feature_is_omitted_from_home(self):
+        (self.root / 'feature-home-order.json').write_text(
+            json.dumps([{'name': 'Beta', 'hidden': True}])
+        )
+        home = project_server.project_tabs(self.root)[0]['content']
+        self.assertIn('Alpha', home)
+        self.assertNotIn('Beta', home)
+        with self.assertRaisesRegex(ValueError, 'Unknown feature'):
+            project_server.project_tabs(self.root, self.root / 'Beta')
+
     def test_milestoneReportTabInsertedAfterPlanBeforeFixedTabs(self):
         directory = self.root / 'Alpha'
         (directory / 'V0Summary.md').write_text('# V0 Summary\nDone.')
