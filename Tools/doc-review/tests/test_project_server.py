@@ -38,6 +38,32 @@ class ProjectPreviewTests(unittest.TestCase):
         self.assertEqual(tabs[2]['file'], 'Design.md')
         self.assertIn('Pending generation', tabs[3]['content'])
 
+    def test_home_order_keeps_unlisted_features_in_recency_order(self):
+        for name in ('Gamma', 'Closed'):
+            project_server.feature_state.create_state(self.root / name, name)
+        closed = project_server.feature_state.load_state(self.root / 'Closed')
+        closed['status'] = 'on_hold'
+        project_server.feature_state.save_state(self.root / 'Closed', closed)
+        home = project_server.project_tabs(self.root)[0]['content']
+        self.assertLess(home.index('Gamma'), home.index('Beta'))
+        self.assertLess(home.index('Beta'), home.index('Alpha'))
+        (self.root / 'feature-home-order.json').write_text(
+            json.dumps(['Missing', 'Alpha', 'Closed'])
+        )
+        home = project_server.project_tabs(self.root)[0]['content']
+        self.assertLess(home.index('Alpha'), home.index('Gamma'))
+        self.assertLess(home.index('Gamma'), home.index('Beta'))
+        self.assertNotIn('Closed', home)
+        self.assertNotIn('Missing', home)
+
+    def test_home_order_update_changes_live_topology(self):
+        handler = object.__new__(project_server.ProjectHandler)
+        handler.project_tabs = project_server.project_tabs(self.root)
+        before = handler._topology()
+        (self.root / 'feature-home-order.json').write_text(json.dumps(['Alpha', 'Beta']))
+        handler.project_tabs = project_server.project_tabs(self.root)
+        self.assertNotEqual(before, handler._topology())
+
     def test_milestoneReportTabInsertedAfterPlanBeforeFixedTabs(self):
         directory = self.root / 'Alpha'
         (directory / 'V0Summary.md').write_text('# V0 Summary\nDone.')

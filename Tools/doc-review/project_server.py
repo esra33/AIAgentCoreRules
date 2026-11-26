@@ -39,6 +39,13 @@ def artifact_path(directory, value):
 
 def project_tabs(root, directory=None):
     entries = feature_state.list_features(root)
+    order_file = root / 'feature-home-order.json'
+    if order_file.is_file():
+        order = json.loads(order_file.read_text(encoding='utf-8'))
+        if not isinstance(order, list) or any(not isinstance(name, str) for name in order):
+            raise ValueError('feature-home-order.json must contain an array of feature directory names')
+        priorities = {name: index for index, name in reversed(list(enumerate(order)))}
+        entries.sort(key=lambda entry: priorities.get(entry['feature'], len(order)))
     rows = ['# Active features', '']
     for entry in entries:
         name = Path(entry.get('feature_dir', root / entry['feature'])).name
@@ -156,7 +163,8 @@ class ProjectHandler(view.ReviewRequestHandler):
 
     def _topology(self):
         shape = [(tab['kind'], tab['file'], str(tab['path'])) for tab in self.project_tabs]
-        return hashlib.sha256(json.dumps(shape).encode()).hexdigest()
+        home = self.project_tabs[0]['content']
+        return hashlib.sha256(json.dumps([shape, home]).encode()).hexdigest()
 
     def do_POST(self):
         try:

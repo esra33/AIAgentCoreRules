@@ -1,5 +1,10 @@
 # Doc Review Tool
 
+Project Home can prioritize features using an optional `feature-home-order.json`
+in the configured features directory. List feature directory names in a JSON
+array, highest priority first. Other active features follow in last-updated
+order. Keep the file in sync with the backlog when changing priorities.
+
 `Tools/doc-review/` previews a document and its Mermaid diagrams as a tabbed page on your own
 machine and lets you comment on them before anything is published. Comments are stored next to
 the doc, and the agent reads and answers them from the command line. Everything stays local:
