@@ -48,13 +48,14 @@ class ProjectPreviewTests(unittest.TestCase):
         self.assertLess(home.index('Gamma'), home.index('Beta'))
         self.assertLess(home.index('Beta'), home.index('Alpha'))
         (self.root / 'feature-home-order.json').write_text(
-            json.dumps(['Missing', 'Alpha', 'Closed'])
+            json.dumps(['Missing', {'name': 'Alpha', 'title': 'Input & reply'}, 'Closed'])
         )
         home = project_server.project_tabs(self.root)[0]['content']
         self.assertLess(home.index('Alpha'), home.index('Gamma'))
         self.assertLess(home.index('Gamma'), home.index('Beta'))
         self.assertNotIn('Closed', home)
         self.assertNotIn('Missing', home)
+        self.assertIn('href="?feature=Alpha">Alpha · Input &amp; reply</a>', home)
 
     def test_home_order_update_changes_live_topology(self):
         handler = object.__new__(project_server.ProjectHandler)
