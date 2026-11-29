@@ -1,18 +1,19 @@
-# doc-review
+# Feature tracker server
 
-The public CLI controls the local review servers. Document comments, rendering,
-and PR note exchange run through the review UI or agent workflows.
+The engineer-facing CLI starts and manages the project feature tracker server:
 
 ```bash
-bash Tools/tools.sh documents doc-review preview start --project .
-bash Tools/tools.sh documents doc-review preview status --project .
-bash Tools/tools.sh documents doc-review preview list
-bash Tools/tools.sh documents doc-review preview stop --project .
-bash Tools/tools.sh documents doc-review servers --json
-bash Tools/tools.sh documents doc-review stop --port 8765
+bash Tools/tools.sh feature-tracker start --project .
+bash Tools/tools.sh feature-tracker status --project .
+bash Tools/tools.sh feature-tracker list
+bash Tools/tools.sh feature-tracker stop --project .
 ```
 
-`preview` manages persistent project feature previews. `servers` lists live
-standalone review servers, and `stop` stops a standalone review server. The
-underlying review tool remains available by direct path to skills and the UI;
-see `Documentation/12_DocReview.md` for its review model.
+`list` shows active project feature servers. `stop` accepts a PID or URL from
+`list`, or `--project DIR` to stop that project's managed server. The server
+provides document and diagram review within the feature tracker UI.
+
+The lower-level `doc_review.py` commands for standalone document review and
+comment handling remain available to skills and the UI by direct path. Existing
+`preview-control.sh` calls remain compatible. See
+`Documentation/12_DocReview.md` for the review model.

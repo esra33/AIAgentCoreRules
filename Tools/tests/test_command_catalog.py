@@ -18,32 +18,36 @@ class CommandCatalogTests(unittest.TestCase):
         self.assertIn(rows, help_text)
         self.assertIn(rows, readme)
         for retired in ("unity", "unitysource", "cslint", "feature-state", "link-diagram-tasks",
-                        "session-lifecycle", "session-support", "mermaid-preview",
+                        "session-lifecycle", "session-support", "mermaid-preview", "doc-review",
                         "migrate-phase-reports", "backfill-diagrams"):
             self.assertNotIn(retired, rows)
         for domain, method, kind, target, *_ in command_catalog.ROUTES:
             route = subprocess.check_output([sys.executable, "-B", str(TOOLS / "command_catalog.py"),
-                                             "route", domain, method,
-                                             "preview" if method == "doc-review" else ""], text=True).strip()
+                                             "route", method], text=True).strip()
             self.assertEqual(route, kind + "\t" + target)
+        self.assertNotIn("<domain>", help_text)
 
-    def test_public_dispatch_rejects_internal_methods_and_review_subcommands(self):
+    def test_flat_dispatch_accepts_feature_tracker_and_rejects_categories(self):
+        result = subprocess.run(["bash", str(TOOLS / "tools.sh"), "feature-tracker", "list"],
+                                capture_output=True, text=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        help_text = subprocess.check_output(["bash", str(TOOLS / "tools.sh"),
+                                             "feature-tracker", "-h"], text=True)
+        for action in ("start", "stop", "status", "list"):
+            self.assertIn(action, help_text)
         for arguments in (("features", "feature-state", "list"),
                           ("sessions", "session-support", "history"),
                           ("code", "unity", "index", "status"),
-                          ("code", "unitysource", "status"),
-                          ("code", "cslint", "-h"),
-                          ("documents", "doc-review", "comments", "Doc.md"),
-                          ("documents", "doc-review", "serve", "Doc.md")):
+                          ("code", "code-graph", "status"),
+                          ("documents", "feature-tracker", "list"),
+                          ("project", "setup", "check"),
+                          ("unitysource", "status"),
+                          ("cslint", "-h"),
+                          ("doc-review", "servers")):
             with self.subTest(arguments=arguments):
                 result = subprocess.run(["bash", str(TOOLS / "tools.sh"), *arguments],
                                         capture_output=True, text=True)
                 self.assertEqual(result.returncode, 2)
-        help_text = subprocess.check_output(["bash", str(TOOLS / "tools.sh"),
-                                             "documents", "doc-review", "-h"], text=True)
-        self.assertIn("preview", help_text)
-        self.assertIn("servers", help_text)
-        self.assertNotIn("comments", help_text)
 
 
 if __name__ == "__main__":
