@@ -101,7 +101,7 @@ def plan(directory):
             text = convert_document(path, kind, unresolved, use_cases)
             if text != path.read_text():
                 edits[path.name] = text
-        else:
+        elif state["current_phase"] != "1_intake":
             unresolved.append(f"missing {suffix} document")
     # Existing gates, reports and approvals stay in history; the new phase requires its own gate.
     new_state = copy.deepcopy(state)

@@ -83,6 +83,18 @@ class MigrationTests(unittest.TestCase):
         state["tasks"] = [{"id": "T1", "title": "Old task", "status": "done"}]
         save_state(self.directory, state)
 
+    def test_intake_without_downstream_documents_migrates(self):
+        for suffix in ("TDD", "TaskList", "UseCases"):
+            (self.directory / f"Feature_{suffix}.md").unlink()
+        state = empty_state("Feature", 1)
+        save_state(self.directory, state)
+        report = plan(self.directory)
+        self.assertEqual(report["unresolved_items"], [])
+        self.assertEqual(report["new_phase"], "1_intake")
+        result = apply(self.directory, report["fingerprint"])
+        self.assertEqual(result["status"], "migrated")
+        self.assertEqual(load_state(self.directory)["workflow_version"], 2)
+
     def test_all_phase_mappings_preserve_history_and_repeat(self):
         for old, new in PHASE_MAP.items():
             with self.subTest(old=old), tempfile.TemporaryDirectory() as root:
