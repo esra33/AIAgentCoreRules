@@ -50,11 +50,11 @@ pick:
 
 ```yaml
 reload:
-  - "Read: Processes/CreateFeature/index.md"
+  - "Read workflow_version from state.json first. Read Processes/CreateFeature/index.md for version 2 or Processes/CreateFeature/legacy-index.md for version 1. Select the phase file from that index; never infer a phase from its number alone."
   - "Model check, before reading anything else: find current_phase's recommended_model in the phases table just read, and compare it to the model this session is actually running as (stated in your own context, e.g. 'Sonnet 5' -> alias sonnet). If they match, continue silently. If they differ, stop here and ask the engineer (AskUserQuestion, header 'Model'): first option 'Switch — run `claude --model <recommended_model> \"/resume-work <FeatureName>\"` in a new session' (the recommended choice), second option 'Continue here on <this session's current model>'. Proceed only after they answer — do not default to continuing on a mismatched (often pricier) model."
   - "Read: the selected feature state through the tool; use focused sections where possible."
   - "Read: the phase file for current_phase."
-  - "Read: the rule files that phase depends on — for Phase 2 and later, the load_rules list in Phase2_Discovery.md, using [FeatureName]_Discovery.md to decide the conditional ones."
+  - "Read: the rule files named by the selected phase. For legacy Phase 2 and later, use Phase2_Discovery.md's load_rules list."
   - "Read: the artifacts the current phase works from (e.g. TDD and TaskList for Phase 1–3, Architecture and Discovery for Phase 4, UseCases for Phase 5). Skip ones it does not use."
   - "Phase 4, task still in its Task Table Proposal stage (checkpoint.in_flight/next names a task with no batch plan yet): read that task's persisted table via artifact_roles[\"task_<id>_plan\"] (the path in state.json) instead of re-deriving it from the TDD design — the table already exists verbatim in that file."
   - "Check the host's SystemIndex for an entry matching the system this feature lives in (not just the feature's own Discovery/Architecture docs) — read it too if one exists. A feature's own docs cover what changed; the SystemIndex entry covers the system's standing gotchas and may be stale, in which case propose updating it at /end-session."

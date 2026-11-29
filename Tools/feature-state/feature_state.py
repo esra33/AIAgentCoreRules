@@ -15,8 +15,11 @@ SCHEMA_VERSION = 1
 CLASS_DIAGRAM_ROLES = {"framework_class_diagram", "concrete_class_diagram"}
 STATUSES = {"in_progress", "at_gate", "complete", "abandoned", "superseded", "on_hold"}
 CLOSED = {"complete", "abandoned", "superseded", "on_hold"}
-PHASES = {f"{number}_{name}" for number, name in enumerate(
-    ["intake", "discovery", "design", "implementation", "unit_tests", "integration", "verification", "retrospective"], 1)}
+WORKFLOWS = {
+    1: ("1_intake", "2_discovery", "3_design", "4_implementation", "5_unit_tests", "6_integration", "7_verification", "8_retrospective"),
+    2: ("1_intake", "2_discovery_design", "3_implementation", "4_verification_learning"),
+}
+PHASES = set().union(*map(set, WORKFLOWS.values()))
 
 
 class StateError(ValueError):
@@ -27,11 +30,11 @@ def now():
     return datetime.now(timezone.utc).isoformat()
 
 
-def empty_state(feature):
-    return {"schema_version": 1, "revision": 0, "feature": feature,
+def empty_state(feature, workflow_version=1):
+    return {"schema_version": 1, "workflow_version": workflow_version, "revision": 0, "feature": feature,
             "current_phase": "1_intake", "status": "in_progress", "updated_at": now(),
             "artifacts": [], "sessions": [], "sources_of_truth": [], "pull_requests": {},
-            "batches": {}, "step_status": {}, "tdd_sections": {}, "checkpoint": {},
+            "batches": {}, "step_status": {}, "tdd_sections": {}, "optional_section_reasons": {}, "checkpoint": {},
             "gates": [], "closed": [], "tasks": [], "artifact_roles": {}, "phase_reports": {},
             "milestone_reports": [], "integration_checklist": [], "legacy_notes": []}
 
@@ -45,7 +48,8 @@ def validate_state(data):
         raise StateError("revision must be a nonnegative integer")
     if not isinstance(data.get("feature"), str) or not data["feature"] or data["feature"] in {".", ".."} or any(character in data["feature"] for character in "/\\"):
         raise StateError("feature must be a nonempty string")
-    if data.get("status") not in STATUSES or data.get("current_phase") not in PHASES:
+    workflow = data.get("workflow_version", 1)
+    if workflow not in WORKFLOWS or data.get("status") not in STATUSES or data.get("current_phase") not in WORKFLOWS[workflow]:
         raise StateError("invalid status or current_phase")
     for key in ("artifacts", "sessions", "sources_of_truth", "gates", "closed", "tasks", "milestone_reports", "legacy_notes"):
         if not isinstance(data.get(key), list):
@@ -53,9 +57,14 @@ def validate_state(data):
     for key in ("checkpoint", "pull_requests", "batches", "step_status", "tdd_sections", "artifact_roles", "phase_reports"):
         if not isinstance(data.get(key), dict):
             raise StateError(f"{key} must be an object")
-    for key, values in (("step_status", {"in_progress", "done"}), ("tdd_sections", {"drafting", "approved"})):
+    for key, values in (("step_status", {"in_progress", "done"}), ("tdd_sections", {"drafting", "approved", "not_applicable"})):
         if any(value not in values for value in data[key].values()):
             raise StateError(f"invalid {key} value")
+    optional = data.get("optional_section_reasons", {})
+    if not isinstance(optional, dict) or any(not isinstance(k, str) or not isinstance(v, str) or not v.strip() or data["tdd_sections"].get(k) != "not_applicable" for k, v in optional.items()):
+        raise StateError("optional_section_reasons requires skipped sections and reasons")
+    if any(key not in optional for key, value in data["tdd_sections"].items() if value == "not_applicable"):
+        raise StateError("not_applicable TDD sections require a reason")
     if any(not isinstance(item, str) for item in data["sessions"]):
         raise StateError("sessions must contain folder names")
     for task in data["tasks"]:
@@ -128,6 +137,8 @@ def load_state(feature_dir):
     directory = Path(feature_dir)
     raw = json.loads((directory / "state.json").read_text())
     if isinstance(raw, dict):
+        raw.setdefault("workflow_version", 1)
+        raw.setdefault("optional_section_reasons", {})
         raw.setdefault("milestone_reports", [])
         raw.setdefault("integration_checklist", [])
     state = validate_state(raw)
@@ -200,8 +211,8 @@ def atomic_write(path, text):
 
 
 def render_progress(data):
-    header_keys = ("feature", "current_phase", "status", "updated_at", "artifacts", "sessions", "sources_of_truth",
-                   "pull_requests", "batches", "step_status", "tdd_sections")
+    header_keys = ("feature", "workflow_version", "current_phase", "status", "updated_at", "artifacts", "sessions", "sources_of_truth",
+                   "pull_requests", "batches", "step_status", "tdd_sections", "optional_section_reasons")
     # JSON is valid YAML, and individual fields stay legible for human reviewers.
     header = "\n".join(key + ": " + json.dumps(data[key], ensure_ascii=False) for key in header_keys)
     text = ("<!-- AUTO-GENERATED: do not edit. Regenerate: feature_state.py render <feature-dir>. "
@@ -236,7 +247,7 @@ def create_state(feature_dir, feature=None):
             raise StateError("feature state already exists")
         if list(directory.glob("*_Progress.md")):
             raise StateError("legacy Progress exists: migrate it explicitly")
-        state = empty_state(feature or directory.name)
+        state = empty_state(feature or directory.name, workflow_version=2)
         if state["feature"] != directory.name:
             raise StateError("feature identity must match its directory name")
         state["revision"] = 1
@@ -260,13 +271,13 @@ def update_state(feature_dir, operation, payload, expected_revision):
             raise StateError("complete features are final")
         original = copy.deepcopy(state)
         if operation == "checkpoint":
-            allowed = {"checkpoint", "step_status", "tdd_sections", "artifacts", "sources_of_truth", "sessions", "status"}
+            allowed = {"checkpoint", "step_status", "tdd_sections", "optional_section_reasons", "artifacts", "sources_of_truth", "sessions", "status"}
             if state["status"] in CLOSED or set(payload) - allowed or payload.get("status", state["status"]) not in {"in_progress", "at_gate"}:
                 raise StateError("unsupported checkpoint fields/status")
             state.update(payload)
         elif operation == "integration-checklist":
-            if state["current_phase"] != "6_integration" or state["status"] not in {"in_progress", "at_gate"}:
-                raise StateError("integration-checklist requires active Phase 6")
+            if state["current_phase"] not in {"6_integration", "3_implementation"} or state["status"] not in {"in_progress", "at_gate"}:
+                raise StateError("integration-checklist requires active integration or implementation phase")
             if set(payload) != {"items"}:
                 raise StateError("integration-checklist requires only items")
             state["integration_checklist"] = copy.deepcopy(payload["items"])
@@ -279,12 +290,13 @@ def update_state(feature_dir, operation, payload, expected_revision):
             completed = re.match(r"^Phase (\d+)\b", str(payload["phase_completed"]))
             if not completed or int(completed.group(1)) != phase_number:
                 raise StateError("gate must complete the feature's current phase")
-            expected_next = next((phase for phase in PHASES if phase.startswith(str(phase_number + 1) + "_")), None)
+            workflow = WORKFLOWS[state["workflow_version"]]
+            expected_next = workflow[workflow.index(state["current_phase"]) + 1] if state["current_phase"] != workflow[-1] else None
             if payload.get("next_phase") != expected_next:
                 raise StateError(f"gate next_phase must be {expected_next!r}")
-            if any(re.match(r"^Phase " + str(phase_number) + r"\b", str(gate.get("phase_completed", ""))) for gate in state["gates"]):
+            if any(not gate.get("legacy_history") and re.match(r"^Phase " + str(phase_number) + r"\b", str(gate.get("phase_completed", ""))) for gate in state["gates"]):
                 raise StateError("gate for this phase is already recorded")
-            PHASES_REQUIRING_REPORT = {"2_discovery", "3_design", "4_implementation", "5_unit_tests", "6_integration", "7_verification", "8_retrospective"}
+            PHASES_REQUIRING_REPORT = set(workflow[1:])
             if state["current_phase"] in PHASES_REQUIRING_REPORT and not state.get("phase_reports", {}).get(state["current_phase"]):
                 raise StateError("phase report required before gate — run 'phase-report' first")
             gate = {key: value for key, value in payload.items() if key != "next_phase"}
@@ -293,7 +305,7 @@ def update_state(feature_dir, operation, payload, expected_revision):
             state["status"] = "in_progress" if expected_next else "complete"
             state["checkpoint"] = {}
             state["step_status"] = {}
-            state["tdd_sections"] = {}
+            # Intake section decisions remain visible after its gate.
         elif operation in {"close", "reopen"}:
             old = state["status"]
             status = payload.get("status") if operation == "close" else "in_progress"
@@ -306,7 +318,7 @@ def update_state(feature_dir, operation, payload, expected_revision):
         elif operation == "phase-report":
             phase = payload.get("phase")
             path = payload.get("path")
-            PHASES_REQUIRING_REPORT = {"2_discovery", "3_design", "4_implementation", "5_unit_tests", "6_integration", "7_verification", "8_retrospective"}
+            PHASES_REQUIRING_REPORT = set(WORKFLOWS[state["workflow_version"]][1:])
             if phase not in PHASES_REQUIRING_REPORT:
                 raise StateError(f"phase-report requires one of {PHASES_REQUIRING_REPORT}")
             if phase != state["current_phase"]:
@@ -360,7 +372,7 @@ def update_state(feature_dir, operation, payload, expected_revision):
         for task in state["tasks"]:
             if task.get("implementation_active") is True and (
                 state["status"] != "in_progress"
-                or state["current_phase"] != "4_implementation"
+                or state["current_phase"] not in {"4_implementation", "3_implementation"}
                 or state["batches"].get(task["id"], {}).get("open_pr")
             ):
                 if operation == "task" and payload["id"] == task["id"] and payload.get("implementation_active") is True:

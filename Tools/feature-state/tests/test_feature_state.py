@@ -20,6 +20,7 @@ class FeatureStateTests(unittest.TestCase):
 
     def test_diagram_task_activity_follows_implementation_and_review(self):
         state = create_state(self.directory)
+        state["workflow_version"] = 1
         state["current_phase"] = "4_implementation"
         (self.directory / "state.json").write_text(json.dumps(state))
 
@@ -78,7 +79,9 @@ class FeatureStateTests(unittest.TestCase):
             update_state(self.directory, "reopen", {}, 2)
 
     def test_gate_rejects_wrong_phase_and_skipped_next_phase(self):
-        create_state(self.directory)
+        state = create_state(self.directory)
+        state["workflow_version"] = 1
+        (self.directory / "state.json").write_text(json.dumps(state))
         for payload in ({"phase_completed": "Phase 2", "gate_confirmed_by": "Engineer", "next_phase": "3_design"},
                         {"phase_completed": "Phase 1", "gate_confirmed_by": "Engineer", "next_phase": "4_implementation"}):
             with self.assertRaises(StateError):
@@ -89,6 +92,7 @@ class FeatureStateTests(unittest.TestCase):
 
     def test_phase8_report_required_and_confirmation_preserved(self):
         state = create_state(self.directory)
+        state["workflow_version"] = 1
         state["current_phase"] = "8_retrospective"
         (self.directory / "state.json").write_text(json.dumps(state))
         payload = {"phase_completed": "Phase 8 — Retrospective", "gate_confirmed_by": "Engineer"}
@@ -103,12 +107,14 @@ class FeatureStateTests(unittest.TestCase):
 
     def test_older_completed_feature_without_report_still_loads(self):
         state = create_state(self.directory)
+        state["workflow_version"] = 1
         state.update(current_phase="8_retrospective", status="complete")
         (self.directory / "state.json").write_text(json.dumps(state))
         self.assertEqual(load_state(self.directory)["status"], "complete")
 
     def phase6(self):
         state = create_state(self.directory)
+        state["workflow_version"] = 1
         state["current_phase"] = "6_integration"
         state["checkpoint"] = {"next": "Engineer walkthrough"}
         (self.directory / "state.json").write_text(json.dumps(state))

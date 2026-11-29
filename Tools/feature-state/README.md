@@ -67,3 +67,22 @@ existing Unity `.meta` files. Keep `.feature-state.lock` local and out of Git.
 
 See [link-diagram-tasks](../link-diagram-tasks/README.md) for the dry run, apply
 command, and a before/after progress example.
+
+## TEMPORARY workflow-v2 migration
+
+New features use the four-phase version-2 workflow. Existing features continue on version 1.
+For one active feature, review a read-only plan, resolve each unresolved item, then apply the
+reviewed fingerprint:
+
+```bash
+Tools/feature-state/migrate-workflow-v2.sh <project-root> <FeatureName> plan
+Tools/feature-state/migrate-workflow-v2.sh <project-root> <FeatureName> apply --expected-fingerprint <value>
+```
+
+Apply rejects changed inputs, ambiguous conversion, completed/closed features, and repeat
+migration. It backs up each changed file under `workflow-v1-backup` and writes state and
+its generated Progress projection in one apply. Existing gates, reports, sessions, tasks,
+PRs, and approvals remain history; the current version-2 phase still needs its own gate.
+If an interrupted apply leaves `.workflow-v2-pending`, run the same launcher with `rollback`
+to restore its backups, then run `plan` again.
+Remove this temporary tool once no active version-1 features need migration.

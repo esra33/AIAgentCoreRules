@@ -621,6 +621,7 @@ class IntegrationChecklistTests(ProgressViewTestBase):
         (self.process_dir / "Phase6_Integration.md").write_text("## Integration Checklist\n")
         import feature_state
         self.state = feature_state.create_state(self.feature_dir, "Demo")
+        self.state["workflow_version"] = 1
         self.state["current_phase"] = "6_integration"
 
     def checklist(self):

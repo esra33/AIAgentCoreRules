@@ -26,6 +26,7 @@ class ProjectPreviewTests(unittest.TestCase):
             directory = self.root / name
             directory.mkdir(parents=True)
             state = project_server.feature_state.create_state(directory, name)
+            state['workflow_version'] = 1  # Legacy preview fixtures exercise eight-phase reports.
             (directory / 'Design.md').write_text('# Design\nFeature content')
             # Artifact registration uses the public update API in production.
             state['artifact_roles']['tdd'] = 'Design.md'

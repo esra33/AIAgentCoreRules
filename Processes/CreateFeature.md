@@ -9,7 +9,7 @@
 
 An interactive, phase-gated process for designing and implementing a new feature collaboratively.
 
-**Prime directive:** Do not advance past any gate without explicit engineer confirmation. Present findings, pause, proceed only when confirmed. Never write code before Gate 3 is cleared.
+**Historical note:** This superseded draft uses different phase numbers. The active version-2 process requires design approval at Gate 2 before code; version-1 features use `CreateFeature/legacy-index.md`. Every gate requires explicit engineer confirmation.
 
 ---
 

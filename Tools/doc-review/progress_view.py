@@ -68,7 +68,7 @@ BATCH_FIELD_LINE = re.compile(r"^    (\w+):\s*(.*?)\s*$")
 QUOTED_ITEM = re.compile(r'"([^"]*)"|\'([^\']*)\'')
 STATUS_ENTRY_LINE = re.compile(r"^  ([^\s#][^:]*?):\s*([\w-]+)\s*(?:#.*)?$")
 STEP_STATE_BY_STATUS = {"done": "done", "in_progress": "partial"}
-SECTION_STATE_BY_STATUS = {"approved": "done", "drafting": "partial"}
+SECTION_STATE_BY_STATUS = {"approved": "done", "drafting": "partial", "not_applicable": "skipped"}
 
 
 def find_progress_file(doc_path: Path) -> Optional[Path]:
@@ -174,7 +174,12 @@ def build_model(progress_path: Path, process_dir: Path = CREATE_FEATURE_DIR,
         dev_phase["open"] = dev_phase is in_progress
 
     phases = []
-    for phase in _index_phases(process_dir):
+    workflow_version = state.get("workflow_version", 1) if state is not None else 1
+    phase_index = process_dir / ("index.md" if workflow_version == 2 else "legacy-index.md")
+    if not phase_index.is_file():
+        phase_index = process_dir / "index.md"
+    phase_definitions = _index_phases(process_dir, phase_index)
+    for phase in phase_definitions:
         completed = phase["number"] in completed_numbers
         is_current = phase["key"] == current_key
         steps = _steps(process_dir / phase["file"])
@@ -191,7 +196,9 @@ def build_model(progress_path: Path, process_dir: Path = CREATE_FEATURE_DIR,
             step["done"] = step["state"] == "done"
             step["findings"] = consistency_findings if step["key"] == CONSISTENCY_STEP_KEY else []
             for section in step["sections"]:
-                if completed:
+                if section_statuses and section_statuses.get(_normalised(section["title"])) == "not_applicable":
+                    section["state"] = "skipped"
+                elif completed:
                     section["state"] = "done"
                 elif section_statuses is not None:
                     section["state"] = _recorded_state(section_statuses, [section["title"]], SECTION_STATE_BY_STATUS)
@@ -199,6 +206,7 @@ def build_model(progress_path: Path, process_dir: Path = CREATE_FEATURE_DIR,
                     filled = _tdd_section_filled(section["title"], tdd_bodies, template_bodies)
                     section["state"] = "done" if filled else "todo"
                 section["done"] = section["state"] == "done"
+                section["skip_reason"] = (state or {}).get("optional_section_reasons", {}).get(section["title"], "")
         phases.append(
             {
                 "key": phase["key"],
@@ -208,9 +216,9 @@ def build_model(progress_path: Path, process_dir: Path = CREATE_FEATURE_DIR,
                 "completed": completed,
                 "current": is_current,
                 "steps": steps,
-                "stages": stages if phase["key"] == IMPLEMENTATION_PHASE_KEY else [],
-                "dev_phases": dev_phases if phase["key"] == IMPLEMENTATION_PHASE_KEY else [],
-                "integration_checklist": _integration_checklist(state) if phase["key"] == "6_integration" else None,
+                "stages": stages if phase["key"] in {IMPLEMENTATION_PHASE_KEY, "3_implementation"} else [],
+                "dev_phases": dev_phases if phase["key"] in {IMPLEMENTATION_PHASE_KEY, "3_implementation"} else [],
+                "integration_checklist": _integration_checklist(state) if phase["key"] in {"6_integration", "3_implementation"} else None,
             }
         )
 
@@ -246,9 +254,9 @@ def _next_gate_phase(phases: List[Dict]) -> Optional[str]:
     return pending["key"] if pending else None
 
 
-def _index_phases(process_dir: Path) -> List[Dict]:
+def _index_phases(process_dir: Path, index_path: Optional[Path] = None) -> List[Dict]:
     phases: List[Dict] = []
-    for line in (process_dir / "index.md").read_text().splitlines():
+    for line in (index_path or process_dir / "index.md").read_text().splitlines():
         key_match = PHASE_KEY_LINE.match(line)
         if key_match:
             name = key_match.group(2).replace("_", " ").title()

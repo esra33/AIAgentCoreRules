@@ -197,7 +197,7 @@ PAGE_TEMPLATE = """<!doctype html>
   }}
 
   function markHtml(state) {{
-    const glyph = state === "done" ? "✓" : state === "partial" ? "~" : "○";
+    const glyph = state === "done" ? "✓" : state === "partial" ? "~" : state === "skipped" ? "—" : "○";
     return '<span class="mark ' + state + '">' + glyph + '</span>';
   }}
 
@@ -295,7 +295,8 @@ PAGE_TEMPLATE = """<!doctype html>
             parts.push('<ul class="findings">');
             sections.forEach((section) => {{
               const sectionState = section.state || (section.done ? "done" : "todo");
-              parts.push('<li class="' + sectionState + '">' + markHtml(sectionState) + escapeHtml(section.title) + '</li>');
+              const reason = section.skip_reason ? ' — ' + escapeHtml(section.skip_reason) : '';
+              parts.push('<li class="' + sectionState + '">' + markHtml(sectionState) + escapeHtml(section.title) + reason + '</li>');
             }});
             parts.push('</ul>');
           }}
