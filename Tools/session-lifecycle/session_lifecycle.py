@@ -802,17 +802,20 @@ def phase_label(key):
 
 
 def phase_models():
-    """phase key -> recommended_model, read from CreateFeature/index.md."""
+    """phase key -> recommended_model for both workflow versions."""
     models, current = {}, None
     try:
-        with open(CREATE_FEATURE_INDEX) as handle:
-            for line in handle:
-                key = re.match(r"^  (\d+_\w+):\s*$", line)
-                if key:
-                    current = key.group(1)
-                model = re.match(r"^\s+recommended_model:\s*(\w+)", line)
-                if model and current:
-                    models[current] = model.group(1)
+        for index_path in (os.path.join(os.path.dirname(CREATE_FEATURE_INDEX), "legacy-index.md"), CREATE_FEATURE_INDEX):
+            if not os.path.isfile(index_path):
+                continue
+            with open(index_path) as handle:
+                for line in handle:
+                    key = re.match(r"^  (\d+_\w+):\s*$", line)
+                    if key:
+                        current = key.group(1)
+                    model = re.match(r"^\s+recommended_model:\s*(\w+)", line)
+                    if model and current:
+                        models[current] = model.group(1)
     except OSError:
         pass
     return models

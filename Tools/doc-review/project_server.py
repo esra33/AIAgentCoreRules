@@ -41,7 +41,7 @@ def diagram_progress(state, tabs):
     if not state:
         return {}
     by_role = {}
-    active_phase = state['current_phase'] == '4_implementation' and state['status'] == 'in_progress'
+    active_phase = state['current_phase'] in {'4_implementation', '3_implementation'} and state['status'] == 'in_progress'
     for task in state['tasks']:
         done = task['status'] == 'done'
         active = (active_phase and task.get('implementation_active', False) and not done
