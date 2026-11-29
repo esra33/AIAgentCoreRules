@@ -6,9 +6,9 @@ commit message, PR title, and a Markdown body file. See
 `Documentation/17_Publishing.md` for the request format and workflow.
 
 ```bash
-bash Tools/tools.sh project publish check --request /absolute/request.json
-bash Tools/tools.sh project publish status --request /absolute/request.json
-bash Tools/tools.sh project publish publish --request /absolute/request.json
+bash Tools/tools.sh publish check --request /absolute/request.json
+bash Tools/tools.sh publish status --request /absolute/request.json
+bash Tools/tools.sh publish publish --request /absolute/request.json
 ```
 
 `check` and `status` inspect prerequisites and progress without publishing.

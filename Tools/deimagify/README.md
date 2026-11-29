@@ -6,11 +6,11 @@ and retrieves that description. Identical bytes share a cache entry even when
 the file moves. Changed bytes produce a cache miss.
 
 ```bash
-bash Tools/tools.sh documents deimagify check path/to/image.png
-bash Tools/tools.sh documents deimagify store path/to/image.png --from description.md
-bash Tools/tools.sh documents deimagify store path/to/image.png --from -
-bash Tools/tools.sh documents deimagify list
-bash Tools/tools.sh documents deimagify forget path/to/image.png
+bash Tools/tools.sh deimagify check path/to/image.png
+bash Tools/tools.sh deimagify store path/to/image.png --from description.md
+bash Tools/tools.sh deimagify store path/to/image.png --from -
+bash Tools/tools.sh deimagify list
+bash Tools/tools.sh deimagify forget path/to/image.png
 ```
 
 The cache is `~/.claude/deimagify-cache/`: `<hash>.md` descriptions and an

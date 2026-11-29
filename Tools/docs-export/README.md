@@ -5,8 +5,8 @@ Obsidian wikilinks into readable labels, drops repository source-link lines,
 and removes the navigation footer. Input pages are left untouched.
 
 ```bash
-bash Tools/tools.sh documents docs-export Documentation
-bash Tools/tools.sh documents docs-export Documentation --out /tmp/confluence-export
+bash Tools/tools.sh docs-export Documentation
+bash Tools/tools.sh docs-export Documentation --out /tmp/confluence-export
 ```
 
 The default output is `GitIgnoreConfluenceExport/` beside the input folder.

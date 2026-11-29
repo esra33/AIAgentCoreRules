@@ -1,4 +1,4 @@
-# Tool domains
+# Tool directories by category
 
 Each subdirectory links to the original `Tools/<tool>/` directory. The links
 contain no copied implementation. The public command map is in `tools.sh -h`;
