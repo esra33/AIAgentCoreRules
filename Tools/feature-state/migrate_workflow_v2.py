@@ -110,7 +110,8 @@ def plan(directory):
     new_state["current_phase"] = PHASE_MAP[old_phase]
     new_state["status"] = "in_progress"
     new_state["workflow_migration"] = {"from_phase": old_phase, "phase_mapping": PHASE_MAP,
-                                       "remaining_gate_requires_approval": True}
+                                       "remaining_gate_requires_approval": True,
+                                       "unresolved_items": unresolved}
     for gate in new_state["gates"]:
         gate["legacy_history"] = True
     for task in new_state["tasks"]:
@@ -128,7 +129,7 @@ def plan(directory):
             "fingerprint": fingerprint(files), "_edits": edits, "_snapshot": files}
 
 
-def apply(directory, expected):
+def apply(directory, expected, force=False):
     directory = Path(directory).resolve()
     with state_lock(directory):
         result = plan(directory)
@@ -136,7 +137,7 @@ def apply(directory, expected):
             return result
         if result["fingerprint"] != expected:
             raise StateError("inputs changed since plan; rerun plan")
-        if result["unresolved_items"]:
+        if result["unresolved_items"] and not force:
             raise StateError("ambiguous conversion; resolve unresolved items before apply")
         edits = result.pop("_edits")
         before = {name: (directory / name).read_bytes() for name in edits}
@@ -187,11 +188,12 @@ def main():
     parser.add_argument("command", choices=("plan", "apply", "rollback"))
     parser.add_argument("feature_dir", type=Path)
     parser.add_argument("--expected-fingerprint")
+    parser.add_argument("--force", action="store_true", help="Apply despite unresolved document conversion items")
     args = parser.parse_args()
     try:
         if args.command == "apply" and not args.expected_fingerprint:
             raise StateError("apply requires --expected-fingerprint")
-        result = (apply(args.feature_dir, args.expected_fingerprint) if args.command == "apply" else
+        result = (apply(args.feature_dir, args.expected_fingerprint, args.force) if args.command == "apply" else
                   rollback(args.feature_dir) if args.command == "rollback" else plan(args.feature_dir))
         result.pop("_edits", None)
         result.pop("_snapshot", None)
