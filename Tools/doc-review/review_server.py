@@ -13,6 +13,7 @@ import sys
 import webbrowser
 from pathlib import Path
 from typing import Dict, List, Optional
+from urllib.parse import parse_qs, urlsplit
 
 import perf_view
 from anchor_resolver import resolve_thread
@@ -52,6 +53,9 @@ PAGE_TEMPLATE = """<!doctype html>
   .tab {{ background: #2a3040; color: #ccc; border: none; padding: 8px 14px; border-radius: 6px 6px 0 0;
           cursor: pointer; font-size: 13px; }}
   .tab.active {{ background: #20242e; color: #fff; font-weight: 600; }}
+  .tab-action {{ background: none; border: none; color: #9aa3b5; cursor: pointer; font-size: 14px;
+                 padding: 2px 6px; margin-left: 4px; border-radius: 4px; transition: color 0.2s; }}
+  .tab-action:hover {{ color: #fff; background: rgba(255, 255, 255, 0.1); }}
   .panel {{ display: none; flex: 1; min-height: 0; padding: 16px; box-sizing: border-box; overflow: auto; }}
   .panel.active {{ display: block; }}
   .diagram {{ background: #20242e; width: 100%; height: 100%; border-radius: 8px; box-shadow: 0 1px 4px rgba(0,0,0,.4);
@@ -384,6 +388,28 @@ PAGE_TEMPLATE = """<!doctype html>
       document.dispatchEvent(new CustomEvent("docreview:diagram-activated", {{ detail: {{ tabId: id }} }}));
     }}
   }}
+  async function openMermaidEditor(btn) {{
+    event.stopPropagation();
+    const file = btn.dataset.editorFile;
+    if (!file) return;
+    btn.disabled = true;
+    btn.style.opacity = "0.5";
+    try {{
+      const res = await fetch("/api/mermaid-editor?file=" + encodeURIComponent(file));
+      const data = await res.json();
+      if (data.error) {{
+        alert("Error: " + data.error);
+      }} else if (data.url) {{
+        window.open(data.url, "mermaid-editor");
+      }}
+    }} catch (err) {{
+      alert("Failed to open mermaid editor: " + err.message);
+    }} finally {{
+      btn.disabled = false;
+      btn.style.opacity = "1";
+    }}
+  }}
+
   document.querySelectorAll(".tab").forEach((el, i) => el.addEventListener("click", () => activate(i)));
   activate(0);
   renderAll();
@@ -818,6 +844,8 @@ class ReviewRequestHandler(http.server.BaseHTTPRequestHandler):
             self._send_json(self._state())
         elif self.path == "/api/sources":
             self._send_json(_collect_sources(_tabs(self._doc_paths)))
+        elif self.path.startswith("/api/mermaid-editor?"):
+            self._handle_mermaid_editor()
         elif self.path.startswith("/static/"):
             self._handle_static(self.path[len("/static/"):])
         else:
@@ -884,6 +912,27 @@ class ReviewRequestHandler(http.server.BaseHTTPRequestHandler):
         except KeyError as e:
             self._send_json({"error": str(e)}, status=404)
 
+    def _handle_mermaid_editor(self):
+        parsed = urlsplit(self.path)
+        params = parse_qs(parsed.query)
+        file_param = params.get("file", [None])[0]
+        if not file_param:
+            self._send_json({"error": "missing file parameter"}, status=400)
+            return
+        try:
+            file_path = Path(file_param).resolve()
+            if file_path.suffix.lower() != ".mmd" or not file_path.is_file():
+                self._send_json({"error": "file must be an existing .mmd file"}, status=400)
+                return
+            launcher_path = Path(__file__).parent.parent / "mermaid-graph" / "launcher.py"
+            url = subprocess.check_output(
+                [sys.executable, "-B", str(launcher_path), "start", str(file_path)],
+                text=True, stderr=subprocess.DEVNULL
+            ).strip()
+            self._send_json({"url": url})
+        except (OSError, subprocess.CalledProcessError) as e:
+            self._send_json({"error": f"Failed to start mermaid editor: {e}"}, status=500)
+
     def _handle_static(self, name: str):
         # name is looked up in an allowlist keyed by plain filename, built once from static_dir's
         # actual contents -- "../../etc/passwd" is simply not a key in that dict, so this is
@@ -925,10 +974,15 @@ def _script_json(data) -> str:
 
 def build_page(paths: List[Path], live: bool, tabs: Optional[List[Dict]] = None) -> str:
     tabs = _tabs(paths) if tabs is None else tabs
-    tab_buttons = "\n".join(
-        f'<button class="tab{" active" if i == 0 else ""}" data-i="{i}">{html.escape(tab["title"])}</button>'
-        for i, tab in enumerate(tabs)
-    )
+    tab_buttons_list = []
+    for i, tab in enumerate(tabs):
+        btn = f'<button class="tab{" active" if i == 0 else ""}" data-i="{i}">{html.escape(tab["title"])}</button>'
+        if tab["kind"] == "mmd":
+            file_path = str(tab["path"].resolve())
+            editor_btn = f'<button class="tab-action" title="Open in Mermaid Editor" data-editor-file="{html.escape(file_path)}" onclick="openMermaidEditor(this)">📐</button>'
+            btn += editor_btn
+        tab_buttons_list.append(btn)
+    tab_buttons = "\n".join(tab_buttons_list)
     panels = "\n".join(_panel_html(i, tab) for i, tab in enumerate(tabs))
     tab_paths_js = _script_json({tab["id"]: _mtime_key(tab) for tab in tabs})
     doc_review_js = _script_json({"tabs": [{"id": tab["id"], "file": tab["file"], "kind": tab["kind"]} for tab in tabs]})
