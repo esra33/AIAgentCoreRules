@@ -145,6 +145,20 @@ class MigrationTests(unittest.TestCase):
             apply(self.directory, report["fingerprint"])
         self.assertFalse((self.directory / "workflow-v1-backup").exists())
 
+    def test_force_preserves_unresolved_items_and_history(self):
+        self.seed("4_implementation")
+        (self.directory / "Feature_UseCases.md").write_text("Unknown scenarios\n")
+        report = plan(self.directory)
+        self.assertTrue(report["unresolved_items"])
+        result = apply(self.directory, report["fingerprint"], force=True)
+        self.assertEqual(result["status"], "migrated")
+        migrated = load_state(self.directory)
+        self.assertEqual(migrated["workflow_version"], 2)
+        self.assertEqual(migrated["current_phase"], "3_implementation")
+        self.assertEqual(migrated["workflow_migration"]["unresolved_items"], report["unresolved_items"])
+        self.assertEqual(migrated["gates"][0]["gate_confirmed_by"], "Engineer")
+        self.assertTrue(migrated["gates"][0]["legacy_history"])
+
     def test_failed_write_restores_state_documents_and_projection(self):
         self.seed("4_implementation")
         report = plan(self.directory)

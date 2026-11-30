@@ -79,6 +79,10 @@ Tools/feature-state/migrate-workflow-v2.sh <project-root> <FeatureName> plan
 Tools/feature-state/migrate-workflow-v2.sh <project-root> <FeatureName> apply --expected-fingerprint <value>
 ```
 
+For an explicitly authorized conversion with unresolved document items, pass `--force` to
+`apply`. The output and `state.json` retain those items under `workflow_migration.unresolved_items`
+for later review. The fingerprint, backups, and other migration safeguards still apply.
+
 Apply rejects changed inputs, ambiguous conversion, completed/closed features, and repeat
 migration. It backs up each changed file under `workflow-v1-backup` and writes state and
 its generated Progress projection in one apply. Existing gates, reports, sessions, tasks,
