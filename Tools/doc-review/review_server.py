@@ -47,8 +47,9 @@ PAGE_TEMPLATE = """<!doctype html>
           display: flex; flex-direction: column; }}
   header {{ padding: 12px 16px; background: #1f2430; color: #eee; font-size: 14px; flex: none; display: flex; justify-content: space-between; align-items: center; }}
   header .hint {{ color: #9aa3b5; margin-left: 10px; }}
-  .exit-btn {{ background: #7a3730; border: 1px solid #9a4740; }}
-  .exit-btn:hover {{ background: #9a4740; }}
+  header .actions {{ display: flex; gap: 8px; }}
+  .exit-btn {{ background: #7a3730; border: 1px solid #9a4740; color: #eee; padding: 6px 12px; border-radius: 4px; cursor: pointer; font-size: 14px; font-family: inherit; }}
+  .exit-btn:hover {{ background: #9a4740; border-color: #c0574f; }}
   .content-row {{ display: flex; flex: 1; min-height: 0; }}
   .main-column {{ display: flex; flex-direction: column; flex: 1; min-width: 0; }}
   .tabs {{ display: flex; gap: 4px; padding: 8px 16px 0; background: #1f2430; flex: none; }}
