@@ -127,6 +127,7 @@ private async Task ProcessPrize(PrizeFlowProcessAction action)
 
 - Method > 10 lines → likely doing more than one thing.
 - Class/file > 500 lines → likely holding more than one responsibility.
+- The type-count version of this same signal — too many files/types for what a feature does — is [[ArchitecturalPrinciples]]'s [SIMPLE] principle.
 
 ### Guard clauses — exit early, stay flat
 

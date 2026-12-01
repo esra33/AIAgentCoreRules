@@ -1,6 +1,6 @@
 ---
 name: pr-review
-description: Adversarial review of an open PR (or the current branch's diff) against this project's architectural principles and coding standards - single responsibility, interface boundaries, resource symmetry, method design, async/multi-step safety, and host project rules - reported with file:line. Every finding names the concrete failure it causes or the rule it violates, and states the ideal fix, not just that something is wrong. Runs as a fresh subagent so it never reviews its own code. Use when the engineer runs /pr-review [PR|branch], asks to review a PR, or wants a second opinion before approving one.
+description: Adversarial review of an open PR (or the current branch's diff) against this project's architectural principles and coding standards - single responsibility, interface boundaries, architectural simplicity, resource symmetry, method design, async/multi-step safety, and host project rules - reported with file:line. Every finding names the concrete failure it causes or the rule it violates, and states the ideal fix, not just that something is wrong. Runs as a fresh subagent so it never reviews its own code. Use when the engineer runs /pr-review [PR|branch], asks to review a PR, or wants a second opinion before approving one.
 argument-hint: "[PR number|PR URL|branch]  (default: the open PR for the current branch)  [--comment]"
 context: fork
 agent: general-purpose
@@ -66,6 +66,7 @@ load:
 checks:
   - "[SRP] one reason to change per class and method; a name or PR description that needs 'and' → should probably have been two changes"
   - "[IFACE]/[DIP] no cast to a concrete type inside a high-level system; a new dependency is the narrowest interface that serves — but also the inverse: an interface added for no reason in ArchitecturalPrinciples.md ('Create interfaces only as needed') is its own finding, not a free pass because it looks decoupled"
+  - "[SIMPLE] for every new interface, wrapper type, base class, or pattern, name the demonstrable benefit (test isolation, real polymorphism, narrower exposure) before accepting it — and before flagging one as bloat, check whether a test in the same diff already relies on it (e.g. a policy/context split a test exercises directly, skipping several mocked dependencies) earns its keep the same way an interface's Trigger 1 does"
   - "[RES][SYM] every acquisition (subscription, load, timer, guard) released in the same scope; subscribe/unsubscribe in the same method pair — a changed listener list is a common place for an unpaired removal to go unnoticed"
   - "[ASYNC] an allowed async void (override bridge, handler) has a full try/catch; no fire-and-forget Task discards; ordering and cancellation in multi-step flows — apply the Thread-Affinity Gate ([[StopAndVerify]]) to any new/changed ConfigureAwait(false) before accepting it, don't just note it exists"
   - "Method design: composers sequence only, leaves touch data only; naming and method order"
