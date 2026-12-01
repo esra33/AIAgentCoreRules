@@ -52,6 +52,42 @@ a test cover nine branches without mocking five services (→ "Create interfaces
 below, Trigger 1) earns its types. A struct that only wraps another type to hang one derived
 property off it does not.
 
+### Diagnostic detail stays internal
+
+A pure-function policy earns the right to be precise internally even when its public contract
+stays simple. Testing *which* of several conditions failed, or which one takes precedence when
+more than one fails, is a real benefit (see above) — but that detail belongs on the `internal`
+policy and its tests, never on the public interface every caller sees. A public caller that only
+ever checks a single outcome should not have to hold a multi-case type in its head because the
+tests needed one.
+
+```csharp
+// ✅ Public contract exposes only what callers act on
+public interface IInviteFriendsManager
+{
+    bool IsAvailable();
+}
+
+// ✅ Precedence/reason detail stays internal to the policy and its own tests
+internal enum InviteFriendsAvailabilityStatus { ConfigInvalid, FeatureDisabled, /* ... */ Available }
+
+internal static class InviteFriendsAvailabilityPolicy
+{
+    public static InviteFriendsAvailabilityStatus Evaluate(InviteFriendsAvailabilityContext context) { ... }
+}
+
+internal sealed class InviteFriendsManager : IInviteFriendsManager
+{
+    public bool IsAvailable() => GetAvailabilityStatus() == InviteFriendsAvailabilityStatus.Available;
+    internal InviteFriendsAvailabilityStatus GetAvailabilityStatus() { ... }
+}
+```
+
+Before accepting a richer return type on a *public* interface member, check whether any test
+actually needs to distinguish more than one failure case — not just a single flipped condition,
+but genuine precedence among several failing at once. If no test does, the richer type belongs
+`internal`, one level down from the interface, not on it.
+
 ---
 
 ## S — Single Responsibility [SRP]
@@ -199,6 +235,7 @@ assembly_rules:
 ```yaml
 hard_rules:
   - "[SIMPLE] Every abstraction (interface, wrapper type, base class, design pattern) must have a demonstrable benefit you can name — not 'might need it later' or 'looks more decoupled'."
+  - "[SIMPLE] A public interface member returns only what its callers act on. Precedence/reason detail that exists to make a test precise stays on an internal policy type, one level below the interface — never on the interface itself."
   - "[SIMPLE] When multiple correct implementations exist, prefer the one with fewer files/types an engineer must open to understand the feature."
   - Do not add a dependency unless its interface is in scope — request the source if missing.
   - "[SRP] Do not merge two responsibilities into one class to save files."
