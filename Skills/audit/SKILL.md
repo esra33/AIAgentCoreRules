@@ -32,7 +32,7 @@ checks:   # judgement only
   - "[SRP] one reason to change per class and method; a name that needs 'And' → split"
   - "[IFACE] no cast to a concrete type inside a high-level system; a dependency is the narrowest interface that serves"
   - "[SIMPLE] every interface, wrapper type, base class or pattern introduced has a demonstrable benefit (test isolation, real polymorphism, narrower exposure) — not 'might need it later' or 'looks more decoupled'; flag it even when every other tag is clean"
-  - "[SIMPLE] a public interface member returning a multi-case enum/struct: the detail belongs on an internal policy type unless a test genuinely distinguishes more than one failure case (real precedence, not one flipped condition) — see ArchitecturalPrinciples.md, 'Diagnostic detail stays internal'"
+  - "[SIMPLE] a bool-shaped check that grew an enum/struct/out-param to report 'why': default is bool + [LOG] Breadcrumb per branch (an existing mechanism, not a new one); an internal enum/policy type is only earned once a test genuinely needs precedence among simultaneous failures — never public either way — see ArchitecturalPrinciples.md, 'Diagnostic detail stays internal — and default to the leanest shape'"
   - "[RES] [SYM] every acquisition (subscription, load, timer, guard) released in the same scope; subscribe/unsubscribe in the same method pair"
   - "[ASYNC] judgement: an allowed async void (override bridge, handler) has a full try/catch; no fire-and-forget Task discards; ordering in multi-step flows"
   - "Method design: composers sequence only, leaves touch data only; method order public override → public → protected → private; naming"

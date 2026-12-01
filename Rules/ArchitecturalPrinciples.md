@@ -52,14 +52,33 @@ a test cover nine branches without mocking five services (→ "Create interfaces
 below, Trigger 1) earns its types. A struct that only wraps another type to hang one derived
 property off it does not.
 
-### Diagnostic detail stays internal
+### Diagnostic detail stays internal — and default to the leanest shape
 
-A pure-function policy earns the right to be precise internally even when its public contract
-stays simple. Testing *which* of several conditions failed, or which one takes precedence when
-more than one fails, is a real benefit (see above) — but that detail belongs on the `internal`
-policy and its tests, never on the public interface every caller sees. A public caller that only
-ever checks a single outcome should not have to hold a multi-case type in its head because the
-tests needed one.
+"I want to know why this failed" is a real instinct, but it has a cheaper answer than a new type
+almost every time. Default to the leanest shape the current test suite demonstrably needs, and
+climb this ladder only when a real test (not a hypothetical one) forces the next rung:
+
+```yaml
+ladder:
+  1_bool_only: >
+    The if-chain stays readable via guard clauses; tests name the specific condition in the test
+    name (Evaluate_WhenUnderAge_ReturnsFalse), not in the return type. This is the default —
+    most "report why" instincts are satisfied by nothing more than this.
+  2_bool_plus_breadcrumb: >
+    When the production "why" question genuinely matters (a support ticket: "the player doesn't
+    see this button"), log it with the project's existing [LOG] Breadcrumb convention, inline per
+    branch. The log reaches Crashlytics; the return type gains nothing. Prefer this over inventing
+    a return-value channel for the same question — the project already has a sanctioned mechanism
+    for "why did this fail in production," and a new one next to it is itself unjustified surface.
+  3_internal_policy_type: >
+    Only once a test genuinely needs to distinguish more than one simultaneous failure — real
+    precedence, not a single flipped condition per test case — does the detail earn an internal
+    enum/policy type. It still never reaches the public interface; see the example below.
+```
+
+Rung 2 — bool plus Breadcrumb, the default for a live feature with real players behind it (rung 1
+is the same shape with the `Breadcrumb` calls simply omitted, for code with no production-support
+need at all):
 
 ```csharp
 // ✅ Public contract exposes only what callers act on
@@ -68,7 +87,37 @@ public interface IInviteFriendsManager
     bool IsAvailable();
 }
 
-// ✅ Precedence/reason detail stays internal to the policy and its own tests
+internal sealed class InviteFriendsManager : IInviteFriendsManager
+{
+    public bool IsAvailable()
+    {
+        if (!_config.TryValidate(out _))
+        {
+            _logger.Breadcrumb("Invite Friends unavailable: config invalid.");
+            return false;
+        }
+
+        if (!_config.isEnabled)
+        {
+            _logger.Breadcrumb("Invite Friends unavailable: feature disabled.");
+            return false;
+        }
+
+        // ...remaining guard clauses, same shape...
+
+        return true;
+    }
+}
+```
+
+No enum, no wrapper struct, no `out` parameter — the "why" reaches production logs through the
+mechanism this project already uses for that question, and the return type carries nothing a
+caller doesn't act on.
+
+Rung 3, only once a test exercises genuine precedence between simultaneous failures — the detail
+still never reaches the public interface:
+
+```csharp
 internal enum InviteFriendsAvailabilityStatus { ConfigInvalid, FeatureDisabled, /* ... */ Available }
 
 internal static class InviteFriendsAvailabilityPolicy
@@ -82,11 +131,6 @@ internal sealed class InviteFriendsManager : IInviteFriendsManager
     internal InviteFriendsAvailabilityStatus GetAvailabilityStatus() { ... }
 }
 ```
-
-Before accepting a richer return type on a *public* interface member, check whether any test
-actually needs to distinguish more than one failure case — not just a single flipped condition,
-but genuine precedence among several failing at once. If no test does, the richer type belongs
-`internal`, one level down from the interface, not on it.
 
 ---
 
@@ -235,7 +279,7 @@ assembly_rules:
 ```yaml
 hard_rules:
   - "[SIMPLE] Every abstraction (interface, wrapper type, base class, design pattern) must have a demonstrable benefit you can name — not 'might need it later' or 'looks more decoupled'."
-  - "[SIMPLE] A public interface member returns only what its callers act on. Precedence/reason detail that exists to make a test precise stays on an internal policy type, one level below the interface — never on the interface itself."
+  - "[SIMPLE] A public interface member returns only what its callers act on. Default to bool; log the 'why' with [LOG] Breadcrumb (an existing mechanism) instead of inventing a return-value channel for it. Only promote to an internal enum/policy type, never public, once a test genuinely needs precedence among simultaneous failures."
   - "[SIMPLE] When multiple correct implementations exist, prefer the one with fewer files/types an engineer must open to understand the feature."
   - Do not add a dependency unless its interface is in scope — request the source if missing.
   - "[SRP] Do not merge two responsibilities into one class to save files."
