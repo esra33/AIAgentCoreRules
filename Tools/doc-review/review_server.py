@@ -1014,7 +1014,7 @@ def build_page(paths: List[Path], live: bool, tabs: Optional[List[Dict]] = None)
     tab_buttons_list = []
     for i, tab in enumerate(tabs):
         btn = f'<button class="tab{" active" if i == 0 else ""}" data-i="{i}">{html.escape(tab["title"])}</button>'
-        if tab["kind"] == "mmd":
+        if tab["kind"] == "mmd" and tab.get("role") not in ("flow_diagram", "sequence_diagram"):
             file_path = str(tab["path"].resolve())
             editor_btn = f'<button class="tab-action" title="Open in Mermaid Editor" data-editor-file="{html.escape(file_path)}" onclick="openMermaidEditor(this)">📐</button>'
             btn += editor_btn
