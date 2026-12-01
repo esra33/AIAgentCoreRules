@@ -127,7 +127,10 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         if not self.editor_request():
             return
-        if self.path == "/api/parse":
+        if self.path == "/api/exit":
+            self.respond(200, {"ok": True})
+            self.server.shutdown()
+        elif self.path == "/api/parse":
             try:
                 self.respond(200, parse(self.read_draft()["source"]))
             except ValueError as error:

@@ -61,6 +61,8 @@ button { cursor: pointer; }
 button:disabled { cursor: default; opacity: .48; }
 button:hover:not(:disabled) { border-color: #92bae6; }
 #save, button[type="submit"] { background: #285987; }
+#exit { background: #7a3730; }
+#exit:hover:not(:disabled) { background: #9a4740; }
 dialog { width: min(28rem, 94vw); background: var(--panel); color: inherit; border: 1px solid var(--border); border-radius: 8px; padding: 1.25rem; }
 dialog::backdrop { background: #080d15bd; }
 dialog form, dialog label { display: grid; gap: .45rem; }

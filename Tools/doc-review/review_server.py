@@ -45,8 +45,10 @@ PAGE_TEMPLATE = """<!doctype html>
   html, body {{ height: 100%; margin: 0; }}
   body {{ font-family: -apple-system, system-ui, sans-serif; background: #15171c; color: #e4e6eb;
           display: flex; flex-direction: column; }}
-  header {{ padding: 12px 16px; background: #1f2430; color: #eee; font-size: 14px; flex: none; }}
+  header {{ padding: 12px 16px; background: #1f2430; color: #eee; font-size: 14px; flex: none; display: flex; justify-content: space-between; align-items: center; }}
   header .hint {{ color: #9aa3b5; margin-left: 10px; }}
+  .exit-btn {{ background: #7a3730; border: 1px solid #9a4740; }}
+  .exit-btn:hover {{ background: #9a4740; }}
   .content-row {{ display: flex; flex: 1; min-height: 0; }}
   .main-column {{ display: flex; flex-direction: column; flex: 1; min-width: 0; }}
   .tabs {{ display: flex; gap: 4px; padding: 8px 16px 0; background: #1f2430; flex: none; }}
@@ -126,9 +128,7 @@ PAGE_TEMPLATE = """<!doctype html>
 </style>
 </head>
 <body>
-<header>{header_text}
-  <span class="hint">scroll/pinch to zoom on diagrams &middot; drag to pan &middot; bottom-left icons to reset</span>
-</header>
+<header><div><span>{header_text}</span> <span class="hint">scroll/pinch to zoom on diagrams &middot; drag to pan &middot; bottom-left icons to reset</span></div>{header_actions}</header>
 <div class="content-row">
 <div class="main-column">
 <div class="tabs">
@@ -408,6 +408,12 @@ PAGE_TEMPLATE = """<!doctype html>
       btn.disabled = false;
       btn.style.opacity = "1";
     }}
+  }}
+  async function exitServer() {{
+    if (!confirm("Stop the server and close this tab? This will disconnect any other open tabs viewing this project.")) return;
+    try {{ await fetch("/api/exit", {{ method: "POST" }}); }} catch (err) {{ /* server is shutting down */ }}
+    window.close();
+    setTimeout(() => alert("Server stopped. You can close this tab."), 300);
   }}
 
   document.querySelectorAll(".tab").forEach((el, i) => el.addEventListener("click", () => activate(i)));
@@ -852,7 +858,10 @@ class ReviewRequestHandler(http.server.BaseHTTPRequestHandler):
             self.send_error(404)
 
     def do_POST(self):
-        if self.path == "/api/comment":
+        if self.path == "/api/exit":
+            self._send_json({"ok": True})
+            self.server.shutdown()
+        elif self.path == "/api/comment":
             self._handle_comment()
         elif self.path == "/api/status":
             self._handle_status()
@@ -1018,6 +1027,7 @@ def build_page(paths: List[Path], live: bool, tabs: Optional[List[Dict]] = None)
     live_head_extra = ""
     live_module_script = ""
     live_sidebar_slot = ""
+    header_actions = ""
     if live:
         live_script = (
             f"const tabPaths = {tab_paths_js};\n"
@@ -1027,6 +1037,7 @@ def build_page(paths: List[Path], live: bool, tabs: Optional[List[Dict]] = None)
         live_head_extra = '<link rel="stylesheet" href="/static/review_ui.css">'
         live_module_script = '<script type="module" src="/static/review_ui.js"></script>'
         live_sidebar_slot = '<aside id="docreview-panel"></aside>'
+        header_actions = '<div class="actions"><button id="exit-server" class="exit-btn" onclick="exitServer()">Exit</button></div>'
 
     return PAGE_TEMPLATE.format(
         live_suffix=" (live)" if live else "",
@@ -1036,6 +1047,7 @@ def build_page(paths: List[Path], live: bool, tabs: Optional[List[Dict]] = None)
         header_text="LocalDocReview -- live server, not published anywhere"
         if live
         else "LocalDocReview -- static preview, not published anywhere",
+        header_actions=header_actions,
         tab_buttons=tab_buttons,
         panels=panels,
         tab_kinds_js=_script_json({tab["id"]: tab["kind"] for tab in tabs}),

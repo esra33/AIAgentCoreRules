@@ -183,6 +183,9 @@ class ProjectHandler(view.ReviewRequestHandler):
         return hashlib.sha256(json.dumps(shape).encode()).hexdigest()
 
     def do_POST(self):
+        if self.path == '/api/exit':
+            super().do_POST()
+            return
         try:
             self._context()
             if self.directory is None or not (self.directory / 'state.json').is_file():
