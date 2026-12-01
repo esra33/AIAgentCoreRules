@@ -2,8 +2,55 @@
 
 # Architectural Principles
 
-> Companion to [[CodingStandards]]. Enforces SOLID design at the structural level.
+> Companion to [[CodingStandards]]. Enforces SOLID design and architectural simplicity at the structural level.
 > Load when: designing classes, interfaces, system structure, or refactoring.
+
+---
+
+## Architectural Simplicity and Cognitive Maintainability [SIMPLE]
+
+Human comprehensibility is a first-class engineering requirement, alongside correctness,
+performance, extensibility, and testability. This governs every section below: an interface, a
+wrapper type, a base class, or a design pattern is justified by what it demonstrably buys, not by
+convention or by resembling "proper" architecture.
+
+- Prefer explicit execution flows over implicit delegation.
+- Prefer composition and direct implementation over speculative abstraction.
+- Do not introduce an abstraction solely to accommodate a hypothetical future requirement — the
+  same reasoning as "Create interfaces only as needed" below applies to every abstraction, not
+  only interfaces.
+- Every additional layer (interface, wrapper type, base class, design pattern) must have a
+  demonstrable benefit you can name: test isolation, real polymorphism (Trigger 1 below), or
+  narrower exposure (Trigger 2 below). "It looks more decoupled" or "it's the established
+  pattern" is not a benefit.
+- Minimize the number of files and types an engineer must open to understand a feature. A type
+  that adds no behavior beyond a derived convenience — no test isolation, no polymorphism, no
+  narrower contract — belongs inlined at the call site instead.
+- Prefer domain-specific terminology over generic framework terminology.
+- When multiple implementations satisfy the requirements, prefer the one with the lowest
+  cognitive complexity — the most straightforward correct solution, not the most architecturally
+  sophisticated one.
+- Before finishing an implementation, review every abstraction it introduced: does removing this
+  one lose a capability you can point to, or only change how the code looks?
+
+```csharp
+// ❌ Wrapper struct with no behavior, no test isolation, no narrower contract — pure indirection
+public readonly struct Availability
+{
+    public AvailabilityStatus status { get; }
+    public bool isAvailable => status == AvailabilityStatus.Available;
+    public Availability(AvailabilityStatus status) { this.status = status; }
+}
+
+// ✅ The enum already is the contract — compute the derived check where it's used
+public AvailabilityStatus GetAvailability() { ... }
+bool isAvailable = manager.GetAvailability() == AvailabilityStatus.Available;
+```
+
+This is a judgement call, not a line-count rule — a pure-function policy/context split that lets
+a test cover nine branches without mocking five services (→ "Create interfaces only as needed"
+below, Trigger 1) earns its types. A struct that only wraps another type to hang one derived
+property off it does not.
 
 ---
 
@@ -151,6 +198,8 @@ assembly_rules:
 
 ```yaml
 hard_rules:
+  - "[SIMPLE] Every abstraction (interface, wrapper type, base class, design pattern) must have a demonstrable benefit you can name — not 'might need it later' or 'looks more decoupled'."
+  - "[SIMPLE] When multiple correct implementations exist, prefer the one with fewer files/types an engineer must open to understand the feature."
   - Do not add a dependency unless its interface is in scope — request the source if missing.
   - "[SRP] Do not merge two responsibilities into one class to save files."
   - New behavior requires a new class or override — not a flag on an existing method.

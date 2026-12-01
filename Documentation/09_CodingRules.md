@@ -34,6 +34,7 @@ Short labels used across all rule and process files. Beyond the non-negotiables 
 | SO | ScriptableObjects are created with `CreateInstance<T>()`, never `new T()`. |
 | SYM | Subscribe and unsubscribe live in the same method pair (SetUp/TearDown, Enable/Disable). |
 | SRP | One class or method, one reason to change. If the name needs "And", split it. |
+| SIMPLE | Human comprehensibility is a first-class requirement alongside correctness, performance, extensibility and testability. Every abstraction (interface, wrapper type, base class, design pattern) must have a demonstrable benefit you can name — test isolation, real polymorphism, or narrower exposure — not "might need it later" or "looks more decoupled". Prefer the correct implementation with the fewest files/types an engineer must open to understand the feature. |
 | GEN | Auto-generated files are never edited by hand — re-run the generator. |
 | SECRET | For process discovery, output only PIDs and executable names. If project identity is needed, report only whether it matches. Keep full process arguments and environment variables out of tool output. |
 
@@ -44,7 +45,7 @@ Loaded on demand by the routing table (see [[02_WorkModes#Loading rules on deman
 | File | Covers |
 |---|---|
 | **Coding Standards** | Naming and semantic naming; file organization (constants → delegates → events → fields → properties → constructors → methods); accessibility (hidden fields, most restrictive setters); method design (single responsibility, readable composition, size heuristics, guard clauses, mathematical integrity, async from synchronous overrides, Try-pattern over direct get); auto-generated files. |
-| **Architectural Principles** | SOLID applied to our code, creating interfaces only as needed, composition over inheritance, Unity assembly structure, hard rules. |
+| **Architectural Principles** | Architectural simplicity and cognitive maintainability (every abstraction must earn its keep), SOLID applied to our code, creating interfaces only as needed, composition over inheritance, Unity assembly structure, hard rules. |
 | **Multi-Step Operations Rules** | Favour an async loop over the callback-pump pattern; bridging callback-based APIs; state tracking; guarding against mutation during execution. |
 | **Resource Management Rules** | The symmetry principle; `IDisposable` scoped state instead of boolean flags; event subscriptions; Addressables. |
 | **Testing Rules** | Container setup, test doubles, assertions, state reset, async tests (failure-safe release/cancel/observe of controlled operations before resource disposal; bounded, host-nonblocking cleanup; successful acquisition/disposal assertions on the success path; preserve earlier failures and report cleanup failures when no earlier failure exists), naming, **idle-behavior tests for poll handlers and event listeners** (verify state unchanged across multiple ticks when data has not changed). |
