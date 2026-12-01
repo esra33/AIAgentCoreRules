@@ -100,6 +100,9 @@ def parse(source):
             record["members"].append({"text": match["member"], "startLine": number, "endLine": number})
             reference(record, match, "name", offset, number)
             annotate(record, match["member"], number)
+        elif statement.startswith("style "):
+            # Silently ignore style commands - they're valid mermaid syntax but not editable in visual mode
+            continue
         else:
             diagnostics.append({"line": number, "message": "Unsupported statement. Edit it in the source pane."})
     if block:

@@ -844,7 +844,7 @@ class ReviewRequestHandler(http.server.BaseHTTPRequestHandler):
             self._send_json(self._state())
         elif self.path == "/api/sources":
             self._send_json(_collect_sources(_tabs(self._doc_paths)))
-        elif self.path.startswith("/api/mermaid-editor?"):
+        elif self.path == "/api/mermaid-editor":
             self._handle_mermaid_editor()
         elif self.path.startswith("/static/"):
             self._handle_static(self.path[len("/static/"):])
@@ -913,7 +913,26 @@ class ReviewRequestHandler(http.server.BaseHTTPRequestHandler):
             self._send_json({"error": str(e)}, status=404)
 
     def _handle_mermaid_editor(self):
-        parsed = urlsplit(self.path)
+        import sys
+        # Get the original request path with query string from the raw request line
+        # Format: "GET /path?query HTTP/1.1"
+        raw_path = None
+        if hasattr(self, 'raw_requestline'):
+            try:
+                request_line = self.raw_requestline.decode('utf-8').split('\r\n')[0]
+                parts = request_line.split(' ')
+                if len(parts) >= 2:
+                    raw_path = parts[1]
+            except (AttributeError, DecodeError, IndexError):
+                pass
+
+        # Fallback: try to reconstruct from stored query if available
+        if not raw_path:
+            raw_path = self.path
+            if hasattr(self, '_original_query'):
+                raw_path += '?' + self._original_query
+
+        parsed = urlsplit(raw_path or self.path)
         params = parse_qs(parsed.query)
         file_param = params.get("file", [None])[0]
         if not file_param:
@@ -922,16 +941,24 @@ class ReviewRequestHandler(http.server.BaseHTTPRequestHandler):
         try:
             file_path = Path(file_param).resolve()
             if file_path.suffix.lower() != ".mmd" or not file_path.is_file():
-                self._send_json({"error": "file must be an existing .mmd file"}, status=400)
+                self._send_json({"error": f"file must be an existing .mmd file (got {file_path})"}, status=400)
                 return
-            launcher_path = Path(__file__).parent.parent / "mermaid-graph" / "launcher.py"
+            launcher_path = Path(__file__).resolve().parent.parent / "mermaid-graph" / "launcher.py"
+            if not launcher_path.exists():
+                self._send_json({"error": f"mermaid-graph launcher not found at {launcher_path}"}, status=500)
+                return
+            # Add timeout to prevent hanging
             url = subprocess.check_output(
                 [sys.executable, "-B", str(launcher_path), "start", str(file_path)],
-                text=True, stderr=subprocess.DEVNULL
+                text=True, stderr=subprocess.PIPE, timeout=10
             ).strip()
             self._send_json({"url": url})
-        except (OSError, subprocess.CalledProcessError) as e:
-            self._send_json({"error": f"Failed to start mermaid editor: {e}"}, status=500)
+        except subprocess.TimeoutExpired:
+            self._send_json({"error": "mermaid-graph launcher timed out"}, status=500)
+        except subprocess.CalledProcessError as e:
+            self._send_json({"error": f"mermaid-graph error: {(e.stderr or e.stdout or str(e))[:200]}"}, status=500)
+        except (OSError, ValueError, Exception) as e:
+            self._send_json({"error": f"Failed to start mermaid editor: {type(e).__name__}: {str(e)[:200]}"}, status=500)
 
     def _handle_static(self, name: str):
         # name is looked up in an allowlist keyed by plain filename, built once from static_dir's

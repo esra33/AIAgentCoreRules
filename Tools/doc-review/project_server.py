@@ -149,6 +149,7 @@ class ProjectHandler(view.ReviewRequestHandler):
         self.directory = feature_path(self.features_root, name) if name else None
         self._doc_paths = [self.directory / '_feature.md'] if self.directory else [self.project / '_project.md']
         self._store = SidecarStore(self.directory, feature=True) if self.directory else None
+        self._original_query = parsed.query
         self.path = parsed.path
         self.project_tabs = project_tabs(self.features_root, self.directory)
 
