@@ -37,10 +37,23 @@ and [[Skills/stop-dashboard/SKILL|/stop-dashboard]].
   `session_lifecycle.py features --json`.
 - **Tools manual** — every `Tools/by-domain/*/README.md` entry plus `command_catalog.py`'s
   routed tools, each with a lazy, click-triggered `--help` fetch.
+- **Governance** — `Tools/governance/policy.json`'s deny/ask rules, replayed live through
+  `policy_engine` against their own hit/miss examples, cross-referenced with recent
+  `audit.py` history per rule.
+- **Routing + Governance graph** — a node/edge graph combining `MetaRouter.md`'s
+  `mode_fork`/`routing` tables with `policy.json`'s deny/ask rules. Routing and governance are
+  independent axes over the same request — routing decides which rule/process files load based
+  on what the task looks like, governance intercepts every Bash tool call regardless of which
+  mode or routing path produced it — and the graph exists to show the one place they meet: any
+  Bash call funnels through the same governance choke point no matter the lane. Click a node to
+  highlight its connections and open a detail panel; filter by name; zoom.
 
 Each tab is pre-rendered server-side HTML passed through as if it were markdown source — the
-same trick the doc-review preview's own Home tab uses — so only the Tools manual tab needs any
-client-side script, for its `--help` click handler.
+same trick the doc-review preview's own Home tab uses — so most tabs need no client-side script
+at all. The Tools manual tab's `--help` click handler and the graph tab's layout/interactivity
+(`static/review_ui.js`) are the two exceptions; the graph tab reads its data from a
+`<script type="application/json">` island embedded in its own tab content, since that survives
+the page shell's `innerHTML` assignment where an actual `<script>` tag would not run.
 
 ## Tests
 

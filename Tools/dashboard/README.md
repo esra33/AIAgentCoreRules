@@ -31,12 +31,17 @@ port may change — use the URL printed after that line). Runtime PID, URL, and 
 | Skills & commands | `skills_view.py` | Every `Skills/*/SKILL.md`'s frontmatter, cross-referenced against `MetaRouter.md`'s `commands:` block and `Documentation/08_Commands.md`, flagging any command missing from one of the three |
 | Sessions & metrics | `sessions_view.py` | The most recent `GitIgnoreReports/Sessions/*/session.json` entries (title, lane, work type, inaccuracies, iterations) and active features from `session_lifecycle.py features --json` |
 | Tools manual | `tools_view.py` | Every `Tools/by-domain/*/README.md` entry plus `command_catalog.py`'s routed tools, each with a lazy, click-triggered `--help` fetch |
+| Governance | `governance_view.py` | `Tools/governance/policy.json`'s deny/ask rules, replayed live against `policy_engine`, cross-referenced with recent `audit.py` history |
+| Routing + Governance graph | `graph_view.py` | A node/edge graph combining `MetaRouter.md`'s mode_fork/routing tables with `policy.json`'s deny/ask rules -- routing decides what loads, governance decides what runs, and the graph shows the one place they meet: any Bash tool call, regardless of mode |
 
 Each tab is pre-rendered server-side HTML (`kind: 'md'` with a `content` string) — the same
 trick `Tools/doc-review/project_server.py`'s own Home tab uses, relying on marked.js passing
-raw HTML straight through instead of re-parsing it as markdown source. None of the five tabs
-needs its own client-side renderer; `static/review_ui.js` only wires up Tab 5's `--help`
-click-to-fetch.
+raw HTML straight through instead of re-parsing it as markdown source. Most tabs need no
+client-side renderer at all; `static/review_ui.js` only wires up the Tools manual tab's `--help`
+click-to-fetch and the Routing + Governance graph tab's layout, click-to-highlight, search and
+zoom (reading a `<script type="application/json">` data island graph_view.py embeds in its
+tab's HTML, which survives the innerHTML assignment renderMarkdown() uses — unlike an actual
+`<script>` tag, which the browser never executes when inserted that way).
 
 No PyYAML in this environment — `processes_view.py`'s YAML-block extraction is targeted
 line-based parsing, not a generic parser; see its module docstring for the shape it assumes.

@@ -15,6 +15,7 @@ if str(TOOL_DIR) not in sys.path:
     sys.path.insert(0, str(TOOL_DIR))
 
 import governance_view  # noqa: E402
+import graph_view  # noqa: E402
 import processes_view  # noqa: E402
 import rules_view  # noqa: E402
 import sessions_view  # noqa: E402
@@ -274,6 +275,88 @@ class GovernanceViewTests(FixtureTestCase):
                            rule_id='D1_test_deny', outcome='denied', path=self.audit_log)
         html = governance_view.render_html(self.root)
         self.assertIn('denied', html)
+
+
+class GraphViewTests(FixtureTestCase):
+    def setUp(self):
+        super().setUp()
+        self.write('Rules/MetaRouter.md', (
+            '# Router\n\n'
+            '```yaml\n'
+            'mode_fork:\n'
+            '  small_task:\n'
+            '    looks_like: "a small tweak"\n'
+            '    output:     "code"\n'
+            '    load:       [../Processes/SmallTask.md]\n'
+            '  bug_fix:\n'
+            '    looks_like: "X is broken"\n'
+            '    output:     "a fix"\n'
+            '    load:       [../Processes/BugFix.md]\n'
+            '```\n\n'
+            '```yaml\n'
+            'routing:\n'
+            '  small_bounded_change:           [../Processes/SmallTask.md]\n'
+            '  write_or_modify_csharp:         [./CodingStandards.md]\n'
+            '```\n'
+        ))
+        self.write('Rules/StopAndVerify.md', '## apply: always\n\n# Stop and verify\n')
+        self.write('Rules/CoreTags.md', '## apply: always\n\n# Tags\n')
+        self.write('Rules/GovernancePolicy.md', '## apply: always\n\n# Governance\n')
+        self.write('Tools/governance/policy.json', (
+            '{"schema_version": 1, "rules": [\n'
+            '  {"id": "D1_test_deny", "decision": "deny", "pattern": "rm -rf /",\n'
+            '   "reason": "Deletes everything.",\n'
+            '   "examples": {"hit": ["rm -rf /"], "miss": ["rm -rf ./build"]}},\n'
+            '  {"id": "A1_test_ask", "decision": "ask", "pattern": "git reset --hard",\n'
+            '   "reason": "Discards uncommitted work.",\n'
+            '   "examples": {"hit": ["git reset --hard"], "miss": ["git reset"]}}\n'
+            ']}\n'
+        ))
+
+    def test_mode_and_routing_nodes_dedupe_shared_files(self):
+        graph = graph_view.build_graph(self.root)
+        node_ids = {n['id'] for n in graph['nodes']}
+        self.assertIn('mode:small_task', node_ids)
+        self.assertIn('mode:bug_fix', node_ids)
+        self.assertIn('route:write_or_modify_csharp', node_ids)
+        # SmallTask.md is loaded by both mode_fork's small_task and routing's small_bounded_change.
+        self.assertEqual(sum(1 for n in graph['nodes'] if n['id'] == 'file:SmallTask.md'), 1)
+        edges_to_small_task = [e for e in graph['edges'] if e['to'] == 'file:SmallTask.md']
+        self.assertEqual(len(edges_to_small_task), 2)
+
+    def test_core_files_always_load_from_classify(self):
+        graph = graph_view.build_graph(self.root)
+        core_edges = [e for e in graph['edges']
+                      if e['to'] == 'file:StopAndVerify.md' and e['label'] == 'always loads']
+        self.assertEqual(len(core_edges), 1)
+
+    def test_governance_rules_connect_to_policy_hub_and_bash_node(self):
+        graph = graph_view.build_graph(self.root)
+        node_ids = {n['id']: n for n in graph['nodes']}
+        self.assertIn('gov:rule:D1_test_deny', node_ids)
+        self.assertEqual(node_ids['gov:rule:D1_test_deny']['kind'], 'gov-deny')
+        self.assertIn('gov:rule:A1_test_ask', node_ids)
+        self.assertEqual(node_ids['gov:rule:A1_test_ask']['kind'], 'gov-ask')
+        bash_edges = [e for e in graph['edges'] if e['from'] == 'mode:small_task' and e['to'] == 'bash:any']
+        self.assertEqual(len(bash_edges), 1)
+        hook_edges = [e for e in graph['edges'] if e['from'] == 'bash:any' and e['to'] == 'gov:hook']
+        self.assertEqual(len(hook_edges), 1)
+
+    def test_render_html_embeds_parseable_json_island(self):
+        import json
+        html_out = graph_view.render_html(self.root)
+        marker = '<script type="application/json" id="rg-graph-data">'
+        start = html_out.index(marker) + len(marker)
+        end = html_out.index('</script>', start)
+        data = json.loads(html_out[start:end])
+        self.assertTrue(data['nodes'])
+        self.assertTrue(data['edges'])
+
+    def test_render_html_without_either_source_reports_none_found(self):
+        empty_root = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, empty_root)
+        html_out = graph_view.render_html(empty_root)
+        self.assertIn('No Rules/MetaRouter.md', html_out)
 
 
 if __name__ == '__main__':
