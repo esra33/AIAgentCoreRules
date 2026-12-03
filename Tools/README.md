@@ -16,7 +16,7 @@ underlying tools through stable direct paths.
 | --- | --- | --- |
 | [code](by-domain/code/) | `code-graph` | Graph browser and index refresh |
 | [documents](by-domain/documents/) | `feature-tracker` (in `doc-review`), `mermaid-graph`, `deimagify`, `docs-export` | Feature server, diagrams, image descriptions, export |
-| [project](by-domain/project/) | `setup`, `publish` | Project integration and publishing |
+| [project](by-domain/project/) | `setup`, `publish`, `dashboard` | Project integration, publishing, and the repo's internal dashboard |
 
 Examples:
 
@@ -25,6 +25,7 @@ bash Tools/tools.sh code-graph start --project .
 bash Tools/tools.sh feature-tracker start --project .
 bash Tools/tools.sh feature-tracker list
 bash Tools/tools.sh setup check --agent codex
+bash Tools/tools.sh dashboard start
 ```
 
 The full command map below is generated from `command_catalog.py`, which also drives
@@ -65,6 +66,10 @@ publish <check|publish|status> ... — Manage Git publication
   check [options] — Check request
   publish [options] — Publish request
   status [options] — Show status
+dashboard <start|stop|status> — Repo rules/processes/skills/sessions/tools dashboard
+  start — Start dashboard
+  stop — Stop dashboard
+  status — Show dashboard status
 ```
 <!-- command-catalog:end -->
 

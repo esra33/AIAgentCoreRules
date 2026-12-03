@@ -1,0 +1,109 @@
+"""Single-instance dashboard over this repo's own rules, processes, skills, sessions and tools.
+
+Reuses Tools/doc-review/review_server.py's generic server core (page shell, tab/panel
+switching, mtime-poll live refresh, static asset serving) the same way project_server.py does.
+Each tab's content is pre-rendered server-side HTML (kind='md', a 'content' string) -- the same
+trick project_server.py's own Home tab uses, relying on marked.js passing raw HTML straight
+through instead of treating it as markdown source.
+"""
+import functools
+import os
+import subprocess
+import sys
+from pathlib import Path
+from urllib.parse import parse_qs, urlsplit
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'doc-review'))
+import review_server as view  # noqa: E402
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import processes_view  # noqa: E402
+import rules_view  # noqa: E402
+import sessions_view  # noqa: E402
+import skills_view  # noqa: E402
+import tools_view  # noqa: E402
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
+STATIC_DIR = Path(__file__).resolve().parent / 'static'
+
+SECTIONS = (
+    ('Rules & tags', rules_view),
+    ('Processes & routing', processes_view),
+    ('Skills & commands', skills_view),
+    ('Sessions & metrics', sessions_view),
+    ('Tools manual', tools_view),
+)
+
+
+def dashboard_tabs(repo_root):
+    tabs = []
+    for title, module in SECTIONS:
+        tabs.append({
+            'title': title,
+            'kind': 'md',
+            'file': '#' + module.__name__,
+            'path': repo_root,
+            'content': module.render_html(repo_root),
+        })
+    for index, tab in enumerate(tabs):
+        tab['id'] = 'd' + str(index)
+    return tabs
+
+
+class DashboardHandler(view.ReviewRequestHandler):
+    def __init__(self, *args, repo_root, **kwargs):
+        self.repo_root = repo_root
+        self.dashboard_tabs = []
+        super().__init__(*args, doc_paths=[repo_root], store=None, static_dir=STATIC_DIR, **kwargs)
+
+    def do_GET(self):
+        try:
+            if self.path == '/api/health':
+                self._send_json({'repo_root': str(self.repo_root), 'pid': os.getpid()})
+            elif self.path == '/':
+                self.dashboard_tabs = dashboard_tabs(self.repo_root)
+                self._send_html(view.build_page(self._doc_paths, live=True, tabs=self.dashboard_tabs))
+            elif self.path == '/api/state':
+                self.dashboard_tabs = dashboard_tabs(self.repo_root)
+                self._send_json({'mtimes': view._collect_mtimes(self.dashboard_tabs)})
+            elif self.path == '/api/sources':
+                self.dashboard_tabs = dashboard_tabs(self.repo_root)
+                self._send_json(view._collect_sources(self.dashboard_tabs))
+            elif self.path.startswith('/api/tool-help'):
+                self._handle_tool_help()
+            else:
+                super().do_GET()
+        except (ValueError, OSError, KeyError) as error:
+            self._send_json({'error': str(error)}, status=400)
+
+    def _handle_tool_help(self):
+        params = parse_qs(urlsplit(self.path).query)
+        tool = params.get('tool', [''])[0]
+        try:
+            text = tools_view.tool_help(self.repo_root, tool)
+            self._send_json({'tool': tool, 'help': text})
+        except (ValueError, OSError, subprocess.SubprocessError) as error:
+            self._send_json({'error': str(error)}, status=400)
+
+    def do_POST(self):
+        if self.path == '/api/exit':
+            super().do_POST()
+            return
+        self.send_error(404)
+
+
+def serve_dashboard(repo_root, port=None):
+    factory = functools.partial(DashboardHandler, repo_root=repo_root)
+    server = view._bind_server(factory, port)
+    url = f'http://127.0.0.1:{server.server_address[1]}/'
+    print(url, flush=True)
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        pass
+    finally:
+        server.server_close()
+
+
+if __name__ == '__main__':
+    serve_dashboard(REPO_ROOT)
