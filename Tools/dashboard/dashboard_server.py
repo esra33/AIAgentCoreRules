@@ -18,6 +18,7 @@ import review_server as view  # noqa: E402
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import governance_view  # noqa: E402
+import graph_view  # noqa: E402
 import processes_view  # noqa: E402
 import rules_view  # noqa: E402
 import sessions_view  # noqa: E402
@@ -34,6 +35,7 @@ SECTIONS = (
     ('Sessions & metrics', sessions_view),
     ('Tools manual', tools_view),
     ('Governance', governance_view),
+    ('Routing + Governance graph', graph_view),
 )
 
 
