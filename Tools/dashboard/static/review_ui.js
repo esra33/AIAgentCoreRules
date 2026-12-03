@@ -32,6 +32,18 @@ document.addEventListener('click', async (event) => {
 // renderMarkdown()'s innerHTML assignment, unlike an actual <script> tag, which the browser
 // never executes when inserted that way. Re-entered on every "docreview:rendered" for a tab
 // that carries this data island, including the live-reload redraw after a source mtime change.
+//
+// This <script type="module"> tag is deferred by the browser until after the page's own inline
+// <script> block has already run -- and that inline block calls renderAll() synchronously on
+// load, rendering every tab (this one included) and dispatching "docreview:rendered" for each
+// before this file's listener below even exists to hear it. Left unhandled, the very first
+// render is silently missed: the tab's server-rendered legend/toolbar show up fine (they don't
+// need JS), but #rg-graph-root never gets its SVG and stays blank until the next live-reload
+// redraw. The catch-up render just below -- run once, as soon as this module script itself
+// executes -- covers that initial load; the event listener covers every redraw after that.
+if (document.getElementById('rg-graph-data')) {
+  renderRoutingGovernanceGraph(document);
+}
 document.addEventListener('docreview:rendered', (event) => {
   const container = document.getElementById(event.detail.tabId);
   if (container && container.querySelector('#rg-graph-data')) {
