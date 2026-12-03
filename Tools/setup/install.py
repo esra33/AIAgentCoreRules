@@ -50,6 +50,7 @@ CORE_IMPORTS = [
     "@GitIgnoredExternals/AIAgentCoreRules/Rules/MetaRouter.md",
     "@GitIgnoredExternals/AIAgentCoreRules/Rules/StopAndVerify.md",
     "@GitIgnoredExternals/AIAgentCoreRules/Rules/CoreTags.md",
+    "@GitIgnoredExternals/AIAgentCoreRules/Rules/GovernancePolicy.md",
 ]
 
 
@@ -386,7 +387,8 @@ def install_agents_md(root, layers, dry_run, log):
                 "Before substantive work, read these source files in order:\n\n"
                 f"1. `{core_path}/Rules/MetaRouter.md`\n"
                 f"2. `{core_path}/Rules/StopAndVerify.md`\n"
-                f"3. `{core_path}/Rules/CoreTags.md`\n\n"
+                f"3. `{core_path}/Rules/CoreTags.md`\n"
+                f"4. `{core_path}/Rules/GovernancePolicy.md`\n\n"
                 f"{host_instructions}\n"
                 "Follow the router and resolve its relative paths against its Rules directory.\n"
                 "Use available filesystem reading tools when a dedicated Read tool is absent.\n"
