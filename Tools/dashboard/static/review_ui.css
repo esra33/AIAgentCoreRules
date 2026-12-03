@@ -1,0 +1,10 @@
+/* Dashboard-specific additions to review_server.py's PAGE_TEMPLATE inline styles. */
+.dash-table { border-collapse: collapse; width: 100%; margin: 12px 0; font-size: 13px; }
+.dash-table th, .dash-table td { border: 1px solid #333944; padding: 6px 10px; text-align: left; vertical-align: top; }
+.dash-table th { background: #262b35; color: #fff; }
+.dash-section { margin: 0 0 20px; }
+.dash-section h2 { font-size: 16px; color: #fff; border-bottom: 1px solid #333944; padding-bottom: 6px; }
+.dash-pill { display: inline-block; font-size: 11px; font-weight: 600; padding: 1px 8px; border-radius: 10px; background: #333944; color: #e4e6eb; }
+.dash-pill.drift { background: #ef8354; color: #10141c; }
+.dash-tool-help { background: #181b22; padding: 10px 14px; border-radius: 6px; overflow-x: auto; white-space: pre-wrap; font-size: 12px; margin-top: 6px; display: none; }
+.dash-tool-help.open { display: block; }

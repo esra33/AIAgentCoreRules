@@ -13,6 +13,7 @@ documents|docs-export|python|docs-export/export_confluence.py|[options] SOURCE|E
 project|setup|bash|setup/install.sh|<command> ...|Manage project integration
 project|config|python|setup/project_config.py|[--project DIR] get KEY|Resolve project paths
 project|publish|python|publish/publish.py|<check|publish|status> ...|Manage Git publication
+project|dashboard|bash|dashboard/dashboard-control.sh|<start|stop|status>|Repo rules/processes/skills/sessions/tools dashboard
 '''.strip().splitlines()]
 
 # category|parent|command|signature|purpose
@@ -41,6 +42,9 @@ project|config|get|KEY|Read configured path
 project|publish|check|[options]|Check request
 project|publish|publish|[options]|Publish request
 project|publish|status|[options]|Show status
+project|dashboard|start||Start dashboard
+project|dashboard|stop||Stop dashboard
+project|dashboard|status||Show dashboard status
 '''.strip().splitlines()]
 
 CATEGORIES = ('code', 'documents', 'project')
