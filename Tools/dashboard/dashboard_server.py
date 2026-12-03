@@ -66,7 +66,10 @@ class DashboardHandler(view.ReviewRequestHandler):
                 self._send_json({'repo_root': str(self.repo_root), 'pid': os.getpid()})
             elif self.path == '/':
                 self.dashboard_tabs = dashboard_tabs(self.repo_root)
-                self._send_html(view.build_page(self._doc_paths, live=True, tabs=self.dashboard_tabs))
+                self._send_html(view.build_page(
+                    self._doc_paths, live=True, tabs=self.dashboard_tabs,
+                    extra_head=graph_view.head_extra(),
+                ))
             elif self.path == '/api/state':
                 self.dashboard_tabs = dashboard_tabs(self.repo_root)
                 self._send_json({'mtimes': view._collect_mtimes(self.dashboard_tabs)})

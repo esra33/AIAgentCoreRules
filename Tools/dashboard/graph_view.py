@@ -153,6 +153,44 @@ LEGEND = (
     ('gov-ask', 'Ask rule'), ('tool', 'Dashboard tool'),
 )
 
+# Pinned versions -- React Flow must share exactly one React copy with the plain `react`/
+# `react-dom` imports (two copies break hooks). esm.sh's documented fix is `?external=` on any
+# package that itself depends on react/react-dom, so it defers to the import map's own react/
+# react-dom entries instead of bundling a second copy. Keep these three versions (and dagre's,
+# which has no react dependency so needs no `external`) in lockstep if ever bumped.
+_REACT_VERSION = '19.3.1'
+_XYFLOW_VERSION = '12.12.1'
+_DAGRE_VERSION = '3.1.3'
+_ESM = 'https://esm.sh/'
+
+
+def head_extra():
+    """Import map + stylesheet for Tab 7's React Flow mount (static/graph_react.js).
+
+    CDN-ESM, no bundler: the browser fetches these pinned module URLs directly at page load,
+    the same way review_server.py already loads marked/mermaid/svg-pan-zoom via plain <script
+    src> tags -- just via an import map + <script type="module"> instead of a UMD global.
+    No npm, no package.json, no Node dependency anywhere in this repo or its installer.
+    """
+    import_map = {
+        'imports': {
+            'react': _ESM + 'react@' + _REACT_VERSION,
+            'react/jsx-runtime': _ESM + 'react@' + _REACT_VERSION + '/jsx-runtime',
+            'react-dom': _ESM + 'react-dom@' + _REACT_VERSION,
+            'react-dom/client': _ESM + 'react-dom@' + _REACT_VERSION + '/client',
+            '@xyflow/react': _ESM + '@xyflow/react@' + _XYFLOW_VERSION + '?external=react,react-dom',
+            '@dagrejs/dagre': _ESM + '@dagrejs/dagre@' + _DAGRE_VERSION,
+        },
+    }
+    xyflow_css = (
+        'https://cdn.jsdelivr.net/npm/@xyflow/react@' + _XYFLOW_VERSION + '/dist/style.css'
+    )
+    return (
+        '<script type="importmap">' + _script_json(import_map) + '</script>'
+        + '<link rel="stylesheet" href="' + xyflow_css + '">'
+        + '<script type="module" src="/static/graph_react.js"></script>'
+    )
+
 
 def render_html(repo_root):
     graph = build_graph(repo_root)
@@ -176,9 +214,6 @@ def render_html(repo_root):
         + '<div class="rg-legend">' + legend_items + '</div>'
         + '<div class="rg-toolbar">'
         + '<input type="text" class="rg-search" placeholder="Filter nodes by name...">'
-        + '<button type="button" class="rg-zoom" data-delta="-1">&minus;</button>'
-        + '<button type="button" class="rg-zoom" data-delta="1">+</button>'
-        + '<button type="button" class="rg-zoom-reset">Reset</button>'
         + '</div>'
         + '<div class="rg-graph-wrap">'
         + '<div id="rg-graph-root" class="rg-graph-root"></div>'

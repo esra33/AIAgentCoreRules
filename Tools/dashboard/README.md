@@ -38,10 +38,24 @@ Each tab is pre-rendered server-side HTML (`kind: 'md'` with a `content` string)
 trick `Tools/doc-review/project_server.py`'s own Home tab uses, relying on marked.js passing
 raw HTML straight through instead of re-parsing it as markdown source. Most tabs need no
 client-side renderer at all; `static/review_ui.js` only wires up the Tools manual tab's `--help`
-click-to-fetch and the Routing + Governance graph tab's layout, click-to-highlight, search and
-zoom (reading a `<script type="application/json">` data island graph_view.py embeds in its
-tab's HTML, which survives the innerHTML assignment renderMarkdown() uses — unlike an actual
-`<script>` tag, which the browser never executes when inserted that way).
+click-to-fetch. The Routing + Governance graph tab reads a `<script type="application/json">`
+data island graph_view.py embeds in its tab's HTML (survives the innerHTML assignment
+renderMarkdown() uses — unlike an actual `<script>` tag, which the browser never executes when
+inserted that way) and hands it to `static/graph_react.js` for layout, click-to-highlight and
+search.
+
+`graph_react.js` mounts a real [React Flow](https://reactflow.dev) graph (dagre auto-layout,
+pan/drag/zoom, minimap) instead of hand-rolled SVG — this is the one place in the dashboard that
+isn't plain vanilla JS. It's loaded via a pinned **CDN-ESM import map**
+(`graph_view.py`'s `head_extra()`), the same mechanism the shared page shell already uses for
+`marked`/`mermaid`/`svg-pan-zoom` via plain `<script src>` tags, just `type="module"` instead of
+a UMD global. **No bundler, no `package.json`, no `node_modules`, no Node dependency added to
+`Tools/setup/install.py`** — the browser fetches React, `@xyflow/react` and `@dagrejs/dagre`
+straight from esm.sh/jsdelivr at page load. The one new cost: that tab specifically needs network
+access to render; every other tab stays fully local. See
+`Backlog/0009_dashboard-visualization-library-investigation.md` for why this was chosen over
+hand-rolling a second library feature or standing up a separate Vite+React app (JF's
+`Tools~/flow_views/` pattern).
 
 No PyYAML in this environment — `processes_view.py`'s YAML-block extraction is targeted
 line-based parsing, not a generic parser; see its module docstring for the shape it assumes.

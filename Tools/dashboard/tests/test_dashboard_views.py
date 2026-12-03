@@ -358,6 +358,18 @@ class GraphViewTests(FixtureTestCase):
         html_out = graph_view.render_html(empty_root)
         self.assertIn('No Rules/MetaRouter.md', html_out)
 
+    def test_head_extra_pins_react_and_xyflow_to_the_same_version_everywhere(self):
+        # React Flow must share exactly one React copy with the plain react/react-dom entries
+        # (two copies break hooks) -- catches an edit that bumps one constant but not the others.
+        extra = graph_view.head_extra()
+        self.assertIn('react@' + graph_view._REACT_VERSION, extra)
+        self.assertIn('react-dom@' + graph_view._REACT_VERSION, extra)
+        self.assertIn('@xyflow/react@' + graph_view._XYFLOW_VERSION, extra)
+        self.assertIn('@dagrejs/dagre@' + graph_view._DAGRE_VERSION, extra)
+        self.assertIn('?external=react,react-dom', extra)
+        self.assertIn('type="importmap"', extra)
+        self.assertIn('/static/graph_react.js', extra)
+
 
 if __name__ == '__main__':
     unittest.main()
