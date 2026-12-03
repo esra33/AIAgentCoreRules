@@ -50,6 +50,7 @@ CORE_IMPORTS = [
     "@GitIgnoredExternals/AIAgentCoreRules/Rules/MetaRouter.md",
     "@GitIgnoredExternals/AIAgentCoreRules/Rules/StopAndVerify.md",
     "@GitIgnoredExternals/AIAgentCoreRules/Rules/CoreTags.md",
+    "@GitIgnoredExternals/AIAgentCoreRules/Rules/GovernancePolicy.md",
 ]
 
 
@@ -386,7 +387,8 @@ def install_agents_md(root, layers, dry_run, log):
                 "Before substantive work, read these source files in order:\n\n"
                 f"1. `{core_path}/Rules/MetaRouter.md`\n"
                 f"2. `{core_path}/Rules/StopAndVerify.md`\n"
-                f"3. `{core_path}/Rules/CoreTags.md`\n\n"
+                f"3. `{core_path}/Rules/CoreTags.md`\n"
+                f"4. `{core_path}/Rules/GovernancePolicy.md`\n\n"
                 f"{host_instructions}\n"
                 "Follow the router and resolve its relative paths against its Rules directory.\n"
                 "Use available filesystem reading tools when a dedicated Read tool is absent.\n"
@@ -497,7 +499,7 @@ def cmd_install(args, root):
         if agent == "claude":
             install_settings(root, layers, args.dry_run, log)
             core_path = os.path.relpath(layers[0][1], root).replace(os.sep, "/")
-            imports = [f"@{core_path}/Rules/{name}.md" for name in ("MetaRouter", "StopAndVerify", "CoreTags")]
+            imports = [f"@{core_path}/Rules/{name}.md" for name in ("MetaRouter", "StopAndVerify", "CoreTags", "GovernancePolicy")]
             for _, path in host_layers(layers):
                 host_path = os.path.relpath(path, root).replace(os.sep, "/")
                 imports.extend((f"@{host_path}/Rules/ProjectRules.md", f"@{host_path}/SystemIndex.md"))

@@ -2,7 +2,7 @@
 
 # Agent Rule Router
 
-This file, [[StopAndVerify]] and [[CoreTags]] are the only core files loaded unconditionally; the host project's CLAUDE.md may add its own always-on files. Classify the task, then use your Read tool to load the relevant files **before generating any code**.
+This file, [[StopAndVerify]], [[CoreTags]] and [[GovernancePolicy]] are the only core files loaded unconditionally; the host project's CLAUDE.md may add its own always-on files. Classify the task, then use your Read tool to load the relevant files **before generating any code**.
 
 ```yaml
 directory_layout:   # relative to the repository root

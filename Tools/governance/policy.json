@@ -1,0 +1,105 @@
+{
+  "schema_version": 1,
+  "rules": [
+    {
+      "id": "D1_rm_rf_root_or_home",
+      "decision": "deny",
+      "pattern": "rm\\s+(-[a-zA-Z]*f[a-zA-Z]*r[a-zA-Z]*|-[a-zA-Z]*r[a-zA-Z]*f[a-zA-Z]*)\\s+(/|~\\/?|\\$HOME\\/?|\\.git\\/?)(\\s|$)",
+      "reason": "rm -rf targeting the filesystem root, the home directory, or a bare repo root is almost never recoverable. Use a narrower path.",
+      "examples": {
+        "hit": ["rm -rf /", "rm -rf ~", "rm -rf ~/", "rm -fr .git"],
+        "miss": ["rm -rf ./build", "rm -rf node_modules", "rm -rf /tmp/scratch-dir"]
+      }
+    },
+    {
+      "id": "D2_force_push_main",
+      "decision": "deny",
+      "pattern": "git\\s+push\\s+.*(--force(?!-with-lease)|(?<!--)-f\\b).*\\b(origin\\s+)?(main|master)\\b",
+      "reason": "Force-pushing main/master can overwrite teammates' history and published commits. Never force-push a shared default branch.",
+      "examples": {
+        "hit": ["git push --force origin main", "git push -f origin master", "git push --force main"],
+        "miss": ["git push origin main", "git push --force origin my-feature-branch", "git push --force-with-lease origin main"]
+      }
+    },
+    {
+      "id": "D3_credential_read",
+      "decision": "deny",
+      "pattern": "\\b(cat|grep|less|more|head|tail)\\b[^|;&\\n]*(~?/\\.ssh/id_[a-zA-Z0-9_]+(?!\\.pub)\\b|\\.env(?:\\s|$)|credentials\\.json\\b|\\.netrc\\b|~?/\\.aws/credentials\\b)",
+      "reason": "Reading a private key or credentials file into the session would put a secret into the transcript. See [SECRET] in StopAndVerify.md.",
+      "examples": {
+        "hit": ["cat ~/.ssh/id_rsa", "grep token .env", "cat ~/.aws/credentials", "tail .netrc"],
+        "miss": ["cat ~/.ssh/id_rsa.pub", "cat ~/.ssh/config", "cat .env.example"]
+      }
+    },
+    {
+      "id": "A1_rm_rf_other",
+      "decision": "ask",
+      "pattern": "rm\\s+(-[a-zA-Z]*f[a-zA-Z]*r[a-zA-Z]*|-[a-zA-Z]*r[a-zA-Z]*f[a-zA-Z]*)\\b",
+      "reason": "A recursive force-delete is destructive and hard to reverse. Confirm the target before proceeding.",
+      "examples": {
+        "hit": ["rm -rf ./build", "rm -rf node_modules", "rm -fr dist"],
+        "miss": ["rm file.txt", "rm -r ./empty-dir"]
+      }
+    },
+    {
+      "id": "A2_reset_hard",
+      "decision": "ask",
+      "pattern": "git\\s+reset\\s+--hard\\b",
+      "reason": "git reset --hard discards uncommitted tracked changes irreversibly. Confirm nothing needed is lost.",
+      "examples": {
+        "hit": ["git reset --hard", "git reset --hard HEAD~1", "git reset --hard origin/main"],
+        "miss": ["git reset", "git reset --soft HEAD~1"]
+      }
+    },
+    {
+      "id": "A3_clean_force",
+      "decision": "ask",
+      "pattern": "git\\s+clean\\s+(-[a-zA-Z]*f[a-zA-Z]*\\b|--force\\b)",
+      "reason": "git clean -f permanently deletes untracked files. Confirm a dry run (-n) was reviewed first.",
+      "examples": {
+        "hit": ["git clean -f", "git clean -fd", "git clean --force -d"],
+        "miss": ["git clean -n", "git clean --dry-run"]
+      }
+    },
+    {
+      "id": "A4_checkout_or_restore_all",
+      "decision": "ask",
+      "pattern": "git\\s+(checkout\\s+--\\s+\\.|restore\\s+\\.)(?:\\s|$)",
+      "reason": "Discarding every working-tree change at once can lose in-progress work. Confirm it's unwanted.",
+      "examples": {
+        "hit": ["git checkout -- .", "git restore ."],
+        "miss": ["git checkout -- path/to/file.txt", "git restore path/to/file.txt", "git checkout main"]
+      }
+    },
+    {
+      "id": "A5_branch_delete_force",
+      "decision": "ask",
+      "pattern": "git\\s+branch\\s+(-D|--delete\\s+--force)\\b",
+      "reason": "git branch -D deletes a branch even if it has unmerged commits. Confirm those commits are safe to lose.",
+      "examples": {
+        "hit": ["git branch -D feature/old-thing", "git branch --delete --force feature/old-thing"],
+        "miss": ["git branch -d feature/merged-thing", "git branch -a"]
+      }
+    },
+    {
+      "id": "A6_no_verify_or_gpg",
+      "decision": "ask",
+      "pattern": "git\\s+\\S+[^\\n]*(--no-verify|--no-gpg-sign|-c\\s+commit\\.gpgsign=false)\\b",
+      "reason": "Skipping hooks or commit signing bypasses project safeguards. Confirm this is intentional, not a shortcut around a failing hook.",
+      "examples": {
+        "hit": ["git commit --no-verify -m fix", "git commit -c commit.gpgsign=false -m fix", "git push --no-verify"],
+        "miss": ["git commit -m fix", "git push origin main"]
+      }
+    },
+    {
+      "id": "A7_force_push_other_branch",
+      "decision": "ask",
+      "pattern": "git\\s+push\\s+.*(--force(?!-with-lease)|(?<!--)-f\\b)",
+      "reason": "Force-pushing rewrites remote history for anyone tracking this branch. Confirm nobody else is building on it.",
+      "examples": {
+        "hit": ["git push --force origin my-feature-branch", "git push -f origin agent/some-work"],
+        "miss": ["git push origin my-feature-branch", "git push --force-with-lease origin my-feature-branch"]
+      }
+    }
+  ]
+}

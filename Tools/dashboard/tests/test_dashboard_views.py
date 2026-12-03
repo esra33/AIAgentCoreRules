@@ -2,16 +2,19 @@
 
     python3 -m unittest discover -s Tools/dashboard/tests -p 'test_*.py'
 """
+import os
 import shutil
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 TOOL_DIR = Path(__file__).resolve().parents[1]
 if str(TOOL_DIR) not in sys.path:
     sys.path.insert(0, str(TOOL_DIR))
 
+import governance_view  # noqa: E402
 import processes_view  # noqa: E402
 import rules_view  # noqa: E402
 import sessions_view  # noqa: E402
@@ -216,6 +219,61 @@ class ToolsViewTests(FixtureTestCase):
     def test_invalid_tool_name_raises(self):
         with self.assertRaises(ValueError):
             tools_view.tool_help(self.root, '../../etc/passwd')
+
+
+class GovernanceViewTests(FixtureTestCase):
+    def setUp(self):
+        super().setUp()
+        self.audit_log = self.root / 'audit.log'
+        self._env_patch = mock.patch.dict(
+            os.environ, {'GOVERNANCE_AUDIT_LOG_PATH': str(self.audit_log)})
+        self._env_patch.start()
+        self.addCleanup(self._env_patch.stop)
+        self.write('Tools/governance/policy.json', (
+            '{"schema_version": 1, "rules": [\n'
+            '  {"id": "D1_test_deny", "decision": "deny", "pattern": "rm -rf /",\n'
+            '   "reason": "Deletes everything.",\n'
+            '   "examples": {"hit": ["rm -rf /"], "miss": ["rm -rf ./build"]}},\n'
+            '  {"id": "A1_test_ask", "decision": "ask", "pattern": "git reset --hard",\n'
+            '   "reason": "Discards uncommitted work.",\n'
+            '   "examples": {"hit": ["git reset --hard"], "miss": ["git reset"]}}\n'
+            ']}\n'
+        ))
+
+    def test_render_html_lists_rules_grouped_by_decision(self):
+        html = governance_view.render_html(self.root)
+        self.assertIn('D1_test_deny', html)
+        self.assertIn('A1_test_ask', html)
+        self.assertIn('Deny (1)', html)
+        self.assertIn('Ask (1)', html)
+
+    def test_render_html_reports_all_examples_passing(self):
+        html = governance_view.render_html(self.root)
+        self.assertIn('all examples pass', html)
+
+    def test_render_html_flags_a_misbehaving_example(self):
+        self.write('Tools/governance/policy.json', (
+            '{"schema_version": 1, "rules": [\n'
+            '  {"id": "D1_broken", "decision": "deny", "pattern": "rm -rf /",\n'
+            '   "reason": "Deletes everything.",\n'
+            '   "examples": {"hit": ["this does not match the pattern"], "miss": ["rm -rf ./build"]}}\n'
+            ']}\n'
+        ))
+        html = governance_view.render_html(self.root)
+        self.assertIn('misbehaving', html)
+
+    def test_render_html_without_policy_file_is_not_an_error(self):
+        empty_root = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, empty_root)
+        html = governance_view.render_html(empty_root)
+        self.assertIn('No Tools/governance/policy.json found.', html)
+
+    def test_render_html_surfaces_audit_history_for_a_rule(self):
+        import audit  # the real Tools/governance/audit.py, already on sys.path via governance_view
+        audit.write_audit({'tool_input': {'command': 'rm -rf /'}}, decision='deny',
+                           rule_id='D1_test_deny', outcome='denied', path=self.audit_log)
+        html = governance_view.render_html(self.root)
+        self.assertIn('denied', html)
 
 
 if __name__ == '__main__':
