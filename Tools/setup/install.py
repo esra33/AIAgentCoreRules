@@ -499,7 +499,7 @@ def cmd_install(args, root):
         if agent == "claude":
             install_settings(root, layers, args.dry_run, log)
             core_path = os.path.relpath(layers[0][1], root).replace(os.sep, "/")
-            imports = [f"@{core_path}/Rules/{name}.md" for name in ("MetaRouter", "StopAndVerify", "CoreTags")]
+            imports = [f"@{core_path}/Rules/{name}.md" for name in ("MetaRouter", "StopAndVerify", "CoreTags", "GovernancePolicy")]
             for _, path in host_layers(layers):
                 host_path = os.path.relpath(path, root).replace(os.sep, "/")
                 imports.extend((f"@{host_path}/Rules/ProjectRules.md", f"@{host_path}/SystemIndex.md"))
