@@ -15,7 +15,6 @@ The layout (layering, positioning) and all interactivity (click-to-highlight, se
 in static/review_ui.js, listening for the "docreview:rendered" event dashboard_server.py's shared
 page shell already dispatches after every tab (re)render.
 """
-import html
 import json
 import re
 import sys
@@ -146,13 +145,6 @@ def _script_json(data):
     return json.dumps(data).replace('<', lt_escape)
 
 
-LEGEND = (
-    ('entry', 'Request'), ('router', 'Mode router'), ('mode', 'Mode'), ('routing', 'Routing trigger'),
-    ('process-file', 'Process file'), ('rule-file', 'Rule file'), ('core-file', 'Always-loaded core file'),
-    ('bash', 'Bash tool call'), ('governance', 'Governance infra'), ('gov-deny', 'Deny rule'),
-    ('gov-ask', 'Ask rule'), ('tool', 'Dashboard tool'),
-)
-
 # Pinned versions -- React Flow must share exactly one React copy with the plain `react`/
 # `react-dom` imports (two copies break hooks). esm.sh's documented fix is `?external=` on any
 # package that itself depends on react/react-dom, so it defers to the import map's own react/
@@ -198,22 +190,9 @@ def render_html(repo_root):
         return ('<div class="dash-section"><p>No Rules/MetaRouter.md or '
                 'Tools/governance/policy.json found.</p></div>')
 
-    legend_items = ''.join(
-        '<span class="rg-legend-item"><span class="rg-swatch kind-' + kind + '"></span>' + html.escape(title)
-        + '</span>'
-        for kind, title in LEGEND
-    )
-    summary = (
-        '<p>' + str(len(graph['nodes'])) + ' nodes &middot; ' + str(len(graph['edges']))
-        + ' edges &middot; routing decides what loads, governance decides what runs -- they only '
-        + 'meet at a single choke point: any Bash call, whichever mode produced it.</p>'
-    )
-
     return (
-        '<div class="dash-section"><h2>Routing + Governance graph</h2>' + summary
-        + '<div class="rg-legend">' + legend_items + '</div>'
+        '<div class="dash-section">'
         + '<div class="rg-toolbar">'
-        + '<input type="text" class="rg-search" placeholder="Filter nodes by name...">'
         + '<button type="button" class="rg-tools-toggle" id="rg-tools-toggle" '
         + 'aria-controls="rg-tools" aria-expanded="false">Tools</button>'
         + '</div>'
@@ -222,6 +201,7 @@ def render_html(repo_root):
         + '<div class="rg-detail" id="rg-detail"><p>Click a node for details.</p></div>'
         + '<aside class="rg-tools" id="rg-tools" hidden>'
         + '<h3>Tools</h3>'
+        + '<input type="text" class="rg-search" placeholder="Filter nodes by name...">'
         + '<label class="rg-tool"><input type="checkbox" id="rg-edge-straight"> Straight connection lines</label>'
         + '</aside>'
         + '</div>'

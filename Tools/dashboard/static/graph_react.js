@@ -61,12 +61,14 @@ function escapeHtml(text) {
   ));
 }
 
-function GraphApp({ graph, detailEl, searchEl, edgeStraightEl }) {
+function GraphApp({ graph, detailEl, searchEl, edgeStraightEl, rootEl }) {
   const byId = React.useMemo(() => new Map(graph.nodes.map((n) => [n.id, n])), [graph]);
   const positions = React.useMemo(() => layout(graph.nodes, graph.edges), [graph]);
   const [selected, setSelected] = React.useState(null);
   const [query, setQuery] = React.useState('');
   const [edgeStraight, setEdgeStraight] = React.useState(Boolean(edgeStraightEl && edgeStraightEl.checked));
+  const rfInstanceRef = React.useRef(null);
+  const onInit = React.useCallback((instance) => { rfInstanceRef.current = instance; }, []);
 
   const showDetail = React.useCallback((node) => {
     if (!detailEl) {
@@ -108,6 +110,23 @@ function GraphApp({ graph, detailEl, searchEl, edgeStraightEl }) {
     edgeStraightEl.addEventListener('change', onChange);
     return () => edgeStraightEl.removeEventListener('change', onChange);
   }, [edgeStraightEl]);
+
+  // review_server.py's renderAll() mounts every 'md'-kind tab eagerly at page load, including
+  // this one while its panel is still the inactive (display:none, zero-size) tab -- fitView's
+  // one-shot calculation at mount sees that zero size and never gets told to redo it when the
+  // tab is later clicked, since activate() only dispatches a refit event for 'mmd' (diagram)
+  // tabs. A ResizeObserver on the mount container catches both that hidden->visible transition
+  // and the tools panel opening/closing (which also resizes this container).
+  React.useEffect(() => {
+    if (!rootEl || typeof ResizeObserver === 'undefined') {
+      return undefined;
+    }
+    const observer = new ResizeObserver(() => {
+      rfInstanceRef.current?.fitView();
+    });
+    observer.observe(rootEl);
+    return () => observer.disconnect();
+  }, [rootEl]);
 
   const connected = React.useMemo(() => {
     if (selected) {
@@ -172,6 +191,7 @@ function GraphApp({ graph, detailEl, searchEl, edgeStraightEl }) {
     nodes,
     edges,
     onNodeClick,
+    onInit,
     fitView: true,
     minZoom: 0.1,
     maxZoom: 2,
@@ -208,7 +228,9 @@ function mountGraph(container) {
   // `root` is a fresh DOM node every time this runs (it only runs after the tab's whole subtree
   // was just replaced via innerHTML, same as the old vanilla version's draw() calls) -- no
   // previous root to reuse or unmount.
-  createRoot(root).render(h(GraphApp, { graph, detailEl: detail, searchEl: search, edgeStraightEl: edgeStraight }));
+  createRoot(root).render(h(GraphApp, {
+    graph, detailEl: detail, searchEl: search, edgeStraightEl: edgeStraight, rootEl: root,
+  }));
 }
 
 // Same timing fix as the old review_ui.js (f6c70a7): this file loads as type="module", which the
