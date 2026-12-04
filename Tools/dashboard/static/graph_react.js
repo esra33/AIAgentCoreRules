@@ -1,0 +1,204 @@
+// Tab 7 (graph_view.py): mounts the Routing + Governance graph as a React Flow graph instead of
+// review_ui.js's old hand-rolled SVG layout. Loaded via the import map graph_view.py's
+// head_extra() emits -- React, ReactDOM and @xyflow/react are fetched straight from a pinned
+// CDN at page load (no bundler, no node_modules, no build step anywhere in this repo), the same
+// zero-build convention the rest of the dashboard uses, just via `type="module"` + an import map
+// instead of a UMD <script src> global.
+//
+// The data contract is unchanged from the old vanilla version: a <script type="application/json"
+// id="rg-graph-data"> island (graph_view.py's build_graph(), {nodes, edges}) that survives
+// renderMarkdown()'s innerHTML assignment. Layout, interactivity (click-to-highlight, search) all
+// live here now instead of in review_ui.js.
+import React from 'react';
+import { createRoot } from 'react-dom/client';
+import {
+  ReactFlow, ReactFlowProvider, Background, Controls, MiniMap, MarkerType, Position,
+} from '@xyflow/react';
+import dagre from '@dagrejs/dagre';
+
+const h = React.createElement;
+
+// Same label-width heuristic the old SVG version used (review_ui.js's rgNodeSize) -- dagre needs
+// an estimated box size *before* layout, and the rendered node is styled to that same width so
+// what dagre laid out visually matches what's drawn.
+function nodeSize(label) {
+  const width = Math.max(90, Math.min(220, label.length * 7 + 28));
+  return { width, height: 34 };
+}
+
+function layout(nodes, edges) {
+  const g = new dagre.graphlib.Graph();
+  g.setGraph({ rankdir: 'LR', nodesep: 24, ranksep: 70 });
+  g.setDefaultEdgeLabel(() => ({}));
+  nodes.forEach((n) => g.setNode(n.id, nodeSize(n.label)));
+  edges.forEach((e) => {
+    if (g.hasNode(e.from) && g.hasNode(e.to)) {
+      g.setEdge(e.from, e.to);
+    }
+  });
+  dagre.layout(g);
+  return new Map(nodes.map((n) => {
+    const p = g.node(n.id);
+    const size = nodeSize(n.label);
+    return [n.id, { x: p.x - size.width / 2, y: p.y - size.height / 2, ...size }];
+  }));
+}
+
+function neighborsOf(edges, id) {
+  const connected = new Set([id]);
+  edges.forEach((e) => {
+    if (e.from === id || e.to === id) {
+      connected.add(e.from);
+      connected.add(e.to);
+    }
+  });
+  return connected;
+}
+
+function escapeHtml(text) {
+  return String(text).replace(/[&<>"']/g, (ch) => (
+    { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]
+  ));
+}
+
+function GraphApp({ graph, detailEl, searchEl }) {
+  const byId = React.useMemo(() => new Map(graph.nodes.map((n) => [n.id, n])), [graph]);
+  const positions = React.useMemo(() => layout(graph.nodes, graph.edges), [graph]);
+  const [selected, setSelected] = React.useState(null);
+  const [query, setQuery] = React.useState('');
+
+  const showDetail = React.useCallback((node) => {
+    if (!detailEl) {
+      return;
+    }
+    const outgoing = graph.edges.filter((e) => e.from === node.id);
+    const incoming = graph.edges.filter((e) => e.to === node.id);
+    const li = (e, other) => {
+      const otherNode = byId.get(other);
+      return '<li>' + (e.label ? '<em>' + escapeHtml(e.label) + '</em> ' : '')
+        + escapeHtml(otherNode ? otherNode.label : other) + '</li>';
+    };
+    detailEl.innerHTML = (
+      '<h3>' + escapeHtml(node.label) + '</h3>'
+      + '<p class="rg-detail-kind">' + escapeHtml(node.kind) + '</p>'
+      + (node.detail ? '<p>' + escapeHtml(node.detail) + '</p>' : '')
+      + (outgoing.length ? '<p>&rarr;</p><ul>' + outgoing.map((e) => li(e, e.to)).join('') + '</ul>' : '')
+      + (incoming.length ? '<p>&larr;</p><ul>' + incoming.map((e) => li(e, e.from)).join('') + '</ul>' : '')
+    );
+  }, [graph, byId, detailEl]);
+
+  React.useEffect(() => {
+    if (!searchEl) {
+      return undefined;
+    }
+    const onInput = () => {
+      setSelected(null);
+      setQuery(searchEl.value.trim().toLowerCase());
+    };
+    searchEl.addEventListener('input', onInput);
+    return () => searchEl.removeEventListener('input', onInput);
+  }, [searchEl]);
+
+  const connected = React.useMemo(() => {
+    if (selected) {
+      return neighborsOf(graph.edges, selected);
+    }
+    if (query) {
+      return new Set(graph.nodes.filter((n) => n.label.toLowerCase().includes(query)).map((n) => n.id));
+    }
+    return null;
+  }, [graph, selected, query]);
+
+  const nodes = React.useMemo(() => graph.nodes.map((n) => {
+    const pos = positions.get(n.id) || { x: 0, y: 0, width: 140, height: 34 };
+    const dim = connected ? !connected.has(n.id) : false;
+    const classNames = ['rg-node', 'kind-' + n.kind];
+    if (dim) classNames.push('rg-dim');
+    if (selected === n.id) classNames.push('rg-selected');
+    return {
+      id: n.id,
+      position: { x: pos.x, y: pos.y },
+      data: { label: n.label },
+      className: classNames.join(' '),
+      style: { width: pos.width },
+      sourcePosition: Position.Right,
+      targetPosition: Position.Left,
+    };
+  }), [graph, positions, connected, selected]);
+
+  const edges = React.useMemo(() => graph.edges.map((e) => {
+    const on = connected && connected.has(e.from) && connected.has(e.to);
+    const classNames = ['rg-edge'];
+    if (connected && !on) classNames.push('rg-dim');
+    if (on) classNames.push('rg-hl');
+    return {
+      id: e.from + '->' + e.to,
+      source: e.from,
+      target: e.to,
+      label: e.label || undefined,
+      className: classNames.join(' '),
+      markerEnd: { type: MarkerType.ArrowClosed },
+    };
+  }), [graph, connected]);
+
+  const onNodeClick = React.useCallback((_event, node) => {
+    if (selected === node.id) {
+      setSelected(null);
+      if (detailEl) {
+        detailEl.innerHTML = '<p>Click a node for details.</p>';
+      }
+      return;
+    }
+    setSelected(node.id);
+    setQuery('');
+    if (searchEl) {
+      searchEl.value = '';
+    }
+    showDetail(byId.get(node.id));
+  }, [selected, byId, showDetail, detailEl, searchEl]);
+
+  return h(ReactFlowProvider, null, h(ReactFlow, {
+    nodes,
+    edges,
+    onNodeClick,
+    fitView: true,
+    minZoom: 0.1,
+    maxZoom: 2,
+    proOptions: { hideAttribution: true },
+  }, h(Background, null), h(Controls, null), h(MiniMap, null)));
+}
+
+function mountGraph(container) {
+  const dataEl = container.querySelector('#rg-graph-data');
+  const root = container.querySelector('#rg-graph-root');
+  const detail = container.querySelector('#rg-detail');
+  const search = container.querySelector('.rg-search');
+  if (!dataEl || !root) {
+    return;
+  }
+  let graph;
+  try {
+    graph = JSON.parse(dataEl.textContent);
+  } catch (err) {
+    root.textContent = 'Failed to parse graph data: ' + err.message;
+    return;
+  }
+  // `root` is a fresh DOM node every time this runs (it only runs after the tab's whole subtree
+  // was just replaced via innerHTML, same as the old vanilla version's draw() calls) -- no
+  // previous root to reuse or unmount.
+  createRoot(root).render(h(GraphApp, { graph, detailEl: detail, searchEl: search }));
+}
+
+// Same timing fix as the old review_ui.js (f6c70a7): this file loads as type="module", which the
+// browser defers until after the page's own inline <script> has already run renderAll() once,
+// synchronously, for every tab -- including this one, before this module's listener even exists
+// to hear "docreview:rendered". Catch up once on load; the listener covers every redraw after.
+if (document.getElementById('rg-graph-data')) {
+  mountGraph(document);
+}
+document.addEventListener('docreview:rendered', (event) => {
+  const container = document.getElementById(event.detail.tabId);
+  if (container && container.querySelector('#rg-graph-data')) {
+    mountGraph(container);
+  }
+});

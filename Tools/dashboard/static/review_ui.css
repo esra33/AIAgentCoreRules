@@ -11,40 +11,35 @@
 .dash-tool-help { background: #181b22; padding: 10px 14px; border-radius: 6px; overflow-x: auto; white-space: pre-wrap; font-size: 12px; margin-top: 6px; display: none; }
 .dash-tool-help.open { display: block; }
 
-/* Routing + Governance graph tab (graph_view.py + review_ui.js's rg* functions). */
+/* Routing + Governance graph tab (graph_view.py + static/graph_react.js's React Flow mount).
+   Node/edge coloring-by-kind carries over from the old hand-rolled SVG version; selectors are
+   rewritten for React Flow's div-based nodes (.react-flow__node) and path-based edges
+   (.react-flow__edge-path) instead of SVG <rect>/<text>/<path>. */
 .rg-legend { display: flex; flex-wrap: wrap; gap: 10px 16px; margin: 8px 0 12px; font-size: 12px; color: #c7cad1; }
 .rg-legend-item { display: inline-flex; align-items: center; gap: 6px; }
 .rg-swatch { display: inline-block; width: 11px; height: 11px; border-radius: 3px; }
 .rg-toolbar { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
 .rg-search { background: #181b22; border: 1px solid #333944; color: #e4e6eb; border-radius: 6px; padding: 5px 10px; font-size: 13px; flex: 1 1 240px; max-width: 320px; }
-.rg-zoom, .rg-zoom-reset { background: #262b35; border: 1px solid #333944; color: #e4e6eb; border-radius: 6px; padding: 4px 10px; font-size: 13px; cursor: pointer; }
-.rg-zoom:hover, .rg-zoom-reset:hover { background: #333944; }
 .rg-graph-wrap { display: flex; gap: 12px; align-items: flex-start; }
-.rg-graph-root { flex: 1 1 auto; min-width: 0; overflow: auto; border: 1px solid #333944; border-radius: 6px; background: #14171d; max-height: 70vh; }
-.rg-graph-root svg { display: block; }
+.rg-graph-root { flex: 1 1 auto; min-width: 0; border: 1px solid #333944; border-radius: 6px; background: #14171d; height: 70vh; }
 .rg-detail { flex: 0 0 260px; border: 1px solid #333944; border-radius: 6px; background: #181b22; padding: 10px 12px; font-size: 12px; max-height: 70vh; overflow-y: auto; }
 .rg-detail h3 { margin: 0 0 6px; font-size: 13px; color: #fff; }
 .rg-detail .rg-detail-kind { color: #9aa0ab; margin: 0 0 8px; }
 .rg-detail ul { margin: 6px 0 0; padding-left: 16px; }
-.rg-node { cursor: pointer; }
-.rg-node rect { stroke: #10141c; stroke-width: 1; }
-.rg-node text { fill: #10141c; font-size: 11px; dominant-baseline: middle; text-anchor: middle; pointer-events: none; }
-.rg-node.kind-entry rect, .rg-node.kind-router rect { fill: #9aa0ab; }
-.rg-node.kind-mode rect { fill: #3987e5; }
-.rg-node.kind-routing rect { fill: #199e70; }
-.rg-node.kind-process-file rect, .rg-node.kind-rule-file rect { fill: #4e5260; }
-.rg-node.kind-process-file text, .rg-node.kind-rule-file text { fill: #e4e6eb; }
-.rg-node.kind-core-file rect { fill: #8e6ec9; }
-.rg-node.kind-core-file text { fill: #fff; }
-.rg-node.kind-bash rect { fill: #6e6d68; }
-.rg-node.kind-bash text, .rg-node.kind-entry text, .rg-node.kind-router text { fill: #fff; }
-.rg-node.kind-governance rect, .rg-node.kind-tool rect { fill: #c98500; }
-.rg-node.kind-governance text, .rg-node.kind-tool text { fill: #10141c; }
-.rg-node.kind-gov-deny rect { fill: #c0392b; }
-.rg-node.kind-gov-deny text { fill: #fff; }
-.rg-node.kind-gov-ask rect { fill: #d4ac0d; }
-.rg-edge { fill: none; stroke: #4e5260; stroke-width: 1.25; }
-.rg-edge-label { fill: #9aa0ab; font-size: 9px; }
-.rg-node.rg-dim, .rg-edge.rg-dim, .rg-edge-label.rg-dim { opacity: 0.12; }
-.rg-node.rg-selected rect { stroke: #fff; stroke-width: 2; }
-.rg-edge.rg-hl { stroke: #e4e6eb; stroke-width: 2; }
+.rg-node.react-flow__node { cursor: pointer; border: 1px solid #10141c; border-radius: 5px; font-size: 11px; padding: 0 8px; display: flex; align-items: center; justify-content: center; text-align: center; color: #10141c; }
+.rg-node.kind-entry, .rg-node.kind-router { background: #9aa0ab; }
+.rg-node.kind-mode { background: #3987e5; }
+.rg-node.kind-routing { background: #199e70; }
+.rg-node.kind-process-file, .rg-node.kind-rule-file { background: #4e5260; color: #e4e6eb; }
+.rg-node.kind-core-file { background: #8e6ec9; color: #fff; }
+.rg-node.kind-bash { background: #6e6d68; color: #fff; }
+.rg-node.kind-entry, .rg-node.kind-router { color: #fff; }
+.rg-node.kind-governance, .rg-node.kind-tool { background: #c98500; color: #10141c; }
+.rg-node.kind-gov-deny { background: #c0392b; color: #fff; }
+.rg-node.kind-gov-ask { background: #d4ac0d; color: #10141c; }
+.react-flow__edge.rg-edge .react-flow__edge-path { stroke: #4e5260; stroke-width: 1.25; }
+.react-flow__edge.rg-edge .react-flow__edge-text, .react-flow__edge.rg-edge .react-flow__edge-textbg { fill: #9aa0ab; }
+.rg-node.rg-dim { opacity: 0.12; }
+.react-flow__edge.rg-dim { opacity: 0.12; }
+.rg-node.rg-selected { outline: 2px solid #fff; }
+.react-flow__edge.rg-hl .react-flow__edge-path { stroke: #e4e6eb; stroke-width: 2; }
