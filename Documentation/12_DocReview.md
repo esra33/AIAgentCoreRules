@@ -223,7 +223,7 @@ Comments remain in each feature's `review.json`; move the whole directory to ret
 See [[01_Setup|Setup]].
 
 
-Phase 8 reports use the existing phase-report tab mechanism: register `<FeatureName>_Retrospective.md` with phase `8_retrospective` to expose **Phase 8: Retrospective Report**. Report creation and registration are automatic; applying its recommendations requires engineer approval.
+Version-2 final reports use the phase-report tab mechanism with `4_verification_learning`. Legacy Phase 8 reports continue to use `8_retrospective`; applying recommendations requires engineer approval.
 
 
 ## Phase 6 integration walkthrough

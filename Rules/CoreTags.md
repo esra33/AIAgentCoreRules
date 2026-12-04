@@ -23,6 +23,7 @@ Any file that uses a tag inherits the full definition below — no re-statement 
 | **[IFACE]** | Never cast to a concrete type inside a high-level system — widen the interface instead. |
 | **[ASYNC]** | No `async void` except event handlers and synchronous overrides bridging into async. Bridging overrides must have a full `try/catch`. |
 | **[SRP]** | One class or method = one reason to change. If the name needs "And", split it. |
+| **[SIMPLE]** | Human comprehensibility is a first-class requirement alongside correctness, performance, extensibility, and testability. Every abstraction (interface, wrapper type, base class, design pattern) must have a demonstrable benefit you can name — test isolation, real polymorphism, or narrower exposure — not "might need it later" or "looks more decoupled". Prefer the correct implementation with the fewest files/types an engineer must open to understand the feature. |
 | **[GEN]** | Auto-generated files must not be edited manually — re-run the generator tool instead. |
 | **[EXPLICIT]** | No `var` — all types must be declared explicitly everywhere. |
 | **[ALLMAN]** | Allman braces — `{` always on its own new line. |

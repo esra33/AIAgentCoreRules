@@ -13,6 +13,7 @@ import sys
 import webbrowser
 from pathlib import Path
 from typing import Dict, List, Optional
+from urllib.parse import parse_qs, urlsplit
 
 import perf_view
 from anchor_resolver import resolve_thread
@@ -44,14 +45,20 @@ PAGE_TEMPLATE = """<!doctype html>
   html, body {{ height: 100%; margin: 0; }}
   body {{ font-family: -apple-system, system-ui, sans-serif; background: #15171c; color: #e4e6eb;
           display: flex; flex-direction: column; }}
-  header {{ padding: 12px 16px; background: #1f2430; color: #eee; font-size: 14px; flex: none; }}
+  header {{ padding: 12px 16px; background: #1f2430; color: #eee; font-size: 14px; flex: none; display: flex; justify-content: space-between; align-items: center; }}
   header .hint {{ color: #9aa3b5; margin-left: 10px; }}
+  header .actions {{ display: flex; gap: 8px; }}
+  .exit-btn {{ background: #7a3730; border: 1px solid #9a4740; color: #eee; padding: 6px 12px; border-radius: 4px; cursor: pointer; font-size: 14px; font-family: inherit; }}
+  .exit-btn:hover {{ background: #9a4740; border-color: #c0574f; }}
   .content-row {{ display: flex; flex: 1; min-height: 0; }}
   .main-column {{ display: flex; flex-direction: column; flex: 1; min-width: 0; }}
   .tabs {{ display: flex; gap: 4px; padding: 8px 16px 0; background: #1f2430; flex: none; }}
   .tab {{ background: #2a3040; color: #ccc; border: none; padding: 8px 14px; border-radius: 6px 6px 0 0;
           cursor: pointer; font-size: 13px; }}
   .tab.active {{ background: #20242e; color: #fff; font-weight: 600; }}
+  .tab-action {{ background: none; border: none; color: #9aa3b5; cursor: pointer; font-size: 14px;
+                 padding: 2px 6px; margin-left: 4px; border-radius: 4px; transition: color 0.2s; }}
+  .tab-action:hover {{ color: #fff; background: rgba(255, 255, 255, 0.1); }}
   .panel {{ display: none; flex: 1; min-height: 0; padding: 16px; box-sizing: border-box; overflow: auto; }}
   .panel.active {{ display: block; }}
   .diagram {{ background: #20242e; width: 100%; height: 100%; border-radius: 8px; box-shadow: 0 1px 4px rgba(0,0,0,.4);
@@ -122,9 +129,7 @@ PAGE_TEMPLATE = """<!doctype html>
 </style>
 </head>
 <body>
-<header>{header_text}
-  <span class="hint">scroll/pinch to zoom on diagrams &middot; drag to pan &middot; bottom-left icons to reset</span>
-</header>
+<header><div><span>{header_text}</span> <span class="hint">scroll/pinch to zoom on diagrams &middot; drag to pan &middot; bottom-left icons to reset</span></div>{header_actions}</header>
 <div class="content-row">
 <div class="main-column">
 <div class="tabs">
@@ -197,7 +202,7 @@ PAGE_TEMPLATE = """<!doctype html>
   }}
 
   function markHtml(state) {{
-    const glyph = state === "done" ? "✓" : state === "partial" ? "~" : "○";
+    const glyph = state === "done" ? "✓" : state === "partial" ? "~" : state === "skipped" ? "—" : "○";
     return '<span class="mark ' + state + '">' + glyph + '</span>';
   }}
 
@@ -295,7 +300,8 @@ PAGE_TEMPLATE = """<!doctype html>
             parts.push('<ul class="findings">');
             sections.forEach((section) => {{
               const sectionState = section.state || (section.done ? "done" : "todo");
-              parts.push('<li class="' + sectionState + '">' + markHtml(sectionState) + escapeHtml(section.title) + '</li>');
+              const reason = section.skip_reason ? ' — ' + escapeHtml(section.skip_reason) : '';
+              parts.push('<li class="' + sectionState + '">' + markHtml(sectionState) + escapeHtml(section.title) + reason + '</li>');
             }});
             parts.push('</ul>');
           }}
@@ -383,6 +389,34 @@ PAGE_TEMPLATE = """<!doctype html>
       document.dispatchEvent(new CustomEvent("docreview:diagram-activated", {{ detail: {{ tabId: id }} }}));
     }}
   }}
+  async function openMermaidEditor(btn) {{
+    event.stopPropagation();
+    const file = btn.dataset.editorFile;
+    if (!file) return;
+    btn.disabled = true;
+    btn.style.opacity = "0.5";
+    try {{
+      const res = await fetch("/api/mermaid-editor?file=" + encodeURIComponent(file));
+      const data = await res.json();
+      if (data.error) {{
+        alert("Error: " + data.error);
+      }} else if (data.url) {{
+        window.open(data.url, "mermaid-editor");
+      }}
+    }} catch (err) {{
+      alert("Failed to open mermaid editor: " + err.message);
+    }} finally {{
+      btn.disabled = false;
+      btn.style.opacity = "1";
+    }}
+  }}
+  async function exitServer() {{
+    if (!confirm("Stop the server and close this tab? This will disconnect any other open tabs viewing this project.")) return;
+    try {{ await fetch("/api/exit", {{ method: "POST" }}); }} catch (err) {{ /* server is shutting down */ }}
+    window.close();
+    setTimeout(() => alert("Server stopped. You can close this tab."), 300);
+  }}
+
   document.querySelectorAll(".tab").forEach((el, i) => el.addEventListener("click", () => activate(i)));
   activate(0);
   renderAll();
@@ -817,13 +851,18 @@ class ReviewRequestHandler(http.server.BaseHTTPRequestHandler):
             self._send_json(self._state())
         elif self.path == "/api/sources":
             self._send_json(_collect_sources(_tabs(self._doc_paths)))
+        elif self.path == "/api/mermaid-editor":
+            self._handle_mermaid_editor()
         elif self.path.startswith("/static/"):
             self._handle_static(self.path[len("/static/"):])
         else:
             self.send_error(404)
 
     def do_POST(self):
-        if self.path == "/api/comment":
+        if self.path == "/api/exit":
+            self._send_json({"ok": True})
+            self.server.shutdown()
+        elif self.path == "/api/comment":
             self._handle_comment()
         elif self.path == "/api/status":
             self._handle_status()
@@ -883,6 +922,54 @@ class ReviewRequestHandler(http.server.BaseHTTPRequestHandler):
         except KeyError as e:
             self._send_json({"error": str(e)}, status=404)
 
+    def _handle_mermaid_editor(self):
+        import sys
+        # Get the original request path with query string from the raw request line
+        # Format: "GET /path?query HTTP/1.1"
+        raw_path = None
+        if hasattr(self, 'raw_requestline'):
+            try:
+                request_line = self.raw_requestline.decode('utf-8').split('\r\n')[0]
+                parts = request_line.split(' ')
+                if len(parts) >= 2:
+                    raw_path = parts[1]
+            except (AttributeError, DecodeError, IndexError):
+                pass
+
+        # Fallback: try to reconstruct from stored query if available
+        if not raw_path:
+            raw_path = self.path
+            if hasattr(self, '_original_query'):
+                raw_path += '?' + self._original_query
+
+        parsed = urlsplit(raw_path or self.path)
+        params = parse_qs(parsed.query)
+        file_param = params.get("file", [None])[0]
+        if not file_param:
+            self._send_json({"error": "missing file parameter"}, status=400)
+            return
+        try:
+            file_path = Path(file_param).resolve()
+            if file_path.suffix.lower() != ".mmd" or not file_path.is_file():
+                self._send_json({"error": f"file must be an existing .mmd file (got {file_path})"}, status=400)
+                return
+            launcher_path = Path(__file__).resolve().parent.parent / "mermaid-graph" / "launcher.py"
+            if not launcher_path.exists():
+                self._send_json({"error": f"mermaid-graph launcher not found at {launcher_path}"}, status=500)
+                return
+            # Add timeout to prevent hanging
+            url = subprocess.check_output(
+                [sys.executable, "-B", str(launcher_path), "start", str(file_path)],
+                text=True, stderr=subprocess.PIPE, timeout=10
+            ).strip()
+            self._send_json({"url": url})
+        except subprocess.TimeoutExpired:
+            self._send_json({"error": "mermaid-graph launcher timed out"}, status=500)
+        except subprocess.CalledProcessError as e:
+            self._send_json({"error": f"mermaid-graph error: {(e.stderr or e.stdout or str(e))[:200]}"}, status=500)
+        except (OSError, ValueError, Exception) as e:
+            self._send_json({"error": f"Failed to start mermaid editor: {type(e).__name__}: {str(e)[:200]}"}, status=500)
+
     def _handle_static(self, name: str):
         # name is looked up in an allowlist keyed by plain filename, built once from static_dir's
         # actual contents -- "../../etc/passwd" is simply not a key in that dict, so this is
@@ -924,10 +1011,15 @@ def _script_json(data) -> str:
 
 def build_page(paths: List[Path], live: bool, tabs: Optional[List[Dict]] = None) -> str:
     tabs = _tabs(paths) if tabs is None else tabs
-    tab_buttons = "\n".join(
-        f'<button class="tab{" active" if i == 0 else ""}" data-i="{i}">{html.escape(tab["title"])}</button>'
-        for i, tab in enumerate(tabs)
-    )
+    tab_buttons_list = []
+    for i, tab in enumerate(tabs):
+        btn = f'<button class="tab{" active" if i == 0 else ""}" data-i="{i}">{html.escape(tab["title"])}</button>'
+        if tab["kind"] == "mmd" and tab.get("role") not in ("flow_diagram", "sequence_diagram"):
+            file_path = str(tab["path"].resolve())
+            editor_btn = f'<button class="tab-action" title="Open in Mermaid Editor" data-editor-file="{html.escape(file_path)}" onclick="openMermaidEditor(this)">📐</button>'
+            btn += editor_btn
+        tab_buttons_list.append(btn)
+    tab_buttons = "\n".join(tab_buttons_list)
     panels = "\n".join(_panel_html(i, tab) for i, tab in enumerate(tabs))
     tab_paths_js = _script_json({tab["id"]: _mtime_key(tab) for tab in tabs})
     doc_review_js = _script_json({"tabs": [{"id": tab["id"], "file": tab["file"], "kind": tab["kind"]} for tab in tabs]})
@@ -936,6 +1028,7 @@ def build_page(paths: List[Path], live: bool, tabs: Optional[List[Dict]] = None)
     live_head_extra = ""
     live_module_script = ""
     live_sidebar_slot = ""
+    header_actions = ""
     if live:
         live_script = (
             f"const tabPaths = {tab_paths_js};\n"
@@ -945,6 +1038,7 @@ def build_page(paths: List[Path], live: bool, tabs: Optional[List[Dict]] = None)
         live_head_extra = '<link rel="stylesheet" href="/static/review_ui.css">'
         live_module_script = '<script type="module" src="/static/review_ui.js"></script>'
         live_sidebar_slot = '<aside id="docreview-panel"></aside>'
+        header_actions = '<div class="actions"><button id="exit-server" class="exit-btn" onclick="exitServer()">Exit</button></div>'
 
     return PAGE_TEMPLATE.format(
         live_suffix=" (live)" if live else "",
@@ -954,6 +1048,7 @@ def build_page(paths: List[Path], live: bool, tabs: Optional[List[Dict]] = None)
         header_text="LocalDocReview -- live server, not published anywhere"
         if live
         else "LocalDocReview -- static preview, not published anywhere",
+        header_actions=header_actions,
         tab_buttons=tab_buttons,
         panels=panels,
         tab_kinds_js=_script_json({tab["id"]: tab["kind"] for tab in tabs}),

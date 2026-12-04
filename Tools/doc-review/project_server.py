@@ -41,7 +41,7 @@ def diagram_progress(state, tabs):
     if not state:
         return {}
     by_role = {}
-    active_phase = state['current_phase'] == '4_implementation' and state['status'] == 'in_progress'
+    active_phase = state['current_phase'] in {'4_implementation', '3_implementation'} and state['status'] == 'in_progress'
     for task in state['tasks']:
         done = task['status'] == 'done'
         active = (active_phase and task.get('implementation_active', False) and not done
@@ -149,6 +149,7 @@ class ProjectHandler(view.ReviewRequestHandler):
         self.directory = feature_path(self.features_root, name) if name else None
         self._doc_paths = [self.directory / '_feature.md'] if self.directory else [self.project / '_project.md']
         self._store = SidecarStore(self.directory, feature=True) if self.directory else None
+        self._original_query = parsed.query
         self.path = parsed.path
         self.project_tabs = project_tabs(self.features_root, self.directory)
 
@@ -182,6 +183,9 @@ class ProjectHandler(view.ReviewRequestHandler):
         return hashlib.sha256(json.dumps(shape).encode()).hexdigest()
 
     def do_POST(self):
+        if self.path == '/api/exit':
+            super().do_POST()
+            return
         try:
             self._context()
             if self.directory is None or not (self.directory / 'state.json').is_file():

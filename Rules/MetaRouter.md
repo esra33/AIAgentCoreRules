@@ -63,6 +63,7 @@ mode_fork:
     also_load:  "the host SystemIndex entry for every system the diff touches, before reading its source"
     first_step: "Find the real base: a stacked PR targets a feature branch, not the default branch — use git merge-base. Check whether downstream stacked branches contain the PR tip before comparing against them."
     record_as:  "lane other, work type question — session tracking has no code_review lane"
+    skill:      "reviewing an actual open PR (by number/URL/branch, not just the mode's free-text triggers) → ../Skills/pr-review/SKILL.md runs this as a fresh adversarial-review subagent instead of inline"
   feature:
     looks_like: "implement / build / add feature X / here is the GDD / /feature <Name>"
     output:     "code, tests, integration — with all 8 gates"
@@ -190,6 +191,7 @@ commands:   # skills in ../Skills/ (project-specific ones in the host metadata r
   /publish-batch [plan|publish|status|finish]: "Phase 4: publish a task's C# in small batch PRs against the user branch, one at a time; change table per batch; next batch after merge"
   /kill-server [port|pid|all]: "stop a running doc-review preview server"
   /audit [files]:  "judgement review (SRP, interfaces, resources, method design, host rules) in a fresh forked subagent, once per step/batch; report only. Mechanical tags: cslint hook"
+  /pr-review [PR|branch]: "adversarial review of an open PR (or the current branch) against CodingStandards/ArchitecturalPrinciples/host rules, in a fresh forked subagent; every finding states why it matters and the ideal fix, severity-scored blocking/should-fix/style; report only unless --comment"
   /find-tag-candidates [file ...]: "scan rule markdown (default: the host's always-loaded CLAUDE.md import chain) for repeated/near-duplicate passages, stage [TAG] extraction candidates against CoreTags.md; rerunnable, report only, never edits source files"
   /land-worktree [name]: "merge an agent worktree into the current branch, test, then remove it (or roll back)"
   /new-session <prompt>: "open a fresh session with that prompt in a new Terminal.app window or Rider terminal tab (macOS)"

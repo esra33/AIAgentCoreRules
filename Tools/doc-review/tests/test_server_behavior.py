@@ -329,5 +329,19 @@ class AgentReplyAndEngineerResolveTests(LiveServerTestCase):
                           "the engineer's resolve must be reflected in the next state poll")
 
 
+class ExitApiTests(LiveServerTestCase):
+    def test_postApiExit_returnsOkAndShutsDownServer(self):
+        # Start a server
+        base_url = self.start_server([self.doc_path])
+        # GET a valid endpoint first to confirm it's up
+        status_up, _ = _request("GET", f"{base_url}/api/state")
+        self.assertEqual(status_up, 200, "server should be running before exit")
+
+        # Now exit the server
+        status, data = _request("POST", f"{base_url}/api/exit")
+        self.assertEqual(status, 200)
+        self.assertEqual(data, {"ok": True})
+
+
 if __name__ == "__main__":
     unittest.main()

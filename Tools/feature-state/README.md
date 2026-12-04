@@ -63,17 +63,30 @@ changes do not relocate existing features. Move complete feature directories exp
 preserving `state.json`, generated Progress Markdown, `review.json`, relative anchors, and
 existing Unity `.meta` files. Keep `.feature-state.lock` local and out of Git.
 
-## Backfill class diagram progress
+## Link tasks to diagram classes
 
-From a host project with the shared tools under `GitIgnoreExternals`:
+See [link-diagram-tasks](../link-diagram-tasks/README.md) for the dry run, apply
+command, and a before/after progress example.
+
+## TEMPORARY workflow-v2 migration
+
+New features use the four-phase version-2 workflow. Existing features continue on version 1.
+For one active feature, review a read-only plan, resolve each unresolved item, then apply the
+reviewed fingerprint:
 
 ```bash
-bash GitIgnoreExternals/AIAgentCoreRules/Tools/feature-state/backfill_diagram_progress.sh \
-  Assets/Documentation/Features/AgentSDK
+Tools/feature-state/migrate-workflow-v2.sh <project-root> <FeatureName> plan
+Tools/feature-state/migrate-workflow-v2.sh <project-root> <FeatureName> apply --expected-fingerprint <value>
 ```
 
-The command lists proposed links. Add `--apply` to save them in one revision-checked
-update. It matches C# filenames from task rows and task baseline lists in the registered
-TDD to explicit class IDs in the registered Mermaid class diagrams. Existing links and
-task statuses are preserved. Use the `task` command for relationships that the TDD
-doesn't express as a matching filename.
+For an explicitly authorized conversion with unresolved document items, pass `--force` to
+`apply`. The output and `state.json` retain those items under `workflow_migration.unresolved_items`
+for later review. The fingerprint, backups, and other migration safeguards still apply.
+
+Apply rejects changed inputs, ambiguous conversion, completed/closed features, and repeat
+migration. It backs up each changed file under `workflow-v1-backup` and writes state and
+its generated Progress projection in one apply. Existing gates, reports, sessions, tasks,
+PRs, and approvals remain history; the current version-2 phase still needs its own gate.
+If an interrupted apply leaves `.workflow-v2-pending`, run the same launcher with `rollback`
+to restore its backups, then run `plan` again.
+Remove this temporary tool once no active version-1 features need migration.

@@ -2,8 +2,135 @@
 
 # Architectural Principles
 
-> Companion to [[CodingStandards]]. Enforces SOLID design at the structural level.
+> Companion to [[CodingStandards]]. Enforces SOLID design and architectural simplicity at the structural level.
 > Load when: designing classes, interfaces, system structure, or refactoring.
+
+---
+
+## Architectural Simplicity and Cognitive Maintainability [SIMPLE]
+
+Human comprehensibility is a first-class engineering requirement, alongside correctness,
+performance, extensibility, and testability. This governs every section below: an interface, a
+wrapper type, a base class, or a design pattern is justified by what it demonstrably buys, not by
+convention or by resembling "proper" architecture.
+
+- Prefer explicit execution flows over implicit delegation.
+- Prefer composition and direct implementation over speculative abstraction.
+- Do not introduce an abstraction solely to accommodate a hypothetical future requirement — the
+  same reasoning as "Create interfaces only as needed" below applies to every abstraction, not
+  only interfaces.
+- Every additional layer (interface, wrapper type, base class, design pattern) must have a
+  demonstrable benefit you can name: test isolation, real polymorphism (Trigger 1 below), or
+  narrower exposure (Trigger 2 below). "It looks more decoupled" or "it's the established
+  pattern" is not a benefit.
+- Minimize the number of files and types an engineer must open to understand a feature. A type
+  that adds no behavior beyond a derived convenience — no test isolation, no polymorphism, no
+  narrower contract — belongs inlined at the call site instead.
+- Prefer domain-specific terminology over generic framework terminology.
+- When multiple implementations satisfy the requirements, prefer the one with the lowest
+  cognitive complexity — the most straightforward correct solution, not the most architecturally
+  sophisticated one.
+- Before finishing an implementation, review every abstraction it introduced: does removing this
+  one lose a capability you can point to, or only change how the code looks?
+
+```csharp
+// ❌ Wrapper struct with no behavior, no test isolation, no narrower contract — pure indirection
+public readonly struct Availability
+{
+    public AvailabilityStatus status { get; }
+    public bool isAvailable => status == AvailabilityStatus.Available;
+    public Availability(AvailabilityStatus status) { this.status = status; }
+}
+
+// ✅ The enum already is the contract — compute the derived check where it's used
+public AvailabilityStatus GetAvailability() { ... }
+bool isAvailable = manager.GetAvailability() == AvailabilityStatus.Available;
+```
+
+This is a judgement call, not a line-count rule — a pure-function policy/context split that lets
+a test cover nine branches without mocking five services (→ "Create interfaces only as needed"
+below, Trigger 1) earns its types. A struct that only wraps another type to hang one derived
+property off it does not.
+
+### Diagnostic detail stays internal — and default to the leanest shape
+
+"I want to know why this failed" is a real instinct, but it has a cheaper answer than a new type
+almost every time. Default to the leanest shape the current test suite demonstrably needs, and
+climb this ladder only when a real test (not a hypothetical one) forces the next rung:
+
+```yaml
+ladder:
+  1_bool_only: >
+    The if-chain stays readable via guard clauses; tests name the specific condition in the test
+    name (Evaluate_WhenUnderAge_ReturnsFalse), not in the return type. This is the default —
+    most "report why" instincts are satisfied by nothing more than this.
+  2_bool_plus_breadcrumb: >
+    When the production "why" question genuinely matters (a support ticket: "the player doesn't
+    see this button"), log it with the project's existing [LOG] Breadcrumb convention, inline per
+    branch. The log reaches Crashlytics; the return type gains nothing. Prefer this over inventing
+    a return-value channel for the same question — the project already has a sanctioned mechanism
+    for "why did this fail in production," and a new one next to it is itself unjustified surface.
+  3_internal_policy_type: >
+    Only once a test genuinely needs to distinguish more than one simultaneous failure — real
+    precedence, not a single flipped condition per test case — does the detail earn an internal
+    enum/policy type. It still never reaches the public interface; see the example below.
+```
+
+Rung 2 — bool plus Breadcrumb, the default for a live feature with real players behind it (rung 1
+is the same shape with the `Breadcrumb` calls simply omitted, for code with no production-support
+need at all):
+
+```csharp
+// ✅ Public contract exposes only what callers act on
+public interface IInviteFriendsManager
+{
+    bool IsAvailable();
+}
+
+internal sealed class InviteFriendsManager : IInviteFriendsManager
+{
+    public bool IsAvailable()
+    {
+        if (!_config.TryValidate(out _))
+        {
+            _logger.Breadcrumb("Invite Friends unavailable: config invalid.");
+            return false;
+        }
+
+        if (!_config.isEnabled)
+        {
+            _logger.Breadcrumb("Invite Friends unavailable: feature disabled.");
+            return false;
+        }
+
+        // ...remaining guard clauses, same shape...
+
+        return true;
+    }
+}
+```
+
+No enum, no wrapper struct, no `out` parameter — the "why" reaches production logs through the
+mechanism this project already uses for that question, and the return type carries nothing a
+caller doesn't act on.
+
+Rung 3, only once a test exercises genuine precedence between simultaneous failures — the detail
+still never reaches the public interface:
+
+```csharp
+internal enum InviteFriendsAvailabilityStatus { ConfigInvalid, FeatureDisabled, /* ... */ Available }
+
+internal static class InviteFriendsAvailabilityPolicy
+{
+    public static InviteFriendsAvailabilityStatus Evaluate(InviteFriendsAvailabilityContext context) { ... }
+}
+
+internal sealed class InviteFriendsManager : IInviteFriendsManager
+{
+    public bool IsAvailable() => GetAvailabilityStatus() == InviteFriendsAvailabilityStatus.Available;
+    internal InviteFriendsAvailabilityStatus GetAvailabilityStatus() { ... }
+}
+```
 
 ---
 
@@ -151,6 +278,9 @@ assembly_rules:
 
 ```yaml
 hard_rules:
+  - "[SIMPLE] Every abstraction (interface, wrapper type, base class, design pattern) must have a demonstrable benefit you can name — not 'might need it later' or 'looks more decoupled'."
+  - "[SIMPLE] A public interface member returns only what its callers act on. Default to bool; log the 'why' with [LOG] Breadcrumb (an existing mechanism) instead of inventing a return-value channel for it. Only promote to an internal enum/policy type, never public, once a test genuinely needs precedence among simultaneous failures."
+  - "[SIMPLE] When multiple correct implementations exist, prefer the one with fewer files/types an engineer must open to understand the feature."
   - Do not add a dependency unless its interface is in scope — request the source if missing.
   - "[SRP] Do not merge two responsibilities into one class to save files."
   - New behavior requires a new class or override — not a flag on an existing method.

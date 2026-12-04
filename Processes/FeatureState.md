@@ -1,5 +1,20 @@
 # Shared feature-state protocol
 
+## Workflow versions
+
+`workflow_version` is 2 for newly created features. Existing states without this field are
+version 1 and retain the eight-phase transition sequence. Version 2 uses
+`1_intake → 2_discovery_design → 3_implementation → 4_verification_learning`.
+The tool validates gates and phase reports against the selected transition table.
+Do not change a feature's version directly; use the TEMPORARY migration plan/apply tool
+documented in `Tools/feature-state/README.md`.
+
+`tdd_sections` accepts `drafting`, `approved`, and `not_applicable`. Each
+`not_applicable` entry requires a matching nonblank `optional_section_reasons` entry.
+These Intake decisions remain visible in the Progress projection after Gate 1.
+Version-2 integration checklist updates occur during `3_implementation`; version-1
+updates remain in `6_integration`.
+
 ## Authoritative feature state
 
 `<feature-directory>/state.json` is authoritative. `<Name>_Progress.md` is a generated

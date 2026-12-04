@@ -124,7 +124,7 @@ humans and are not a routing load.
 
 `/end-session` scales the retrospective to the lane.
 
-**Feature sessions** follow [[03_CreateFeature#Phase 8 — Retrospective|Phase 8]] of the [[03_CreateFeature|Create Feature process]] across every session of the
+**Feature sessions** follow [[03_CreateFeature|Create Feature]] Verification and Learning (version 2), or legacy Phase 8 Retrospective, across every session of the
 feature. If the feature is still in progress, `/checkpoint` runs first so the next session can
 resume.
 
@@ -359,4 +359,4 @@ Lifecycle skills retain engineer approvals while using these validated operation
 Home and active-feature listings share per-feature JSON state; no central registry is authoritative.
 
 
-Phase 8 automatically publishes its full seven-step investigation to `<FeatureName>_Retrospective.md` in the feature folder and registers the preview report tab. Session `retro.md` links to that report, retaining session accounting and Applied outcomes. No intermediate acknowledgment is needed to finish the report; applying recommendations and Gate 8 still require approval.
+For legacy features, Phase 8 publishes its seven-step investigation to `<FeatureName>_Retrospective.md` and registers the preview report tab. Version-2 features publish a single Verification and Learning report in Phase 4. Session `retro.md` links to the feature report; the final gate still requires engineer approval.
