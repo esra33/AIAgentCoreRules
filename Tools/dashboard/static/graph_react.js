@@ -28,7 +28,7 @@ function nodeSize(label) {
 
 function layout(nodes, edges) {
   const g = new dagre.graphlib.Graph();
-  g.setGraph({ rankdir: 'LR', nodesep: 24, ranksep: 70 });
+  g.setGraph({ rankdir: 'LR', nodesep: 40, ranksep: 110 });
   g.setDefaultEdgeLabel(() => ({}));
   nodes.forEach((n) => g.setNode(n.id, nodeSize(n.label)));
   edges.forEach((e) => {
@@ -61,14 +61,35 @@ function escapeHtml(text) {
   ));
 }
 
-function GraphApp({ graph, detailEl, searchEl, edgeStraightEl, rootEl }) {
+function GraphApp({ graph, detailEl, searchEl, edgeStepEl, rootEl, onNodeSelected }) {
   const byId = React.useMemo(() => new Map(graph.nodes.map((n) => [n.id, n])), [graph]);
   const positions = React.useMemo(() => layout(graph.nodes, graph.edges), [graph]);
   const [selected, setSelected] = React.useState(null);
   const [query, setQuery] = React.useState('');
-  const [edgeStraight, setEdgeStraight] = React.useState(Boolean(edgeStraightEl && edgeStraightEl.checked));
+  const [edgeStep, setEdgeStep] = React.useState(Boolean(edgeStepEl && edgeStepEl.checked));
+  // Dagre only supplies the *initial* layout -- dragging a node is tracked here as a per-id
+  // override on top of it, since `nodes` below is otherwise fully recomputed (dimming, selection
+  // highlight) from `graph` on every render and would snap a dragged node straight back.
+  const [dragOverrides, setDragOverrides] = React.useState({});
   const rfInstanceRef = React.useRef(null);
   const onInit = React.useCallback((instance) => { rfInstanceRef.current = instance; }, []);
+
+  React.useEffect(() => { setDragOverrides({}); }, [graph]);
+
+  // React Flow treats a `nodes` prop as controlled: without this, drag previews are discarded on
+  // the next render because nothing ever feeds the dropped position back in, which is why nodes
+  // could be dragged visually but not actually moved.
+  const onNodesChange = React.useCallback((changes) => {
+    const moved = changes.filter((c) => c.type === 'position' && c.position);
+    if (!moved.length) {
+      return;
+    }
+    setDragOverrides((prev) => {
+      const next = { ...prev };
+      moved.forEach((c) => { next[c.id] = c.position; });
+      return next;
+    });
+  }, []);
 
   const showDetail = React.useCallback((node) => {
     if (!detailEl) {
@@ -103,13 +124,13 @@ function GraphApp({ graph, detailEl, searchEl, edgeStraightEl, rootEl }) {
   }, [searchEl]);
 
   React.useEffect(() => {
-    if (!edgeStraightEl) {
+    if (!edgeStepEl) {
       return undefined;
     }
-    const onChange = () => setEdgeStraight(edgeStraightEl.checked);
-    edgeStraightEl.addEventListener('change', onChange);
-    return () => edgeStraightEl.removeEventListener('change', onChange);
-  }, [edgeStraightEl]);
+    const onChange = () => setEdgeStep(edgeStepEl.checked);
+    edgeStepEl.addEventListener('change', onChange);
+    return () => edgeStepEl.removeEventListener('change', onChange);
+  }, [edgeStepEl]);
 
   // review_server.py's renderAll() mounts every 'md'-kind tab eagerly at page load, including
   // this one while its panel is still the inactive (display:none, zero-size) tab -- fitView's
@@ -140,20 +161,21 @@ function GraphApp({ graph, detailEl, searchEl, edgeStraightEl, rootEl }) {
 
   const nodes = React.useMemo(() => graph.nodes.map((n) => {
     const pos = positions.get(n.id) || { x: 0, y: 0, width: 140, height: 34 };
+    const dragged = dragOverrides[n.id];
     const dim = connected ? !connected.has(n.id) : false;
     const classNames = ['rg-node', 'kind-' + n.kind];
     if (dim) classNames.push('rg-dim');
     if (selected === n.id) classNames.push('rg-selected');
     return {
       id: n.id,
-      position: { x: pos.x, y: pos.y },
+      position: dragged || { x: pos.x, y: pos.y },
       data: { label: n.label },
       className: classNames.join(' '),
       style: { width: pos.width },
       sourcePosition: Position.Right,
       targetPosition: Position.Left,
     };
-  }), [graph, positions, connected, selected]);
+  }), [graph, positions, dragOverrides, connected, selected]);
 
   const edges = React.useMemo(() => graph.edges.map((e) => {
     const on = connected && connected.has(e.from) && connected.has(e.to);
@@ -165,11 +187,11 @@ function GraphApp({ graph, detailEl, searchEl, edgeStraightEl, rootEl }) {
       source: e.from,
       target: e.to,
       label: e.label || undefined,
-      type: edgeStraight ? 'straight' : undefined,
+      type: edgeStep ? 'step' : undefined,
       className: classNames.join(' '),
       markerEnd: { type: MarkerType.ArrowClosed },
     };
-  }), [graph, connected, edgeStraight]);
+  }), [graph, connected, edgeStep]);
 
   const onNodeClick = React.useCallback((_event, node) => {
     if (selected === node.id) {
@@ -185,12 +207,16 @@ function GraphApp({ graph, detailEl, searchEl, edgeStraightEl, rootEl }) {
       searchEl.value = '';
     }
     showDetail(byId.get(node.id));
-  }, [selected, byId, showDetail, detailEl, searchEl]);
+    if (onNodeSelected) {
+      onNodeSelected();
+    }
+  }, [selected, byId, showDetail, detailEl, searchEl, onNodeSelected]);
 
   return h(ReactFlowProvider, null, h(ReactFlow, {
     nodes,
     edges,
     onNodeClick,
+    onNodesChange,
     onInit,
     fitView: true,
     minZoom: 0.1,
@@ -199,14 +225,54 @@ function GraphApp({ graph, detailEl, searchEl, edgeStraightEl, rootEl }) {
   }, h(Background, null), h(Controls, null)));
 }
 
+// Tools and Details share one column (#rg-panel) so the graph only ever loses space to a single
+// box: each section toggles independently off its own toolbar button, and the shared panel
+// auto-hides once both sections are closed, same as Tools/mermaid-graph's right panel.
+function wirePanel(container) {
+  const panel = container.querySelector('#rg-panel');
+  const groups = [
+    { toggle: container.querySelector('#rg-tools-toggle'), section: container.querySelector('#rg-tools') },
+    { toggle: container.querySelector('#rg-detail-toggle'), section: container.querySelector('#rg-detail') },
+  ];
+  const syncPanel = () => {
+    if (panel) {
+      panel.hidden = groups.every((g) => !g.section || g.section.hidden);
+    }
+  };
+  groups.forEach(({ toggle, section }) => {
+    if (!toggle || !section) {
+      return;
+    }
+    toggle.onclick = () => {
+      section.hidden = !section.hidden;
+      toggle.setAttribute('aria-expanded', String(!section.hidden));
+      syncPanel();
+    };
+  });
+  syncPanel();
+  const detailGroup = groups[1];
+  return {
+    // Clicking a node should surface its details even if the panel is collapsed, without
+    // forcing it open on every click once the engineer has closed it back.
+    revealDetail() {
+      if (!detailGroup.section || !detailGroup.section.hidden) {
+        return;
+      }
+      detailGroup.section.hidden = false;
+      if (detailGroup.toggle) {
+        detailGroup.toggle.setAttribute('aria-expanded', 'true');
+      }
+      syncPanel();
+    },
+  };
+}
+
 function mountGraph(container) {
   const dataEl = container.querySelector('#rg-graph-data');
   const root = container.querySelector('#rg-graph-root');
   const detail = container.querySelector('#rg-detail');
   const search = container.querySelector('.rg-search');
-  const toolsToggle = container.querySelector('#rg-tools-toggle');
-  const toolsPanel = container.querySelector('#rg-tools');
-  const edgeStraight = container.querySelector('#rg-edge-straight');
+  const edgeStep = container.querySelector('#rg-edge-step');
   if (!dataEl || !root) {
     return;
   }
@@ -217,19 +283,14 @@ function mountGraph(container) {
     root.textContent = 'Failed to parse graph data: ' + err.message;
     return;
   }
-  // The toolbar button and panel are plain DOM, recreated fresh with the rest of the tab's
+  // The toolbar buttons and panel are plain DOM, recreated fresh with the rest of the tab's
   // subtree on every render (see note below) -- no React state needed just to show/hide them.
-  if (toolsToggle && toolsPanel) {
-    toolsToggle.onclick = () => {
-      toolsPanel.hidden = !toolsPanel.hidden;
-      toolsToggle.setAttribute('aria-expanded', String(!toolsPanel.hidden));
-    };
-  }
+  const { revealDetail } = wirePanel(container);
   // `root` is a fresh DOM node every time this runs (it only runs after the tab's whole subtree
   // was just replaced via innerHTML, same as the old vanilla version's draw() calls) -- no
   // previous root to reuse or unmount.
   createRoot(root).render(h(GraphApp, {
-    graph, detailEl: detail, searchEl: search, edgeStraightEl: edgeStraight, rootEl: root,
+    graph, detailEl: detail, searchEl: search, edgeStepEl: edgeStep, rootEl: root, onNodeSelected: revealDetail,
   }));
 }
 
