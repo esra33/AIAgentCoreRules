@@ -46,9 +46,8 @@ PERMISSION_HINTS = {
 }
 
 
-def write_launcher(project, prompt, model):
-    """Path of a one-shot script that cds to the project and execs claude with the prompt."""
-    command = ["claude"] + (["--model", model] if model else []) + [prompt]
+def write_launcher(project, command):
+    """Path of a one-shot script that cds to the project and execs the given argv list."""
     os.makedirs(LAUNCH_DIR, exist_ok=True)
     path = os.path.join(LAUNCH_DIR, time.strftime("%Y%m%d-%H%M%S") + "-%d.sh" % os.getpid())
     with open(path, "w") as handle:
@@ -128,7 +127,8 @@ def main():
         sys.exit("No project root found from %s: pass --project." % logical_cwd())
     keystroke(args.terminal_keys), keystroke(args.new_tab_keys)   # bad shortcuts exit before any file is written
 
-    launcher = write_launcher(project, args.prompt, args.model)
+    command = ["claude"] + (["--model", args.model] if args.model else []) + [args.prompt]
+    launcher = write_launcher(project, command)
     run = "bash " + shlex.quote(launcher)
     if args.target == "terminal":
         steps = [terminal_script(run)]
