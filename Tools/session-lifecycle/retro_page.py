@@ -19,6 +19,7 @@ import html
 import json
 import os
 import re
+import shlex
 
 STATUSES = ["applied", "skipped", "pending"]
 # token_breakdown.STANDARDIZED, repeated so the page renders without importing the estimator.
@@ -388,17 +389,68 @@ def mark_command(script_path, folder, number, status, retro_path=None):
         script_path, folder, number, status)
 
 
+# Mirrors Tools/dashboard/agent_launch.py's MODELS/detect_agent. Duplicated, not imported: this
+# module is "dependency-free" by design (rendered by session_lifecycle.py whether or not the
+# dashboard tool exists), and the dashboard server does the real detection + spawning when it is
+# running -- this copy only builds the text an engineer pastes by hand when it isn't. Keep the
+# two in sync by hand if either changes.
+AGENT_MODELS = {"claude": "haiku", "codex": "luna"}
+
+
+def detect_agent_for_copy(folder):
+    """Best-effort (agent, model) for the bare-file clipboard fallback."""
+    session = {}
+    try:
+        with open(os.path.join(folder, "session.json")) as handle:
+            session = json.load(handle)
+    except (OSError, ValueError):
+        pass
+    project = session.get("project_dir") or os.path.dirname(os.path.dirname(os.path.dirname(folder)))
+    if os.path.isfile(os.path.join(project, "CLAUDE.md")):
+        agent = "claude"
+    elif os.path.isfile(os.path.join(project, "AGENTS.md")):
+        agent = "codex"
+    else:
+        agent = session.get("agent") if session.get("agent") in AGENT_MODELS else "claude"
+    return agent, AGENT_MODELS[agent]
+
+
+def implement_copy_command(folder, item, mark):
+    """Shell command copied to clipboard for one proposal when retro.html is opened as a bare
+    file (no dashboard running to do real detection + terminal spawning)."""
+    agent, model = detect_agent_for_copy(folder)
+    prompt = ("Implement retro proposal #%d from this project's retro.md (session folder %s).\n\n"
+              "File: %s\nChange: %s\nWhy: %s\n\nWhen finished, mark it applied:\n%s"
+              % (item["n"], os.path.basename(folder), item["file"], item["change"], item["why"], mark))
+    argv = (["codex", "exec", "--model", model, prompt] if agent == "codex"
+            else ["claude", "--model", model, prompt])
+    return " ".join(shlex.quote(part) for part in argv)
+
+
 def proposal_cards(items, script_path, folder, retro_path=None):
     if not items:
         return "<p class=\"muted\">No proposals.</p>"
+    pending = [item for item in items if item["status"] == "pending"]
+    implement_all = ""
+    if pending:
+        marks = [mark_command(script_path, folder, item["n"], "applied", retro_path) for item in pending]
+        all_copy = "\n".join(implement_copy_command(folder, item, mark) for item, mark in zip(pending, marks))
+        implement_all = (
+            '<div class="actions"><button type="button" class="implement-all" data-fallback="%s">'
+            'Implement all (%d open)</button><span class="copied" aria-live="polite"></span></div>'
+        ) % (html.escape(all_copy, quote=True), len(pending))
     cards = []
     for item in items:
         status = item["status"]
         command = mark_command(script_path, folder, item["n"], "applied", retro_path)
         actions = ""
         if status == "pending":
-            actions = ('<div class="actions"><button type="button" data-copy="%s">Copy “mark applied” command</button>'
-                       '<span class="copied" aria-live="polite"></span></div>') % html.escape(command, quote=True)
+            fallback = implement_copy_command(folder, item, command)
+            actions = (
+                '<div class="actions"><button type="button" data-copy="%s">Copy “mark applied” command</button>'
+                '<button type="button" class="implement" data-n="%d" data-fallback="%s">Implement</button>'
+                '<span class="copied" aria-live="polite"></span></div>'
+            ) % (html.escape(command, quote=True), item["n"], html.escape(fallback, quote=True))
         detail = ('<p class="detail"><span class="label">%s:</span> %s</p>' % (status.capitalize(), inline(item["detail"]))
                   if item["detail"] else "")
         cards.append(
@@ -411,7 +463,8 @@ def proposal_cards(items, script_path, folder, retro_path=None):
                                                             "pending": "○ open"}[status],
                 "file": inline(item["file"]), "change": inline(item["change"]), "why": inline(item["why"]),
                 "detail": detail, "actions": actions})
-    return "\n".join(cards)
+    return '<div class="proposals" data-folder="%s">%s%s</div>' % (
+        html.escape(os.path.basename(folder), quote=True), implement_all, "\n".join(cards))
 
 
 def render(retro_path, script_path, metrics_name="metrics.md", standalone=False):
@@ -580,6 +633,43 @@ body.hide-resolved .card.applied,body.hide-resolved .card.skipped{display:none}
       var done=function(ok){note.textContent=ok?"Copied — run it, or ask Claude to":"Copy failed: "+text;};
       if(navigator.clipboard){navigator.clipboard.writeText(text).then(function(){done(true);},function(){done(false);});}
       else{done(false);}
+    });
+  });
+  var implementRequest=function(button,folder,n){
+    var note=button.parentNode.querySelector(".copied");
+    if(location.protocol==="file:"){
+      var fallback=button.getAttribute("data-fallback");
+      var done=function(ok){note.textContent=ok?"Copied — dashboard isn't running; paste into a terminal":"Copy failed";};
+      if(navigator.clipboard){navigator.clipboard.writeText(fallback).then(function(){done(true);},function(){done(false);});}
+      else{done(false);}
+      return;
+    }
+    note.textContent="Starting…";
+    fetch("/api/implement",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({folder:folder,n:n})})
+      .then(function(r){return r.json().then(function(data){return {ok:r.ok,data:data};});})
+      .then(function(result){
+        if(!result.ok){note.textContent="Failed: "+(result.data.error||"unknown error");return;}
+        var results=result.data.results||[],failed=results.filter(function(r){return r.error;});
+        if(n==="all"){
+          note.textContent=failed.length
+            ? (results.length-failed.length)+"/"+results.length+" opened, "+failed.length+" failed"
+            : "Opened "+results.length+" terminal"+(results.length===1?"":"s")+".";
+        }else{
+          note.textContent=(results[0]&&results[0].error)?"Failed: "+results[0].error:"Opened a new terminal.";
+        }
+      })
+      .catch(function(){note.textContent="Dashboard not reachable at this origin.";});
+  };
+  document.querySelectorAll("button.implement").forEach(function(button){
+    button.addEventListener("click",function(){
+      var folder=button.closest(".proposals").getAttribute("data-folder");
+      implementRequest(button,folder,parseInt(button.getAttribute("data-n"),10));
+    });
+  });
+  document.querySelectorAll("button.implement-all").forEach(function(button){
+    button.addEventListener("click",function(){
+      var folder=button.closest(".proposals").getAttribute("data-folder");
+      implementRequest(button,folder,"all");
     });
   });
 })();

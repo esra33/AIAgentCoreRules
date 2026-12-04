@@ -30,6 +30,7 @@ port may change — use the URL printed after that line). Runtime PID, URL, and 
 | Processes & routing | `processes_view.py` | `MetaRouter.md`'s `mode_fork`, `routing` and `commands` YAML blocks, plus each `Processes/*.md` file's embedded YAML block count |
 | Skills & commands | `skills_view.py` | Every `Skills/*/SKILL.md`'s frontmatter, cross-referenced against `MetaRouter.md`'s `commands:` block and `Documentation/08_Commands.md`, flagging any command missing from one of the three |
 | Sessions & metrics | `sessions_view.py` | The most recent `GitIgnoreReports/Sessions/*/session.json` entries (title, lane, work type, inaccuracies, iterations) and active features from `session_lifecycle.py features --json` |
+| Retros | `retros_view.py` | One row per session with a `retro.md` (newest first), a green "done" or yellow "N pending" pill from `retro_page.statuses()`, linking to `/retro?folder=<id>` opened in a new tab |
 | Tools manual | `tools_view.py` | Every `Tools/by-domain/*/README.md` entry plus `command_catalog.py`'s routed tools, each with a lazy, click-triggered `--help` fetch |
 | Governance | `governance_view.py` | `Tools/governance/policy.json`'s deny/ask rules, replayed live against `policy_engine`, cross-referenced with recent `audit.py` history |
 | Routing + Governance graph | `graph_view.py` | A node/edge graph combining `MetaRouter.md`'s mode_fork/routing tables with `policy.json`'s deny/ask rules -- routing decides what loads, governance decides what runs, and the graph shows the one place they meet: any Bash tool call, regardless of mode |
@@ -59,6 +60,27 @@ hand-rolling a second library feature or standing up a separate Vite+React app (
 
 No PyYAML in this environment — `processes_view.py`'s YAML-block extraction is targeted
 line-based parsing, not a generic parser; see its module docstring for the shape it assumes.
+
+## Implement buttons (Retros tab + retro.html)
+
+`retro.html` (rendered by `Tools/session-lifecycle/retro_page.py`, served by this dashboard at
+`/retro?folder=<id>`) carries an "Implement" button per pending proposal and an "Implement all"
+button, wired to `POST /api/implement` (handled by `agent_launch.py`). A click opens a new
+Terminal.app window that `cd`s into the project and runs the project's preferred coding agent —
+`claude --model haiku "<prompt>"` or `codex exec --model luna "<prompt>"` — against that
+proposal's text, reusing `Tools/new-session/new_session.py`'s launcher-script mechanism.
+"Preferred agent" is detected per project: `CLAUDE.md` present → claude, `AGENTS.md` present →
+codex, neither → the session's own recorded `agent` field in `session.json` (this repo's own
+sessions have neither file, since it's the framework source rather than an installed host
+project, so they always fall through to that last case).
+
+`retro.html` is also opened as a bare file outside the dashboard (e.g. by `/end-session`'s
+`open` command) — a `file://` page's JS cannot spawn a terminal, so the same buttons there fall
+back to copying an equivalent command to the clipboard. That fallback (`detect_agent_for_copy`/
+`implement_copy_command` in `retro_page.py`) deliberately duplicates `agent_launch.py`'s
+detection and command-building rather than importing it, so `retro_page.py` stays usable
+independent of whether the dashboard tool is even installed — keep the two in sync by hand if
+either changes (model aliases, detection order).
 
 ## Tests
 

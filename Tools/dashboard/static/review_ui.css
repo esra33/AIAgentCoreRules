@@ -8,6 +8,7 @@
 .dash-pill.drift { background: #ef8354; color: #10141c; }
 .dash-pill.deny { background: #c0392b; color: #fff; }
 .dash-pill.ask { background: #d4ac0d; color: #10141c; }
+.dash-pill.ok { background: #2e7d4f; color: #fff; }
 .dash-tool-help { background: #181b22; padding: 10px 14px; border-radius: 6px; overflow-x: auto; white-space: pre-wrap; font-size: 12px; margin-top: 6px; display: none; }
 .dash-tool-help.open { display: block; }
 

@@ -16,10 +16,15 @@ from urllib.parse import parse_qs, urlsplit
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'doc-review'))
 import review_server as view  # noqa: E402
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'session-lifecycle'))
+import retro_page  # noqa: E402
+
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import agent_launch  # noqa: E402
 import governance_view  # noqa: E402
 import graph_view  # noqa: E402
 import processes_view  # noqa: E402
+import retros_view  # noqa: E402
 import rules_view  # noqa: E402
 import sessions_view  # noqa: E402
 import skills_view  # noqa: E402
@@ -33,6 +38,7 @@ SECTIONS = (
     ('Processes & routing', processes_view),
     ('Skills & commands', skills_view),
     ('Sessions & metrics', sessions_view),
+    ('Retros', retros_view),
     ('Tools manual', tools_view),
     ('Governance', governance_view),
     ('Routing + Governance graph', graph_view),
@@ -78,6 +84,8 @@ class DashboardHandler(view.ReviewRequestHandler):
                 self._send_json(view._collect_sources(self.dashboard_tabs))
             elif self.path.startswith('/api/tool-help'):
                 self._handle_tool_help()
+            elif self.path.startswith('/retro'):
+                self._handle_retro()
             else:
                 super().do_GET()
         except (ValueError, OSError, KeyError) as error:
@@ -92,11 +100,40 @@ class DashboardHandler(view.ReviewRequestHandler):
         except (ValueError, OSError, subprocess.SubprocessError) as error:
             self._send_json({'error': str(error)}, status=400)
 
+    def _handle_retro(self):
+        params = parse_qs(urlsplit(self.path).query)
+        folder = params.get('folder', [''])[0]
+        folder_path = agent_launch.session_folder(self.repo_root, folder)
+        retro_md = folder_path / 'retro.md' if folder_path else None
+        if not retro_md or not retro_md.is_file():
+            self.send_error(404)
+            return
+        script_path = str(self.repo_root / 'Tools' / 'session-lifecycle' / 'session_lifecycle.py')
+        out_path = retro_page.render(str(retro_md), script_path)
+        self._send_html(Path(out_path).read_text())
+
     def do_POST(self):
         if self.path == '/api/exit':
             super().do_POST()
             return
+        if self.path == '/api/implement':
+            self._handle_implement()
+            return
         self.send_error(404)
+
+    def _handle_implement(self):
+        body = self._read_json_body()
+        if body is None:
+            return
+        folder, number = body.get('folder'), body.get('n')
+        try:
+            if number == 'all':
+                self._send_json({'results': agent_launch.implement_all(self.repo_root, folder)})
+            else:
+                result = agent_launch.implement_proposal(self.repo_root, folder, int(number))
+                self._send_json({'results': [dict(result, n=number)]})
+        except (ValueError, TypeError, RuntimeError) as error:
+            self._send_json({'error': str(error)}, status=400)
 
 
 def serve_dashboard(repo_root, port=None):
