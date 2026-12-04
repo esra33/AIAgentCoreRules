@@ -3,6 +3,9 @@
 - **Priority:** Low
 - **Effort:** Small
 - **Lane:** investigation
+- **Status:** Resolved — see [Resolution](#resolution) below. Shipped on
+  `feature/backlog_implementation` (`1006d22`, merged `3a1d30a`): React Flow via a pinned
+  CDN-ESM import map, no build step.
 - **Depends on:** 0001 (the Governance tab built there is the concrete baseline to compare
   against — ship it vanilla first, then use this investigation to decide if it's worth outgrowing)
 
