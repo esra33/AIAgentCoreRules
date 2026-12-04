@@ -12,7 +12,7 @@
 import React from 'react';
 import { createRoot } from 'react-dom/client';
 import {
-  ReactFlow, ReactFlowProvider, Background, Controls, MiniMap, MarkerType, Position,
+  ReactFlow, ReactFlowProvider, Background, Controls, MarkerType, Position,
 } from '@xyflow/react';
 import dagre from '@dagrejs/dagre';
 
@@ -61,11 +61,12 @@ function escapeHtml(text) {
   ));
 }
 
-function GraphApp({ graph, detailEl, searchEl }) {
+function GraphApp({ graph, detailEl, searchEl, edgeStraightEl }) {
   const byId = React.useMemo(() => new Map(graph.nodes.map((n) => [n.id, n])), [graph]);
   const positions = React.useMemo(() => layout(graph.nodes, graph.edges), [graph]);
   const [selected, setSelected] = React.useState(null);
   const [query, setQuery] = React.useState('');
+  const [edgeStraight, setEdgeStraight] = React.useState(Boolean(edgeStraightEl && edgeStraightEl.checked));
 
   const showDetail = React.useCallback((node) => {
     if (!detailEl) {
@@ -98,6 +99,15 @@ function GraphApp({ graph, detailEl, searchEl }) {
     searchEl.addEventListener('input', onInput);
     return () => searchEl.removeEventListener('input', onInput);
   }, [searchEl]);
+
+  React.useEffect(() => {
+    if (!edgeStraightEl) {
+      return undefined;
+    }
+    const onChange = () => setEdgeStraight(edgeStraightEl.checked);
+    edgeStraightEl.addEventListener('change', onChange);
+    return () => edgeStraightEl.removeEventListener('change', onChange);
+  }, [edgeStraightEl]);
 
   const connected = React.useMemo(() => {
     if (selected) {
@@ -136,10 +146,11 @@ function GraphApp({ graph, detailEl, searchEl }) {
       source: e.from,
       target: e.to,
       label: e.label || undefined,
+      type: edgeStraight ? 'straight' : undefined,
       className: classNames.join(' '),
       markerEnd: { type: MarkerType.ArrowClosed },
     };
-  }), [graph, connected]);
+  }), [graph, connected, edgeStraight]);
 
   const onNodeClick = React.useCallback((_event, node) => {
     if (selected === node.id) {
@@ -165,7 +176,7 @@ function GraphApp({ graph, detailEl, searchEl }) {
     minZoom: 0.1,
     maxZoom: 2,
     proOptions: { hideAttribution: true },
-  }, h(Background, null), h(Controls, null), h(MiniMap, null)));
+  }, h(Background, null), h(Controls, null)));
 }
 
 function mountGraph(container) {
@@ -173,6 +184,9 @@ function mountGraph(container) {
   const root = container.querySelector('#rg-graph-root');
   const detail = container.querySelector('#rg-detail');
   const search = container.querySelector('.rg-search');
+  const toolsToggle = container.querySelector('#rg-tools-toggle');
+  const toolsPanel = container.querySelector('#rg-tools');
+  const edgeStraight = container.querySelector('#rg-edge-straight');
   if (!dataEl || !root) {
     return;
   }
@@ -183,10 +197,18 @@ function mountGraph(container) {
     root.textContent = 'Failed to parse graph data: ' + err.message;
     return;
   }
+  // The toolbar button and panel are plain DOM, recreated fresh with the rest of the tab's
+  // subtree on every render (see note below) -- no React state needed just to show/hide them.
+  if (toolsToggle && toolsPanel) {
+    toolsToggle.onclick = () => {
+      toolsPanel.hidden = !toolsPanel.hidden;
+      toolsToggle.setAttribute('aria-expanded', String(!toolsPanel.hidden));
+    };
+  }
   // `root` is a fresh DOM node every time this runs (it only runs after the tab's whole subtree
   // was just replaced via innerHTML, same as the old vanilla version's draw() calls) -- no
   // previous root to reuse or unmount.
-  createRoot(root).render(h(GraphApp, { graph, detailEl: detail, searchEl: search }));
+  createRoot(root).render(h(GraphApp, { graph, detailEl: detail, searchEl: search, edgeStraightEl: edgeStraight }));
 }
 
 // Same timing fix as the old review_ui.js (f6c70a7): this file loads as type="module", which the
