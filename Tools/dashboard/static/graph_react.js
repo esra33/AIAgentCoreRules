@@ -26,6 +26,34 @@ function nodeSize(label) {
   return { width, height: 34 };
 }
 
+// Dagre's rank axis (x, since rankdir is LR) gives every node in the same rank an identical
+// depth. A hub like "Classify the mode" fans out to dozens of same-rank nodes, so all of those
+// edges leave the hub at the same x and bundle into one dense parallel stack right where they
+// diverge. Nudging every other same-rank node forward along the rank axis spreads that bundle
+// out instead of fixing it only vertically (nodesep already does that part).
+const RANK_STAGGER = 28;
+
+function stagger(centers) {
+  const ranks = new Map();
+  centers.forEach((c) => {
+    const key = Math.round(c.x);
+    if (!ranks.has(key)) {
+      ranks.set(key, []);
+    }
+    ranks.get(key).push(c);
+  });
+  ranks.forEach((members) => {
+    if (members.length < 2) {
+      return;
+    }
+    members.sort((a, b) => a.y - b.y).forEach((c, i) => {
+      if (i % 2 === 1) {
+        c.x += RANK_STAGGER;
+      }
+    });
+  });
+}
+
 function layout(nodes, edges) {
   const g = new dagre.graphlib.Graph();
   g.setGraph({ rankdir: 'LR', nodesep: 40, ranksep: 110 });
@@ -37,11 +65,14 @@ function layout(nodes, edges) {
     }
   });
   dagre.layout(g);
-  return new Map(nodes.map((n) => {
+  const centers = nodes.map((n) => {
     const p = g.node(n.id);
-    const size = nodeSize(n.label);
-    return [n.id, { x: p.x - size.width / 2, y: p.y - size.height / 2, ...size }];
-  }));
+    return { id: n.id, x: p.x, y: p.y, ...nodeSize(n.label) };
+  });
+  stagger(centers);
+  return new Map(centers.map((c) => (
+    [c.id, { x: c.x - c.width / 2, y: c.y - c.height / 2, width: c.width, height: c.height }]
+  )));
 }
 
 function neighborsOf(edges, id) {
