@@ -145,7 +145,7 @@ class DashboardHandler(view.ReviewRequestHandler):
         try:
             result = agent_launch.resume_feature(self.repo_root, body.get('feature'))
             self._send_json({'result': result})
-        except (ValueError, TypeError, RuntimeError) as error:
+        except (ValueError, TypeError, RuntimeError, OSError) as error:
             self._send_json({'error': str(error)}, status=400)
 
 
