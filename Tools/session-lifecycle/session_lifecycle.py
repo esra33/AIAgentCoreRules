@@ -31,7 +31,9 @@ Subcommands:
     set          Record name, lane, work type and title.
     note         Log an inaccuracy or iteration.
     compile      Refresh token report, router trace and metrics.md.
-    open         Open metrics.md and retro.html (rendered from retro.md) in the default viewer.
+    open         Open metrics.md in the default viewer, and retro.html (rendered from retro.md) --
+                 through an already-running dashboard's Retros tab if there is one, else as a
+                 bare file.
     retro        Render retro.html, list proposal statuses, or mark one proposal applied/skipped/pending.
                  --from <path> first files a retro written elsewhere (background sessions).
     path         Print the session folder.
@@ -58,10 +60,20 @@ import sys
 import tempfile
 import time
 from pathlib import Path
+from urllib.parse import quote
 
 import retro_page
 import token_breakdown
 import codex_transcript
+
+# Tools/dashboard is not part of every host project's vendored layer tree (see test_roots.py's
+# fixture, which copies only session-lifecycle/setup/feature-state): degrade to opening the bare
+# retro.html file wherever it's absent, rather than hard-failing every hook on import.
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "dashboard"))
+try:
+    import dashboard_control  # noqa: E402
+except ImportError:
+    dashboard_control = None
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "setup"))
 import project_root  # noqa: E402  shared with install.py
@@ -1677,16 +1689,28 @@ def cmd_compile(args):
     print(os.path.join(folder, "metrics.md"))
 
 
+def retro_open_target(folder, html_path):
+    """Dashboard URL focused on this retro if the dashboard is running, else the bare file."""
+    url = dashboard_control.running_url() if dashboard_control else None
+    if not url:
+        return html_path
+    return url.rstrip("/") + "/?tab=Retros&folder=" + quote(os.path.basename(folder))
+
+
 def cmd_open(args):
     folder, _state = resolve(args)
+    retro_html = None
     if os.path.isfile(os.path.join(folder, "retro.md")):
-        retro_page.render(os.path.join(folder, "retro.md"), SCRIPT_PATH)
-    paths = [os.path.join(folder, name) for name in ("metrics.md", "retro.html")
-             if os.path.isfile(os.path.join(folder, name))]
+        retro_html = retro_page.render(os.path.join(folder, "retro.md"), SCRIPT_PATH)
     opener = "open" if sys.platform == "darwin" else "xdg-open"
-    for path in paths:
-        subprocess.run([opener, path])
-        print(path)
+    metrics_path = os.path.join(folder, "metrics.md")
+    if os.path.isfile(metrics_path):
+        subprocess.run([opener, metrics_path])
+        print(metrics_path)
+    if retro_html and os.path.isfile(retro_html):
+        target = retro_open_target(folder, retro_html)
+        subprocess.run([opener, target])
+        print(target)
 
 
 def retro_folder(args):
@@ -1753,7 +1777,8 @@ def cmd_retro(args):
                                     (" — " + item["detail"]) if item["detail"] else ""))
     print(html_path)
     if args.open:
-        subprocess.run(["open" if sys.platform == "darwin" else "xdg-open", html_path])
+        target = html_path if args.path else retro_open_target(folder, html_path)
+        subprocess.run(["open" if sys.platform == "darwin" else "xdg-open", target])
 
 
 def cmd_path(args):
