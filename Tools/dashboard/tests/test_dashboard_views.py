@@ -169,6 +169,14 @@ class SessionsViewTests(FixtureTestCase):
         html = sessions_view.render_html(self.root)
         self.assertIn('No active features.', html)
 
+    def test_active_feature_gets_a_resume_button(self):
+        with mock.patch.object(sessions_view, 'active_features',
+                                return_value=[{'feature': 'FooBar', 'status': 'paused',
+                                               'phase_label': 'Implementation', 'next': 'write tests'}]):
+            html = sessions_view.render_html(self.root)
+        self.assertIn('data-feature="FooBar"', html)
+        self.assertIn('onclick="resumeFeature(this)"', html)
+
 
 class ToolsViewTests(FixtureTestCase):
     def setUp(self):

@@ -28,6 +28,9 @@ import new_session  # noqa: E402
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'session-lifecycle'))
 import retro_page  # noqa: E402
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import sessions_view  # noqa: E402
+
 FOLDER_RE = re.compile(r'^[A-Za-z0-9_-]+$')
 MODELS = {"claude": "haiku", "codex": "luna"}
 
@@ -146,3 +149,25 @@ def implement_all(repo_root, folder, dry_run=False):
         except (ValueError, RuntimeError) as error:
             results.append({"n": item["n"], "error": str(error)})
     return results
+
+
+def resume_feature(repo_root, feature_name, dry_run=False):
+    """Spawns a terminal resuming one feature via /resume-work. Returns {agent, model, command, run}.
+
+    Unlike implement_proposal/implement_all, a feature has no per-session project_dir or recorded
+    agent of its own -- the dashboard only ever serves one project (repo_root) -- so detect_agent()
+    is called with an empty session dict and falls straight through to the CLAUDE.md/AGENTS.md
+    check. The model comes from the feature's own phase-recommended model (session_lifecycle.py's
+    resume_command()), not this module's generic per-agent MODELS default, so the spawned session
+    opens with the same model /active-features would already recommend; MODELS is only a fallback
+    for a phase with no recommended_model.
+    """
+    features = {f["feature"]: f for f in sessions_view.active_features(repo_root)}
+    if feature_name not in features:
+        raise ValueError("unknown feature %r" % feature_name)
+    feature = features[feature_name]
+    agent, default_model = detect_agent(repo_root, {})
+    model = feature.get("model") or default_model
+    command = build_command(agent, model, "/resume-work %s" % feature_name)
+    run = spawn_terminal(str(repo_root), command, dry_run=dry_run)
+    return {"agent": agent, "model": model, "command": command, "run": run}
