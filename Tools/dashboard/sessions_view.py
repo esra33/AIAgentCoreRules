@@ -8,9 +8,11 @@ to session_analysis's full HTML meta-report rather than reimplementing its chart
 """
 import html
 import json
-import subprocess
 import sys
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'session-lifecycle'))
+from resume_launch import active_features  # noqa: E402
 
 MAX_SESSIONS = 50
 
@@ -33,19 +35,6 @@ def load_session(path):
     data['folder'] = path.name
     data['has_metrics'] = (path / 'metrics.md').is_file()
     return data
-
-
-def active_features(repo_root):
-    script = repo_root / 'Tools' / 'session-lifecycle' / 'session_lifecycle.py'
-    if not script.is_file():
-        return []
-    try:
-        result = subprocess.run(
-            [sys.executable, str(script), 'features', '--json'],
-            cwd=repo_root, capture_output=True, text=True, timeout=10, check=True)
-        return json.loads(result.stdout)
-    except (OSError, ValueError, subprocess.SubprocessError):
-        return []
 
 
 def render_html(repo_root):

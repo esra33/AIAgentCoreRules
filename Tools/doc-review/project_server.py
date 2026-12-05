@@ -17,6 +17,9 @@ import feature_state
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'setup'))
 import project_config
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'session-lifecycle'))
+import resume_launch
+
 TITLES = ('Home', 'Plan', 'TDD', 'GDD', 'Framework Class Diagram', 'Concrete Class Diagram', 'Flow Diagram', 'Sequence Diagram', 'LLM Performance')
 ROLES = ('plan', 'tdd', 'gdd', 'framework_class_diagram', 'concrete_class_diagram', 'flow_diagram', 'sequence_diagram', 'performance')
 
@@ -66,7 +69,9 @@ def project_tabs(root, directory=None):
         selected = ' — selected' if directory and directory.resolve().name == name else ''
         label = html.escape(name)
         target = '?feature=' + quote(name, safe='')
-        rows.append(f'<p><a href="{target}">{label}</a>{suffix}{selected}</p>')
+        resume_btn = (' <button type="button" class="resume-feature" data-feature="' + html.escape(name, quote=True)
+                      + '" onclick="resumeFeature(this)">Resume</button> <span class="copied" aria-live="polite"></span>')
+        rows.append(f'<p><a href="{target}">{label}</a>{suffix}{selected}{resume_btn}</p>')
     if not entries:
         rows.append('No active features found.')
     tabs = [{'title': 'Home', 'kind': 'md', 'file': '#home', 'path': root, 'content': '\n'.join(rows)}]
@@ -159,7 +164,8 @@ class ProjectHandler(view.ReviewRequestHandler):
             if self.path == '/api/health':
                 self._send_json({'project': str(self.project), 'pid': os.getpid()})
             elif self.path == '/':
-                page = view.build_page(self._doc_paths, live=True, tabs=self.project_tabs)
+                page = view.build_page(self._doc_paths, live=True, tabs=self.project_tabs,
+                                        extra_head=resume_launch.RESUME_SCRIPT)
                 prefix = '<script>const originalFetch=window.fetch.bind(window);const selectedFeature=new URLSearchParams(location.search).get("feature");window.fetch=(input,options)=>{if(typeof input==="string"&&input.startsWith("/api/")&&selectedFeature){input += (input.includes("?")?"&":"?")+"feature="+encodeURIComponent(selectedFeature);}return originalFetch(input,options);};</script>'
                 prefix += '<script>window.projectTopology=' + json.dumps(self._topology()) + ';</script>'
                 self._send_html(page.replace('<head>', '<head>' + prefix))
@@ -186,12 +192,25 @@ class ProjectHandler(view.ReviewRequestHandler):
         if self.path == '/api/exit':
             super().do_POST()
             return
+        if self.path == '/api/resume-feature':
+            self._handle_resume_feature()
+            return
         try:
             self._context()
             if self.directory is None or not (self.directory / 'state.json').is_file():
                 raise ValueError('Select a migrated feature before commenting')
             super().do_POST()
         except (ValueError, OSError, KeyError) as error:
+            self._send_json({'error': str(error)}, status=400)
+
+    def _handle_resume_feature(self):
+        body = self._read_json_body()
+        if body is None:
+            return
+        try:
+            result = resume_launch.resume_feature(self.project, body.get('feature'))
+            self._send_json({'result': result})
+        except (ValueError, TypeError, RuntimeError) as error:
             self._send_json({'error': str(error)}, status=400)
 
     def _read_json_body(self):

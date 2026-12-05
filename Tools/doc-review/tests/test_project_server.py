@@ -120,6 +120,39 @@ class ProjectPreviewTests(unittest.TestCase):
         self.assertEqual(tabs['Life Cycle Diagram']['path'], legacy)
         self.assertNotIn('Sequence Diagram', tabs)
 
+    def test_home_tab_rows_get_a_resume_button(self):
+        tabs = project_server.project_tabs(self.root, self.root / 'Alpha')
+        content = tabs[0]['content']
+        self.assertIn('data-feature="Alpha"', content)
+        self.assertIn('onclick="resumeFeature(this)"', content)
+
+    def test_resume_feature_route_delegates_to_resume_launch(self):
+        server = _bind_server(functools.partial(project_server.ProjectHandler, features_root=self.root, project=self.project), None)
+        self.addCleanup(server.server_close)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        self.addCleanup(server.shutdown)
+        url = f'http://127.0.0.1:{server.server_address[1]}/api/resume-feature'
+        fake_result = {"agent": "claude", "model": "haiku", "command": ["claude"], "run": "bash x"}
+        with mock.patch.object(project_server.resume_launch, 'resume_feature', return_value=fake_result) as resume:
+            request = Request(url, data=json.dumps({'feature': 'Alpha'}).encode(),
+                               headers={'Content-Type': 'application/json'})
+            with urlopen(request) as response:
+                self.assertEqual(json.load(response)['result'], fake_result)
+        resume.assert_called_once_with(self.project, 'Alpha')
+
+    def test_resume_feature_route_reports_unknown_feature_as_400(self):
+        server = _bind_server(functools.partial(project_server.ProjectHandler, features_root=self.root, project=self.project), None)
+        self.addCleanup(server.server_close)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        self.addCleanup(server.shutdown)
+        url = f'http://127.0.0.1:{server.server_address[1]}/api/resume-feature'
+        with mock.patch.object(project_server.resume_launch, 'resume_feature', side_effect=ValueError('unknown feature')):
+            request = Request(url, data=json.dumps({'feature': 'Nope'}).encode(),
+                               headers={'Content-Type': 'application/json'})
+            with self.assertRaises(HTTPError) as caught:
+                urlopen(request)
+            self.assertEqual(caught.exception.code, 400)
+
     def test_rejectsFeatureAndArtifactTraversal(self):
         with self.assertRaises(ValueError):
             project_server.feature_path(self.root, '../Elsewhere')
