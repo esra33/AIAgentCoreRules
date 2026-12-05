@@ -58,6 +58,29 @@ class StaleTests(unittest.TestCase):
         self.assertFalse(dashboard_control.stale({'started': 2000}, self.state_path, (self.root / 'absent',)))
 
 
+class RunningUrlTests(unittest.TestCase):
+    def setUp(self):
+        self.runtime = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.runtime)
+
+    def test_no_state_file_is_not_running(self):
+        self.assertIsNone(dashboard_control.running_url(self.runtime))
+
+    def test_malformed_state_file_is_not_running(self):
+        (self.runtime / 'server.json').write_text('not json')
+        self.assertIsNone(dashboard_control.running_url(self.runtime))
+
+    def test_healthy_state_returns_its_url(self):
+        (self.runtime / 'server.json').write_text(json.dumps({'pid': 123, 'url': 'http://127.0.0.1:9/'}))
+        with mock.patch.object(dashboard_control, 'healthy', return_value=True):
+            self.assertEqual(dashboard_control.running_url(self.runtime), 'http://127.0.0.1:9/')
+
+    def test_unhealthy_state_is_not_running(self):
+        (self.runtime / 'server.json').write_text(json.dumps({'pid': 123, 'url': 'http://127.0.0.1:9/'}))
+        with mock.patch.object(dashboard_control, 'healthy', return_value=False):
+            self.assertIsNone(dashboard_control.running_url(self.runtime))
+
+
 class RefuseAndRestartTests(unittest.TestCase):
     def setUp(self):
         self.runtime = Path(tempfile.mkdtemp())

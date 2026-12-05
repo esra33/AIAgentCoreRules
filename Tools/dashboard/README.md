@@ -30,7 +30,7 @@ port may change — use the URL printed after that line). Runtime PID, URL, and 
 | Processes & routing | `processes_view.py` | `MetaRouter.md`'s `mode_fork`, `routing` and `commands` YAML blocks, plus each `Processes/*.md` file's embedded YAML block count |
 | Skills & commands | `skills_view.py` | Every `Skills/*/SKILL.md`'s frontmatter, cross-referenced against `MetaRouter.md`'s `commands:` block and `Documentation/08_Commands.md`, flagging any command missing from one of the three |
 | Sessions & metrics | `sessions_view.py` | The most recent `GitIgnoreReports/Sessions/*/session.json` entries (title, lane, work type, inaccuracies, iterations) and active features from `session_lifecycle.py features --json` |
-| Retros | `retros_view.py` | One row per session with a `retro.md` (newest first), a green "done" or yellow "N pending" pill from `retro_page.statuses()`, linking to `/retro?folder=<id>` opened in a new tab |
+| Retros | `retros_view.py` | Master-detail: one row per session with a `retro.md` (newest first), a green "done" or yellow "N pending" pill from `retro_page.statuses()`. Clicking a row (wired in `static/review_ui.js`) loads that session's `retro.html` into an inline `<iframe>` next to the list instead of navigating away; the title cell's link still opens `/retro?folder=<id>` in a new tab for anyone who wants that instead. The most recent retro is preselected |
 | Tools manual | `tools_view.py` | Every `Tools/by-domain/*/README.md` entry plus `command_catalog.py`'s routed tools, each with a lazy, click-triggered `--help` fetch |
 | Governance | `governance_view.py` | `Tools/governance/policy.json`'s deny/ask rules, replayed live against `policy_engine`, cross-referenced with recent `audit.py` history |
 | Routing + Governance graph | `graph_view.py` | A node/edge graph combining `MetaRouter.md`'s mode_fork/routing tables with `policy.json`'s deny/ask rules -- routing decides what loads, governance decides what runs, and the graph shows the one place they meet: any Bash tool call, regardless of mode |
@@ -81,6 +81,14 @@ back to copying an equivalent command to the clipboard. That fallback (`detect_a
 detection and command-building rather than importing it, so `retro_page.py` stays usable
 independent of whether the dashboard tool is even installed — keep the two in sync by hand if
 either changes (model aliases, detection order).
+
+`session_lifecycle.py`'s `open`/`retro --open` commands check `dashboard_control.running_url()`
+first (`retro_open_target()`): when a dashboard is already running for this checkout, they open
+it directly to the new retro instead (`<dashboard-url>/?tab=Retros&folder=<name>` — the Retros
+tab preselects that row via `review_ui.js`'s `folder=` deep-link handling, and
+`review_server.py`'s shared page script handles the generic `?tab=<title>` activation). Only
+when no dashboard is running does it fall back to opening the bare `retro.html` file, so the
+clipboard-copy fallback above still matters for that case.
 
 ## Tests
 

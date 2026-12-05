@@ -423,7 +423,11 @@ PAGE_TEMPLATE = """<!doctype html>
   }}
 
   document.querySelectorAll(".tab").forEach((el, i) => el.addEventListener("click", () => activate(i)));
-  activate(0);
+  const wantedTab = new URLSearchParams(location.search).get("tab");
+  const wantedTabIdx = wantedTab
+    ? [...document.querySelectorAll(".tab")].findIndex((el) => el.textContent === wantedTab)
+    : -1;
+  activate(wantedTabIdx >= 0 ? wantedTabIdx : 0);
   renderAll();
   window.addEventListener("resize", () => {{
     const activeIdx = [...document.querySelectorAll(".tab")].findIndex(el => el.classList.contains("active"));

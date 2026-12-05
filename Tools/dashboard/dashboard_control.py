@@ -36,6 +36,16 @@ def healthy(state):
     return identity.get('pid') == state.get('pid') and identity.get('repo_root') == str(REPO_ROOT)
 
 
+def running_url(runtime_dir=None):
+    """URL of the currently-running dashboard for this checkout, or None if not running."""
+    runtime = runtime_dir or RUNTIME_DIR
+    try:
+        state = json.loads((runtime / 'server.json').read_text())
+    except (OSError, ValueError):
+        return None
+    return state['url'] if healthy(state) else None
+
+
 def tool_code_mtime(tool_dirs=None):
     return max((path.stat().st_mtime for directory in (tool_dirs or TOOL_DIRS) for path in directory.glob('*.py')), default=0.0)
 

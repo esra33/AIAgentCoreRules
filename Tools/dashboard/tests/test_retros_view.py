@@ -87,6 +87,16 @@ class RenderHtmlTests(FixtureTestCase):
         html = retros_view.render_html(self.root)
         self.assertIn('dash-pill ok', html)
 
+    def test_master_detail_markup(self):
+        self.write_session('2026-01-01_0000_large-task_a', 'Done session', DONE_RETRO)
+        self.write_session('2026-01-02_0000_large-task_b', 'Pending session', PENDING_RETRO)
+        html = retros_view.render_html(self.root)
+        self.assertIn('id="retro-frame"', html)
+        self.assertIn('class="retro-row active" data-folder="2026-01-02_0000_large-task_b"', html)
+        self.assertIn('class="retro-row" data-folder="2026-01-01_0000_large-task_a"', html)
+        # the iframe defaults to the most recent retro, matching the first (active) row
+        self.assertIn('src="/retro?folder=2026-01-02_0000_large-task_b"', html)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -70,7 +70,7 @@ class DashboardHandler(view.ReviewRequestHandler):
         try:
             if self.path == '/api/health':
                 self._send_json({'repo_root': str(self.repo_root), 'pid': os.getpid()})
-            elif self.path == '/':
+            elif urlsplit(self.path).path == '/':
                 self.dashboard_tabs = dashboard_tabs(self.repo_root)
                 self._send_html(view.build_page(
                     self._doc_paths, live=True, tabs=self.dashboard_tabs,
