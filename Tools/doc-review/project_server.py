@@ -189,10 +189,16 @@ class ProjectHandler(view.ReviewRequestHandler):
         return hashlib.sha256(json.dumps(shape).encode()).hexdigest()
 
     def do_POST(self):
-        if self.path == '/api/exit':
+        # Compare against the path only, not self.path raw: the page's own fetch() override
+        # (injected in do_GET's '/' branch) appends "?feature=<selected>" to every /api/ call
+        # once a feature is selected, so an exact match against self.path would miss here --
+        # unlike /api/exit and the comment routes below, which get a second chance to match
+        # after _context() strips the query, this early return has none.
+        path = urlsplit(self.path).path
+        if path == '/api/exit':
             super().do_POST()
             return
-        if self.path == '/api/resume-feature':
+        if path == '/api/resume-feature':
             self._handle_resume_feature()
             return
         try:
@@ -210,7 +216,7 @@ class ProjectHandler(view.ReviewRequestHandler):
         try:
             result = resume_launch.resume_feature(self.project, body.get('feature'))
             self._send_json({'result': result})
-        except (ValueError, TypeError, RuntimeError) as error:
+        except (ValueError, TypeError, RuntimeError, OSError) as error:
             self._send_json({'error': str(error)}, status=400)
 
     def _read_json_body(self):

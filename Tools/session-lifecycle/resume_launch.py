@@ -49,7 +49,16 @@ async function resumeFeature(button) {
       method: "POST", headers: {"Content-Type": "application/json"},
       body: JSON.stringify({feature: feature}),
     });
-    const data = await res.json();
+    let data;
+    try {
+      data = await res.json();
+    } catch (parseErr) {
+      // A non-JSON body (e.g. a plain 404/500 error page) means this server has no
+      // /api/resume-feature route at all -- most likely an old process that predates this
+      // button and needs restarting, not a reachability problem.
+      note.textContent = "Unexpected response (status " + res.status + "). Is the server up to date?";
+      return;
+    }
     note.textContent = res.ok ? "Opened a new terminal." : "Failed: " + (data.error || "unknown error");
   } catch (err) {
     note.textContent = "Server not reachable at this origin.";

@@ -140,6 +140,22 @@ class ProjectPreviewTests(unittest.TestCase):
                 self.assertEqual(json.load(response)['result'], fake_result)
         resume.assert_called_once_with(self.project, 'Alpha')
 
+    def test_resume_feature_route_matches_with_selected_feature_query_string(self):
+        # The page's own fetch() override appends "?feature=<selected>" to every /api/ call once
+        # a feature is selected -- the route must still match, not fall through to a 404.
+        server = _bind_server(functools.partial(project_server.ProjectHandler, features_root=self.root, project=self.project), None)
+        self.addCleanup(server.server_close)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        self.addCleanup(server.shutdown)
+        url = f'http://127.0.0.1:{server.server_address[1]}/api/resume-feature?feature=Alpha'
+        fake_result = {"agent": "claude", "model": "haiku", "command": ["claude"], "run": "bash x"}
+        with mock.patch.object(project_server.resume_launch, 'resume_feature', return_value=fake_result) as resume:
+            request = Request(url, data=json.dumps({'feature': 'Beta'}).encode(),
+                               headers={'Content-Type': 'application/json'})
+            with urlopen(request) as response:
+                self.assertEqual(json.load(response)['result'], fake_result)
+        resume.assert_called_once_with(self.project, 'Beta')
+
     def test_resume_feature_route_reports_unknown_feature_as_400(self):
         server = _bind_server(functools.partial(project_server.ProjectHandler, features_root=self.root, project=self.project), None)
         self.addCleanup(server.server_close)
