@@ -115,5 +115,36 @@ class ImplementProposalTests(FixtureTestCase):
         self.assertEqual([r["n"] for r in results], [1])
 
 
+class ResumeFeatureTests(FixtureTestCase):
+    def patch_features(self, features):
+        patcher = mock.patch.object(agent_launch.sessions_view, "active_features", return_value=features)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def test_resumes_known_feature_with_its_recommended_model(self):
+        self.patch_features([{"feature": "FooBar", "model": "sonnet"}])
+        result = agent_launch.resume_feature(self.repo_root, "FooBar", dry_run=True)
+        self.assertEqual(result["agent"], "claude")
+        self.assertEqual(result["command"], ["claude", "--model", "sonnet", "/resume-work FooBar"])
+        self.assertTrue(result["run"].startswith("bash "))
+
+    def test_falls_back_to_generic_model_when_feature_has_none(self):
+        self.patch_features([{"feature": "FooBar", "model": None}])
+        result = agent_launch.resume_feature(self.repo_root, "FooBar", dry_run=True)
+        self.assertEqual(result["command"], ["claude", "--model", "haiku", "/resume-work FooBar"])
+
+    def test_detects_codex_from_agents_md(self):
+        (self.repo_root / "AGENTS.md").write_text("x")
+        self.patch_features([{"feature": "FooBar", "model": "luna-pro"}])
+        result = agent_launch.resume_feature(self.repo_root, "FooBar", dry_run=True)
+        self.assertEqual(result["agent"], "codex")
+        self.assertEqual(result["command"], ["codex", "exec", "--model", "luna-pro", "/resume-work FooBar"])
+
+    def test_rejects_unknown_feature(self):
+        self.patch_features([{"feature": "Other", "model": "sonnet"}])
+        with self.assertRaises(ValueError):
+            agent_launch.resume_feature(self.repo_root, "FooBar", dry_run=True)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -73,14 +73,18 @@ def render_html(repo_root):
     features = active_features(repo_root)
     feature_rows = []
     for feature in features:
+        name = str(feature.get('feature', ''))
         feature_rows.append(
-            '<tr><td>' + html.escape(str(feature.get('feature', ''))) + '</td><td>'
+            '<tr><td>' + html.escape(name) + '</td><td>'
             + html.escape(str(feature.get('status', ''))) + '</td><td>'
             + html.escape(str(feature.get('phase_label', ''))) + '</td><td>'
-            + html.escape(str(feature.get('next', ''))) + '</td></tr>'
+            + html.escape(str(feature.get('next', ''))) + '</td><td>'
+            + '<button type="button" class="resume-feature" data-feature="' + html.escape(name, quote=True)
+            + '" onclick="resumeFeature(this)">Resume</button> <span class="copied" aria-live="polite"></span>'
+            + '</td></tr>'
         )
     features_table = (
-        '<table class="dash-table"><tr><th>Feature</th><th>Status</th><th>Phase</th><th>Next</th></tr>'
+        '<table class="dash-table"><tr><th>Feature</th><th>Status</th><th>Phase</th><th>Next</th><th></th></tr>'
         + ''.join(feature_rows) + '</table>' if feature_rows
         else '<p>No active features.</p>'
     )
