@@ -75,15 +75,27 @@ function layout(nodes, edges) {
   )));
 }
 
-function neighborsOf(edges, id) {
-  const connected = new Set([id]);
-  edges.forEach((e) => {
-    if (e.from === id || e.to === id) {
-      connected.add(e.from);
-      connected.add(e.to);
-    }
-  });
-  return connected;
+// Breadth-first expansion from the selected node, in both edge directions (sources upstream,
+// outcomes downstream), up to `depth` hops -- depth 1 is a plain direct-neighbor lookup.
+function neighborsOf(edges, id, depth) {
+  const visited = new Set([id]);
+  let frontier = visited;
+  for (let hop = 0; hop < depth && frontier.size; hop += 1) {
+    const next = new Set();
+    frontier.forEach((nodeId) => {
+      edges.forEach((e) => {
+        if (e.from === nodeId && !visited.has(e.to)) {
+          next.add(e.to);
+        }
+        if (e.to === nodeId && !visited.has(e.from)) {
+          next.add(e.from);
+        }
+      });
+    });
+    next.forEach((n) => visited.add(n));
+    frontier = next;
+  }
+  return visited;
 }
 
 function escapeHtml(text) {
@@ -92,12 +104,13 @@ function escapeHtml(text) {
   ));
 }
 
-function GraphApp({ graph, detailEl, searchEl, edgeStepEl, rootEl, onNodeSelected }) {
+function GraphApp({ graph, detailEl, searchEl, edgeStepEl, depthEl, rootEl, onNodeSelected }) {
   const byId = React.useMemo(() => new Map(graph.nodes.map((n) => [n.id, n])), [graph]);
   const positions = React.useMemo(() => layout(graph.nodes, graph.edges), [graph]);
   const [selected, setSelected] = React.useState(null);
   const [query, setQuery] = React.useState('');
   const [edgeStep, setEdgeStep] = React.useState(Boolean(edgeStepEl && edgeStepEl.checked));
+  const [depth, setDepth] = React.useState(depthEl ? Math.max(1, Number(depthEl.value) || 1) : 1);
   // Dagre only supplies the *initial* layout -- dragging a node is tracked here as a per-id
   // override on top of it, since `nodes` below is otherwise fully recomputed (dimming, selection
   // highlight) from `graph` on every render and would snap a dragged node straight back.
@@ -163,6 +176,15 @@ function GraphApp({ graph, detailEl, searchEl, edgeStepEl, rootEl, onNodeSelecte
     return () => edgeStepEl.removeEventListener('change', onChange);
   }, [edgeStepEl]);
 
+  React.useEffect(() => {
+    if (!depthEl) {
+      return undefined;
+    }
+    const onInput = () => setDepth(Math.max(1, Number(depthEl.value) || 1));
+    depthEl.addEventListener('input', onInput);
+    return () => depthEl.removeEventListener('input', onInput);
+  }, [depthEl]);
+
   // review_server.py's renderAll() mounts every 'md'-kind tab eagerly at page load, including
   // this one while its panel is still the inactive (display:none, zero-size) tab -- fitView's
   // one-shot calculation at mount sees that zero size and never gets told to redo it when the
@@ -182,13 +204,13 @@ function GraphApp({ graph, detailEl, searchEl, edgeStepEl, rootEl, onNodeSelecte
 
   const connected = React.useMemo(() => {
     if (selected) {
-      return neighborsOf(graph.edges, selected);
+      return neighborsOf(graph.edges, selected, depth);
     }
     if (query) {
       return new Set(graph.nodes.filter((n) => n.label.toLowerCase().includes(query)).map((n) => n.id));
     }
     return null;
-  }, [graph, selected, query]);
+  }, [graph, selected, query, depth]);
 
   const nodes = React.useMemo(() => graph.nodes.map((n) => {
     const pos = positions.get(n.id) || { x: 0, y: 0, width: 140, height: 34 };
@@ -304,6 +326,7 @@ function mountGraph(container) {
   const detail = container.querySelector('#rg-detail');
   const search = container.querySelector('.rg-search');
   const edgeStep = container.querySelector('#rg-edge-step');
+  const depth = container.querySelector('#rg-depth');
   if (!dataEl || !root) {
     return;
   }
@@ -321,7 +344,7 @@ function mountGraph(container) {
   // was just replaced via innerHTML, same as the old vanilla version's draw() calls) -- no
   // previous root to reuse or unmount.
   createRoot(root).render(h(GraphApp, {
-    graph, detailEl: detail, searchEl: search, edgeStepEl: edgeStep, rootEl: root, onNodeSelected: revealDetail,
+    graph, detailEl: detail, searchEl: search, edgeStepEl: edgeStep, depthEl: depth, rootEl: root, onNodeSelected: revealDetail,
   }));
 }
 

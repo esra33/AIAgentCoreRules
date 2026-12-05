@@ -42,6 +42,7 @@
 .rg-tools { display: flex; flex-direction: column; gap: 8px; }
 .rg-tools h3 { margin: 0; font-size: 13px; color: #fff; }
 .rg-tool { display: flex; align-items: center; gap: 6px; cursor: pointer; color: #e4e6eb; }
+.rg-tool-depth input[type="number"] { width: 44px; background: #181b22; border: 1px solid #333944; color: #e4e6eb; border-radius: 4px; padding: 2px 4px; font-size: 13px; }
 .rg-detail { font-size: 12px; }
 .rg-detail h3 { margin: 0 0 6px; font-size: 13px; color: #fff; }
 .rg-detail .rg-detail-kind { color: #9aa0ab; margin: 0 0 8px; }
