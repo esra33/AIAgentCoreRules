@@ -205,6 +205,8 @@ def render_html(repo_root):
         + '<h3>Tools</h3>'
         + '<input type="text" class="rg-search" placeholder="Filter nodes by name...">'
         + '<label class="rg-tool"><input type="checkbox" id="rg-edge-step"> Right-angle connection lines</label>'
+        + '<label class="rg-tool rg-tool-depth">Highlight depth (hops from selected node) '
+        + '<input type="number" id="rg-depth" min="1" max="6" value="1"></label>'
         + '</section>'
         + '<section class="rg-detail" id="rg-detail" hidden><p>Click a node for details.</p></section>'
         + '</aside>'
