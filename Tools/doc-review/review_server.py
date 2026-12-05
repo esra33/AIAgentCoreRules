@@ -125,6 +125,11 @@ PAGE_TEMPLATE = """<!doctype html>
   .phase .pill.batch {{ background: #333944; color: #e4e6eb; }}
   .phase .pill.batch.done {{ background: var(--ok); color: #10141c; }}
   .phase .pill.batch a {{ color: #6cb6ff; }}
+  /* Resume-in-terminal button: dashboard's Active Features table and the feature-tracker's Home tab. */
+  button.resume-feature {{ font: inherit; font-size: 13px; padding: 3px 10px; border-radius: 6px;
+    border: 1px solid #333944; background: #181b22; color: #e4e6eb; cursor: pointer; }}
+  button.resume-feature:hover {{ border-color: #6cb6ff; }}
+  .copied {{ font-size: 12px; color: #5fd394; }}
 {perf_css}
 </style>
 </head>

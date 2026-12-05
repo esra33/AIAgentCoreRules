@@ -33,30 +33,6 @@ import tools_view  # noqa: E402
 REPO_ROOT = Path(__file__).resolve().parents[2]
 STATIC_DIR = Path(__file__).resolve().parent / 'static'
 
-# Dashboard-only global, injected via build_page()'s extra_head: the Active Features table's
-# Resume button (sessions_view.py) uses the data-feature + onclick="resumeFeature(this)" pattern
-# review_server.py's own openMermaidEditor button already uses, so it keeps working once the
-# button's HTML is injected into a tab panel via innerHTML (a <script> tag there would not run,
-# but this inline handler attribute does). Lives here, not in review_server.py, because
-# /api/resume-feature only exists on this server -- project_server.py has no such route.
-RESUME_SCRIPT = """<script>
-async function resumeFeature(button) {
-  const feature = button.dataset.feature;
-  const note = button.parentNode.querySelector(".copied");
-  note.textContent = "Starting…";
-  try {
-    const res = await fetch("/api/resume-feature", {
-      method: "POST", headers: {"Content-Type": "application/json"},
-      body: JSON.stringify({feature: feature}),
-    });
-    const data = await res.json();
-    note.textContent = res.ok ? "Opened a new terminal." : "Failed: " + (data.error || "unknown error");
-  } catch (err) {
-    note.textContent = "Dashboard not reachable at this origin.";
-  }
-}
-</script>"""
-
 SECTIONS = (
     ('Rules & tags', rules_view),
     ('Processes & routing', processes_view),
@@ -98,7 +74,7 @@ class DashboardHandler(view.ReviewRequestHandler):
                 self.dashboard_tabs = dashboard_tabs(self.repo_root)
                 self._send_html(view.build_page(
                     self._doc_paths, live=True, tabs=self.dashboard_tabs,
-                    extra_head=graph_view.head_extra() + RESUME_SCRIPT,
+                    extra_head=graph_view.head_extra() + agent_launch.RESUME_SCRIPT,
                 ))
             elif self.path == '/api/state':
                 self.dashboard_tabs = dashboard_tabs(self.repo_root)
