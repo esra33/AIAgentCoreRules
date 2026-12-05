@@ -108,14 +108,22 @@ def spawn_terminal(project, command, dry_run=False):
     return run
 
 
+SESSION_LIFECYCLE_SCRIPT = Path(__file__).resolve().parent / 'session_lifecycle.py'
+
+
 def active_features(repo_root):
-    script = Path(repo_root) / 'Tools' / 'session-lifecycle' / 'session_lifecycle.py'
-    if not script.is_file():
+    """repo_root/Tools/session-lifecycle/session_lifecycle.py does not exist as a path -- Tools/
+    lives only in the AIAgentCoreRules checkout (this module's own directory), reached from a host
+    project through a GitIgnore(d)Externals/AIAgentCoreRules symlink rather than copied into the
+    host project's own tree. The target project is passed via CLAUDE_PROJECT_DIR instead, which
+    current_project_dir() in session_lifecycle.py checks before any cwd/script-path heuristic."""
+    if not SESSION_LIFECYCLE_SCRIPT.is_file():
         return []
     try:
+        environment = dict(os.environ, CLAUDE_PROJECT_DIR=str(repo_root))
         result = subprocess.run(
-            [sys.executable, str(script), 'features', '--json'],
-            cwd=repo_root, capture_output=True, text=True, timeout=10, check=True)
+            [sys.executable, str(SESSION_LIFECYCLE_SCRIPT), 'features', '--json'],
+            cwd=repo_root, capture_output=True, text=True, timeout=10, check=True, env=environment)
         return json.loads(result.stdout)
     except (OSError, ValueError, subprocess.SubprocessError):
         return []

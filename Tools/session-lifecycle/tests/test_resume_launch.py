@@ -55,6 +55,22 @@ class BuildCommandTests(unittest.TestCase):
                           ["codex", "exec", "--model", "luna", "do it"])
 
 
+class ActiveFeaturesTests(FixtureTestCase):
+    def test_resolves_a_foreign_host_project_with_no_tools_directory_of_its_own(self):
+        # self.repo_root has no Tools/ subtree at all -- the shape of a host project that only
+        # reaches AIAgentCoreRules through a GitIgnore(d)Externals symlink. Before the fix,
+        # active_features() assumed session_lifecycle.py lived under repo_root/Tools/... and
+        # silently returned [] here, making every feature name look "unknown".
+        features_root = self.repo_root / 'Assets' / 'GitIgnoreAssets' / 'Features'
+        feature_dir = features_root / 'FooBar'
+        feature_dir.mkdir(parents=True)
+        (feature_dir / 'FooBar_Progress.md').write_text(
+            'feature: "FooBar"\nstatus: "in_progress"\ncurrent_phase: "4_implementation"\n'
+            'updated_at: "2026-01-01T00:00:00"\n')
+        features = resume_launch.active_features(self.repo_root)
+        self.assertEqual([f['feature'] for f in features], ['FooBar'])
+
+
 class ResumeFeatureTests(FixtureTestCase):
     def patch_features(self, features):
         patcher = mock.patch.object(resume_launch, "active_features", return_value=features)
