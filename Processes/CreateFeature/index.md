@@ -24,6 +24,6 @@ phases:
     recommended_model: sonnet
 ```
 
-The Phase 2, 3, and 4 gates require a registered phase report. Use `phase-report` with the current phase key. A gate payload includes `phase_completed: "Phase N — Name"`, `gate_confirmed_by`, and the exact `next_phase` from the table; Phase 4 omits `next_phase`. Do not synthesize confirmation. Update TaskList, TDD, and state tasks consistently when work changes. The Progress tab and session model read the keys above.
+The Phase 2, 3, and 4 gates require a registered phase report. Use `phase-report` with the current phase key. A gate payload includes `phase_completed: "Phase N — Name"`, `gate_confirmed_by`, and the exact `next_phase` from the table; Phase 4 omits `next_phase`. Do not synthesize confirmation. When a task is added or split, update TaskList.md (id/title/description — it carries no status) and the TDD's Development Plan alongside state.json's `tasks` array, which is the sole live status. The Progress tab and session model read the keys above.
 
 V0 starts only after Gate 2. Preview and apply the Mermaid scaffold, then create one unit-test class per use-case category. Phase 3 completes JSON deserialization, behavior, boundary, and integration checks with recorded evidence. Phase 4 compares planned and actual work and links measured LLM Performance data.

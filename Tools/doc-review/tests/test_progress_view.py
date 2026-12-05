@@ -89,6 +89,14 @@ TASK_LIST_MD = """```yaml
 ```
 """
 
+NO_STATUS_TASK_LIST_MD = """```yaml
+- stage: "V1 — Stage one"
+  tasks:
+    - {id: T1, title: "First",  task: "a"}
+    - {id: T2, title: "Second", task: "b"}
+```
+"""
+
 
 MULTILINE_TASK_LIST_MD = """```yaml
 stages:
@@ -303,6 +311,25 @@ class BuildModelTests(ProgressViewTestBase):
         self.assertEqual(stages[0]["title"], "V1 — Stage one")
         self.assertEqual([t["status"] for t in stages[0]["tasks"]], ["done", "partial", "todo"])
         self.assertEqual(self.phase(model, "1_intake")["stages"], [])
+
+    def test_task_list_without_status_field_parses_ids_and_titles(self):
+        self.write_progress("1_intake")
+        (self.feature_dir / "Demo_TaskList.md").write_text(NO_STATUS_TASK_LIST_MD)
+        stages = self.phase(self.model(), "4_implementation")["stages"]
+        self.assertEqual(stages[0]["title"], "V1 — Stage one")
+        self.assertEqual([(t["id"], t["title"], t["status"]) for t in stages[0]["tasks"]],
+                         [("T1", "First", "todo"), ("T2", "Second", "todo")])
+
+    def test_task_list_without_status_field_still_takes_live_status_from_state(self):
+        import feature_state
+        state = feature_state.create_state(self.feature_dir, "Demo")
+        state["tasks"] = [{"id": "T1", "title": "First", "status": "done"},
+                           {"id": "T2", "title": "Second", "status": "partial"}]
+        (self.feature_dir / "state.json").write_text(json.dumps(state))
+        (self.feature_dir / "Demo_TaskList.md").write_text(NO_STATUS_TASK_LIST_MD)
+        model = build_model(self.feature_dir / "Demo_Progress.md", self.process_dir)
+        stages = self.phase(model, "4_implementation")["stages"]
+        self.assertEqual([(t["id"], t["status"]) for t in stages[0]["tasks"]], [("T1", "done"), ("T2", "partial")])
 
     def test_multi_line_task_list_form_parses_task_text_and_status(self):
         self.write_progress("4_implementation")

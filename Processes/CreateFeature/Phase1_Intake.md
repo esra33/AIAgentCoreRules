@@ -354,20 +354,19 @@ With all TDD sections complete and reviewed, produce the output documents:
 
 **`[FeatureName]_TDD.md`** — fill `../Templates/TDD_Template.md` with all gathered content. Set version to `1.0.0`.
 
-**`[FeatureName]_TaskList.md`** — extract all tasks from all Development Plan stages in order, one line per task:
+**`[FeatureName]_TaskList.md`** — extract all tasks from all Development Plan stages in order, one line per task. This file is the plan's narrative (why each task exists); it carries no status field and is never updated to reflect progress — `state.json`'s `tasks` array is the sole live status, read by `/resume-work`, `/active-features`, and the Progress tab. Do not add or hand-edit a status marker here; a stale one would be exactly the drift this split avoids.
 
 ```yaml
 task_list_format:
   - stage: "V0 — Core Loop"
     tasks:
-      - {id: T1, status: "[ ]", title: "Short task name (Jira summary)", task: "Task description", assignee: "Name"}
+      - {id: T1, title: "Short task name (Jira summary)", task: "Task description", assignee: "Name"}
 ```
 
 ```yaml
 task_list_rules:
   id:     "T<n>, matching the TDD Development-plan '#' column. Every task has one: /publish-batch names branches feature/<FeatureName>/<id> and stops when a task has no id."
-  order:  "Keep id, status, title first and in that order — progress_view.py parses that one-line form."
-  status: "[ ] todo · [~] partial · [x] done"
+  order:  "Keep id, title first and in that order — progress_view.py parses that one-line form."
 ```
 
 **`[FeatureName]_UseCases.md`** — compile all edge cases from the TDD plus any additional scenarios identified during 1b/1c:
