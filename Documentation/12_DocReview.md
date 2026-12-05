@@ -54,8 +54,11 @@ way, with its TDD and diagrams:
   `pull_requests:` then `  V0: [9923, 9930]`. Notes are fetched with `gh` and refreshed every
   5 minutes. A gh failure shows as an error under that PR.
 - **Task list.** When the TDD has no V-phases, tasks in `<Name>_TaskList.md` are listed under
-  Phase 4 instead. Both task forms are read: the one-line `- {id:, status:, title:}` form and
-  the multi-line `- task: "<text>"` form with an indented `status: "[x]"` line (no id).
+  Phase 4 instead. Both task forms are read: the one-line `- {id:, title:}` form (its `status:`
+  field is a legacy leftover some older TaskList.md files still carry between `id:` and `title:`,
+  parsed for backward compatibility but not written by new features) and the multi-line
+  `- task: "<text>"` form with an indented `status: "[x]"` line (no id). Live status, when a
+  feature has `state.json`, always comes from its `tasks` array — never from TaskList.md.
 - **Batches.** When `/publish-batch` has planned a task's batches, the task shows a
   `batch N of M` pill (N = `merged` + 1, M = the number of `plan` titles). The pill links the
   batch's `open_pr` on GitHub, and hovering it shows the batch title. After the last batch
