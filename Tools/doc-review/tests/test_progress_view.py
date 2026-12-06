@@ -17,6 +17,7 @@ if str(TOOL_DIR) not in sys.path:
     sys.path.insert(0, str(TOOL_DIR))
 
 import pr_notes  # noqa: E402
+import task_review
 import review_server  # noqa: E402
 from progress_view import build_model, find_progress_file, pr_refresh_stamp, watched_paths  # noqa: E402
 
@@ -723,6 +724,61 @@ class IntegrationChecklistTests(ProgressViewTestBase):
         self.write_progress("6_integration")
         result = self.phase(self.model(), "6_integration")["integration_checklist"]
         self.assertFalse(result["recorded"])
+
+
+class Phase3TaskReviewTests(unittest.TestCase):
+    def test_numbered_batch_tables_override_legacy_fallback(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "T2.md"
+            path.write_text("""Use cases: UC-4, UC-5
+| ID# | File/Type Name | Why | How | Lines |
+| --- | --- | --- | --- | --- |
+| 1 | A.cs | Why | A \\| B | ~12 |
+| 2 | B.cs | Why | Change B | ~4 |
+
+## Batch Plan
+
+### Batch 2 — Registration
+| ID# | File/Type Name | Why | How | Lines |
+| --- | --- | --- | --- | --- |
+| 2 | B.cs | Why | Change B | ~4 |
+""")
+            plan = task_review.read_plan(path, "", "T2")
+        self.assertEqual(plan["use_cases"], ["UC-4", "UC-5"])
+        self.assertEqual(plan["files"][0], ["1", "A.cs", "Why", "A | B", "~12"])
+        self.assertEqual(plan["batch_files"][2], [plan["files"][1]])
+
+    def test_open_pr_and_merge_control_the_current_batch(self):
+        batch = {"plan": ["First", "Second"], "merged": 0, "open_pr": 7}
+        plan = {"files": [["1", "A.cs", "why", "how", "10"]], "batch_files": {}}
+        for state, decision, statuses, actions in [
+            ("OPEN", None, ["in_review", "queued"], ["iterate", None]),
+            ("OPEN", "APPROVED", ["approved", "queued"], [None, None]),
+            ("CLOSED", None, ["closed", "queued"], [None, None]),
+            ("", None, ["unavailable", "queued"], [None, None]),
+            ("MERGED", None, ["merged", "ready"], [None, "implement"]),
+        ]:
+            with self.subTest(state=state, decision=decision):
+                pr = {"number": 7, "state": state, "review_decision": decision}
+                steps = task_review.batch_steps(batch, {"status": "todo"}, plan, pr, True)
+                self.assertEqual([step["status"] for step in steps], statuses)
+                self.assertEqual([step.get("action") for step in steps], actions)
+                self.assertEqual([step["files"] for step in steps], [[], []])
+        final = task_review.batch_steps(dict(batch, merged=1), {"status": "todo"}, plan, pr, True)
+        self.assertEqual([step["status"] for step in final], ["merged", "merged"])
+
+    def test_legacy_single_batch_inherits_task_rows_and_running_disables_implement(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "T2.md"
+            path.write_text("| Type/File | Why | How | Lines |\n| --- | --- | --- | --- |\n| B.cs | Why | How | 4 |")
+            tdd = "| Task | Path | Related Use Case |\n| --- | --- | --- |\n| T2 | B.cs | UC-4 |"
+            plan = task_review.read_plan(path, tdd, "T2")
+        self.assertEqual(plan["use_cases"], ["UC-4"])
+        self.assertEqual(plan["files"], [["1", "B.cs", "Why", "How", "4"]])
+        steps = task_review.batch_steps({"plan": ["Only"]}, {"implementation_active": True}, plan, {}, True)
+        self.assertEqual(steps[0]["files"], plan["files"])
+        self.assertEqual(steps[0]["status"], "running")
+        self.assertNotIn("action", steps[0])
 
 
 if __name__ == "__main__":

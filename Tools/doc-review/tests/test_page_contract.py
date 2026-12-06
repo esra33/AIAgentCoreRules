@@ -117,5 +117,13 @@ class PageContractTests(unittest.TestCase):
         self.assertNotIn("/api/", page)
 
 
+    def test_progress_includes_task_selection_and_batch_review_renderers(self):
+        page = build_page([self.doc_path], live=True)
+        self.assertIn("function selectReviewTask(button)", page)
+        self.assertIn("data-review-key", page)
+        self.assertIn("Change complexity (rough lines of code)", page)
+        self.assertIn("Approved, awaiting merge", page)
+
+
 if __name__ == "__main__":
     unittest.main()

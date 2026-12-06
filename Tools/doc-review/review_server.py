@@ -232,16 +232,74 @@ PAGE_TEMPLATE = """<!doctype html>
     return row + '</li>';
   }}
 
+  function escapeAttribute(value) {{
+    return escapeHtml(value).replaceAll('"', '&quot;');
+  }}
+
+  function taskFilesHtml(rows) {{
+    if (!rows.length) return '<p class="empty">File table unavailable.</p>';
+    const headers = ['ID#', 'File/Type Name', 'Why it changes (TLDR)', 'How it changes (TLDR)', 'Change complexity (rough lines of code)'];
+    return '<div class="task-files"><table><thead><tr>' + headers.map((header) => '<th scope="col">' + header + '</th>').join('')
+      + '</tr></thead><tbody>' + rows.map((row) => '<tr>' + row.map((cell) => '<td>' + escapeHtml(cell || '—') + '</td>').join('')
+        + '</tr>').join('') + '</tbody></table></div>';
+  }}
+
+  function taskReviewHtml(task, featureName) {{
+    const review = task.review;
+    const labels = {{queued: 'Queued', ready: 'Ready', running: 'Implementing', in_review: 'In review',
+      approved: 'Approved, awaiting merge', closed: 'Closed without merge', merged: 'Merged', unavailable: 'PR status unavailable'}};
+    return '<article class="task-review-detail" hidden><h3>' + escapeHtml(review.id + ' · ' + task.title)
+      + '</h3><h4>Task Details</h4><h5>Use cases</h5><p>'
+      + (review.use_cases.map(escapeHtml).join(', ') || 'No use cases recorded.')
+      + '</p><h5>Files</h5>' + taskFilesHtml(review.files) + '<h4>Batch Plan (' + review.batches.length + ')</h4>'
+      + (review.batches.length ? '' : '<p class="empty">No batches planned.</p>')
+      + (!review.batches.length && review.can_resume && window.projectTopology
+        ? '<p><button type="button" class="resume-feature" data-feature="' + escapeAttribute(featureName)
+          + '" data-task-id="' + escapeAttribute(review.id) + '" data-task-title="' + escapeAttribute(task.title)
+          + '" onclick="resumeTask(this)">Resume</button> <span class="copied" role="status"></span></p>' : '')
+      + review.batches.map((batch) => {{
+        const url = /^https?:\\/\\//i.test(batch.url || '') ? batch.url : '';
+        const pr = batch.pr ? ' · ' + (url ? '<a href="' + escapeAttribute(url) + '" target="_blank" rel="noopener">PR #' + batch.pr + '</a>' : 'PR #' + batch.pr) : '';
+        const button = batch.action && window.projectTopology ? ' <button type="button" class="resume-feature" data-action="' + batch.action
+          + '" data-feature="' + escapeAttribute(featureName) + '" data-task="' + escapeHtml(review.id) + '" data-batch="' + batch.number
+          + '" onclick="launchBatch(this)">' + (batch.action === 'iterate' ? 'Iterate' : 'Implement')
+          + '</button> <span class="batch-feedback" role="status"></span>' : '';
+        return '<section class="task-batch"><h5>Batch ' + batch.number + ' · ' + escapeHtml(batch.title)
+          + '</h5><p>' + labels[batch.status] + pr + button + '</p>' + taskFilesHtml(batch.files) + '</section>';
+      }}).join('') + '</article>';
+  }}
+
+  function selectReviewTask(button) {{
+    const pane = button.closest('.task-review');
+    pane.dataset.selected = button.dataset.task;
+    pane.querySelectorAll('.task-review-choice').forEach((choice, index) => {{
+      const selected = choice === button;
+      choice.setAttribute('aria-pressed', selected);
+      pane.querySelectorAll('.task-review-detail')[index].hidden = !selected;
+    }});
+  }}
+
+  function taskListHtml(tasks, featureName, key) {{
+    if (!tasks.length || !tasks.every((task) => task.review)) {{
+      return '<ul>' + tasks.map((task) => taskHtml(task, featureName)).join('') + '</ul>';
+    }}
+    return '<div class="task-review" data-review-key="' + escapeAttribute(key) + '"><ul class="task-review-list">'
+      + tasks.map((task) => '<li><button class="task-review-choice" type="button" aria-pressed="false" data-task="'
+        + escapeHtml(task.review.id) + '" onclick="selectReviewTask(this)">' + markHtml(task.status)
+        + escapeHtml(task.review.id + ' · ' + task.title) + '</button></li>').join('')
+      + '</ul><div class="task-review-panel">' + tasks.map((task) => taskReviewHtml(task, featureName)).join('') + '</div></div>';
+  }}
+
   function devPhaseHtml(dev, featureName) {{
     const done = dev.tasks.filter((task) => task.status === "done").length;
     const allDone = dev.tasks.length > 0 && done === dev.tasks.length;
     const parts = ['<div class="dev-phase"><div class="stage">' + markHtml(allDone ? "done" : "todo") + escapeHtml(dev.title) + '</div>',
       '<details data-key="' + escapeHtml(dev.key) + ':tasks"' + (dev.open ? ' open' : '') + '><summary>Tasks ('
-        + done + '/' + dev.tasks.length + ')</summary><ul>'];
-    dev.tasks.forEach((task) => parts.push(taskHtml(task, featureName)));
+        + done + '/' + dev.tasks.length + ')</summary>',
+      taskListHtml(dev.tasks, featureName, dev.key)];
     const prs = dev.pull_requests || [];
     const noteCount = prs.reduce((sum, pr) => sum + pr.notes.length, 0);
-    parts.push('</ul></details><details data-key="' + escapeHtml(dev.key) + ':prs"><summary>PR notes ('
+    parts.push('</details><details data-key="' + escapeHtml(dev.key) + ':prs"><summary>PR notes ('
       + prs.length + ' PR' + (prs.length === 1 ? '' : 's') + ', ' + noteCount + ' note' + (noteCount === 1 ? '' : 's') + ')</summary>');
     if (!prs.length) {{
       parts.push('<div class="empty">No PRs linked. Add <code>' + escapeHtml(dev.key) + ': [1234]</code> under <code>pull_requests:</code> in the progress file.</div>');
@@ -328,10 +386,9 @@ PAGE_TEMPLATE = """<!doctype html>
         parts.push(integrationChecklistHtml(phase.integration_checklist));
         // The TDD's V-phases replace the task list when the TDD has them.
         const devPhases = phase.dev_phases || [];
-        (devPhases.length ? [] : phase.stages).forEach((stage) => {{
-          parts.push('<div class="stage">' + escapeHtml(stage.title) + '</div><ul>');
-          stage.tasks.forEach((task) => parts.push(taskHtml(task, model.feature)));
-          parts.push('</ul>');
+        (devPhases.length ? [] : phase.stages).forEach((stage, index) => {{
+          parts.push('<div class="stage">' + escapeHtml(stage.title) + '</div>');
+          parts.push(taskListHtml(stage.tasks, model.feature, phase.key + '-' + index));
         }});
         devPhases.forEach((dev) => parts.push(devPhaseHtml(dev, model.feature)));
         const pending = phase.key === model.next_gate_phase;
@@ -341,7 +398,14 @@ PAGE_TEMPLATE = """<!doctype html>
       // A refresh rebuilds the tab; keep the collapsibles the engineer opened or closed by hand.
       const openState = {{}};
       target.querySelectorAll("details[data-key]").forEach((el) => {{ openState[el.dataset.key] = el.open; }});
+      const selection = new Map([...target.querySelectorAll('.task-review')].map((pane) =>
+        [pane.dataset.reviewKey, pane.dataset.selected]));
       target.innerHTML = parts.join("");
+      target.querySelectorAll('.task-review').forEach((pane) => {{
+        const choices = [...pane.querySelectorAll('.task-review-choice')];
+        selectReviewTask(choices.find((choice) => choice.dataset.task === selection.get(pane.dataset.reviewKey))
+          || choices.find((choice) => !choice.querySelector('.mark.done')) || choices[0]);
+      }});
       target.querySelectorAll("details[data-key]").forEach((el) => {{
         if (el.dataset.key in openState) el.open = openState[el.dataset.key];
       }});

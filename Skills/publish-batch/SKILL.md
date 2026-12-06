@@ -146,3 +146,12 @@ rules:
   - "Feature-state write refused → report publication as incomplete and retain the publisher resume command; never suggest pasting YAML into generated Progress Markdown."
   - "Publisher prerequisite or authentication failure → report its concise setup guidance and stop; do not fall back to connectors or browser automation."
 ```
+
+
+## Phase 3 task plan artifact
+
+Register the Markdown proposal with feature-state under `task_Tn_plan`. Add a `Use cases: UC-1, UC-2` line, then the task-wide file table. Under `## Batch Plan`, use one `### Batch 1 — Title` heading per batch, numbered in the same order as the batch titles in feature state. Repeat the table under each heading with that batch's scope and estimates. Reuse row IDs when referencing the task-wide files.
+
+| ID# | File/Type Name | Why it changes (TLDR) | How it changes (TLDR) | Change complexity (rough lines of code) |
+|---|---|---|---|---:|
+| 1 | `Example.cs` | Connect the new editor view. | Register the view factory. | ~8 |

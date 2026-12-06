@@ -14,3 +14,7 @@ Each use-case permutation needs stable ID, inputs or preconditions, action, expe
 Existing version-1 features continue on the original eight phases in `Processes/CreateFeature/legacy-index.md`; their state, gates, reports, sessions, PRs and approvals remain valid. An engineer may explicitly migrate one active feature with the temporary tool described in `Tools/feature-state/README.md`. Closed and completed features remain on version 1. The migrator requires a read-only plan and an exact input fingerprint before apply, backs up changed files, and requires approval for remaining work and the new final gate.
 
 The working folder comes from `Tools/setup/project_config.py --project <project-root> get features`. It contains `<FeatureName>_TDD.md`, `_TaskList.md`, `_UseCases.md`, `state.json`, generated `_Progress.md`, reports and diagram sources. Resume with `/resume-work <FeatureName>`; it selects the phase index by `workflow_version`.
+
+### Phase 3 task proposals
+
+Register each task proposal under its `task_Tn_plan` artifact role. The feature preview shows its use-case IDs, task-wide file table, and numbered batch tables. Follow the [task plan format](17_Publishing.md#phase-3-task-plan-artifact).

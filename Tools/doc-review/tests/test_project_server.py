@@ -206,6 +206,37 @@ class ProjectPreviewTests(unittest.TestCase):
                 urlopen(request)
             self.assertEqual(caught.exception.code, 400)
 
+    def test_batch_route_validates_fresh_pr_and_rejects_duplicate_or_stale_launch(self):
+        directory = self.root / 'Alpha'
+        state = project_server.feature_state.load_state(directory)
+        state.update(workflow_version=2, current_phase='3_implementation',
+                     tasks=[{'id': 'T1', 'status': 'todo', 'title': 'Test'}],
+                     batches={'T1': {'plan': ['First', 'Second'], 'merged': 0, 'open_pr': 7}})
+        project_server.feature_state.save_state(directory, state)
+        server = _bind_server(functools.partial(project_server.ProjectHandler, features_root=self.root, project=self.project), None)
+        self.addCleanup(server.server_close)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        self.addCleanup(server.shutdown)
+        url = f'http://127.0.0.1:{server.server_address[1]}/api/resume-task?feature=Alpha'
+
+        def request(action, batch):
+            return Request(url, data=json.dumps({'feature': 'Alpha', 'task_id': 'T1',
+                                                 'action': action, 'batch': batch}).encode(),
+                           headers={'Content-Type': 'application/json'})
+
+        pr = {'number': 7, 'state': 'OPEN', 'notes': [{'body': 'Fresh feedback'}]}
+        with mock.patch.object(project_server.pr_notes, 'fetch_pr_notes', return_value=pr) as fetch, \
+             mock.patch.object(project_server.resume_launch, 'resume_batch') as resume:
+            with self.assertRaises(HTTPError):
+                urlopen(request('implement', 2))
+            with urlopen(request('iterate', 1)) as response:
+                self.assertEqual(json.load(response), {'ok': True})
+            with self.assertRaises(HTTPError):
+                urlopen(request('iterate', 1))
+            resume.assert_called_once_with(self.project, 'Alpha', 'T1', 1, review=pr, reconcile=False)
+            self.assertEqual(fetch.call_count, 2)
+            fetch.assert_called_with(7, self.project, fresh=True)
+
     def test_rejectsFeatureAndArtifactTraversal(self):
         with self.assertRaises(ValueError):
             project_server.feature_path(self.root, '../Elsewhere')

@@ -33,3 +33,13 @@ installation, authentication setup and alternative API/browser backends are outs
 
 Sources: [publisher](../Tools/publish/publish.py) · [generic skill](../Skills/publish-work/SKILL.md) ·
 [batch skill](../Skills/publish-batch/SKILL.md) · [router](../Rules/MetaRouter.md).
+
+### Phase 3 task plan artifact
+
+Register the task plan Markdown using the feature-state artifact role `task_Tn_plan` (for example, `task_T2_plan`). Record use-case IDs on a line such as `Use cases: UC-1, UC-2`, then add the task-wide file table. Under `## Batch Plan`, use one `### Batch 1 — Title` heading per batch, numbered according to the recorded batch plan. Use the same columns in each batch table. Reuse task row IDs when the same file appears in a batch and describe that batch's specific changes.
+
+| ID# | File/Type Name | Why it changes (TLDR) | How it changes (TLDR) | Change complexity (rough lines of code) |
+|---|---|---|---|---:|
+| 1 | `Example.cs` | Connect the new editor view. | Register the view factory. | ~8 |
+
+The task plan contains review details. The batch lifecycle still uses the feature-state batch record.
