@@ -5,10 +5,14 @@ import json
 import os
 import sys
 import hashlib
+import threading
+import time
 from pathlib import Path
 from urllib.parse import parse_qs, quote, urlsplit
 
 import review_server as view
+import pr_notes
+import task_review
 from sidecar_store import SidecarStore
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'feature-state'))
@@ -19,6 +23,10 @@ import project_config
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'session-lifecycle'))
 import resume_launch
+
+_batch_lock = threading.Lock()
+_batch_launches = {}
+_BATCH_RETRY_SECONDS = 15
 
 TITLES = ('Home', 'Plan', 'TDD', 'GDD', 'Framework Class Diagram', 'Concrete Class Diagram', 'Flow Diagram', 'Sequence Diagram', 'LLM Performance')
 ROLES = ('plan', 'tdd', 'gdd', 'framework_class_diagram', 'concrete_class_diagram', 'flow_diagram', 'sequence_diagram', 'performance')
@@ -250,10 +258,65 @@ class ProjectHandler(view.ReviewRequestHandler):
         if body is None:
             return
         try:
+            if not isinstance(body, dict):
+                raise ValueError('Expected a JSON object')
+            if 'action' in body:
+                self._launch_batch(body)
+                return
             result = resume_launch.resume_task(self.project, body.get('feature'), body.get('task_id'), body.get('task_title'))
             self._send_json({'result': result})
         except (ValueError, TypeError, RuntimeError, OSError) as error:
             self._send_json({'error': str(error)}, status=400)
+
+    def _launch_batch(self, body):
+        if self.headers.get_content_type() != 'application/json':
+            raise ValueError('Batch actions require a JSON request')
+        origin = self.headers.get('Origin')
+        if origin and urlsplit(origin).netloc != self.headers.get('Host'):
+            raise ValueError('Batch actions must come from this preview')
+        name = body.get('feature')
+        if not isinstance(name, str) or name != parse_qs(urlsplit(self.path).query).get('feature', [None])[0]:
+            raise ValueError('Select the feature before launching a batch')
+        directory = feature_path(self.features_root, name)
+        task_id = body.get('task_id')
+        index = body.get('batch')
+        action = body.get('action')
+        if not isinstance(task_id, str) or type(index) is not int or action not in ('implement', 'iterate'):
+            raise ValueError('Invalid batch action')
+        key = (directory, task_id)
+        with _batch_lock:
+            now = time.monotonic()
+            expired = [item for item, until in _batch_launches.items() if until <= now]
+            for item in expired:
+                del _batch_launches[item]
+            if key in _batch_launches:
+                raise ValueError('A session for this task was just requested')
+            _batch_launches[key] = float('inf')
+        launched = False
+        try:
+            state = feature_state.load_state(directory)
+            task = next((item for item in state['tasks'] if item['id'] == task_id), None)
+            if state.get('workflow_version') != 2 or not task or not task_review.can_launch(state, task):
+                raise ValueError('This task is outside active Phase 3 implementation')
+            batch = state['batches'].get(task_id, {})
+            number = batch.get('open_pr')
+            pr = pr_notes.fetch_pr_notes(number, self.project, fresh=True) if number else {}
+            steps = task_review.batch_steps(batch, task, {'files': [], 'batch_files': {}}, pr, True)
+            if not 1 <= index <= len(steps) or steps[index - 1].get('action') != action:
+                raise ValueError('This batch action is no longer available. Refresh the preview.')
+            if feature_state.load_state(directory)['revision'] != state['revision']:
+                raise ValueError('The feature changed during this request. Refresh the preview.')
+            resume_launch.resume_batch(self.project, name, task_id, index,
+                                       review=pr if action == 'iterate' else None,
+                                       reconcile=bool(number and action == 'implement'))
+            launched = True
+        finally:
+            with _batch_lock:
+                if launched:
+                    _batch_launches[key] = time.monotonic() + _BATCH_RETRY_SECONDS
+                else:
+                    _batch_launches.pop(key, None)
+        self._send_json({'ok': True})
 
     def _read_json_body(self):
         body = super()._read_json_body()

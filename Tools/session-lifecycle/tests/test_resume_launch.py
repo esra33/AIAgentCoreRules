@@ -2,6 +2,8 @@
 
     python3 -m unittest discover -s Tools/session-lifecycle/tests -p 'test_*.py'
 """
+import json
+import re
 import shutil
 import sys
 import tempfile
@@ -100,6 +102,40 @@ class ResumeFeatureTests(FixtureTestCase):
         self.patch_features([{"feature": "Other", "model": "sonnet"}])
         with self.assertRaises(ValueError):
             resume_launch.resume_feature(self.repo_root, "FooBar", dry_run=True)
+
+
+class BatchLaunchTests(FixtureTestCase):
+    def test_implement_uses_configured_provider_and_reconciles_prior_merge(self):
+        for provider, skill in (("codex", "$resume-work"), ("claude", "/resume-work")):
+            with self.subTest(provider=provider), \
+                 mock.patch.object(resume_launch, "active_features", return_value=[{"feature": "Demo"}]), \
+                 mock.patch.object(resume_launch, "resolve_launch", return_value=(provider, "model")), \
+                 mock.patch.object(resume_launch, "spawn_terminal") as launch:
+                resume_launch.resume_batch(self.repo_root, "Demo", "T2", 2, reconcile=True)
+                project, command = launch.call_args.args
+                self.assertEqual(project, str(self.repo_root))
+                self.assertEqual(command[:3], [provider, "--model", "model"])
+                self.assertTrue(command[-1].startswith(f"{skill} Demo — focus on task T2"))
+                self.assertIn("First run publish-batch status", command[-1])
+
+    def test_iteration_passes_notes_in_a_file_and_cleans_up_on_launch_failure(self):
+        review = {"number": 7, "notes": [{"body": "Review evidence"}]}
+        paths = []
+
+        def fail_launch(project, command):
+            self.assertNotIn("Review evidence", command[-1])
+            path = Path(re.search(r"Read (.*?) for the", command[-1])[1])
+            paths.append(path)
+            self.assertEqual(json.loads(path.read_text()), review)
+            self.assertEqual(path.stat().st_mode & 0o777, 0o600)
+            raise RuntimeError("Terminal launch failed")
+
+        with mock.patch.object(resume_launch, "active_features", return_value=[{"feature": "Demo"}]), \
+             mock.patch.object(resume_launch, "resolve_launch", return_value=("codex", None)), \
+             mock.patch.object(resume_launch, "spawn_terminal", side_effect=fail_launch):
+            with self.assertRaisesRegex(RuntimeError, "Terminal launch failed"):
+                resume_launch.resume_batch(self.repo_root, "Demo", "T2", 1, review=review)
+        self.assertFalse(paths[0].exists())
 
 
 if __name__ == "__main__":

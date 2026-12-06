@@ -34,6 +34,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "feature-state"))
 from feature_state import load_state
 
 import pr_notes
+import task_review
 
 CREATE_FEATURE_DIR = Path(__file__).resolve().parents[2] / "Processes" / "CreateFeature"
 IMPLEMENTATION_PHASE_KEY = "4_implementation"
@@ -97,6 +98,12 @@ def watched_paths(progress_path: Path, process_dir: Path = CREATE_FEATURE_DIR) -
     """Every file the model is built from -- the tab re-renders when any of them changes."""
     candidates = [progress_path.parent / "state.json", progress_path, task_list_path(progress_path), tdd_path(progress_path), process_dir / "index.md",
                   template_path(process_dir)]
+    state_file = progress_path.parent / "state.json"
+    if state_file.is_file():
+        roles = load_state(progress_path.parent)["artifact_roles"]
+        candidates.extend(path for role, value in roles.items()
+                          if role.startswith("task_") and role.endswith("_plan")
+                          if (path := task_review.plan_path(progress_path.parent, value)))
     candidates += sorted(process_dir.glob("Phase*.md"))
     return [path for path in candidates if path.is_file()]
 
@@ -105,7 +112,11 @@ def pr_refresh_stamp(progress_path: Path) -> float:
     """Start of the current PR refresh window when Progress.md links PRs, else 0 -- folded into the
     tab's mtime so PR comments posted on GitHub reach the page without any local file changing."""
     state_file = progress_path.parent / "state.json"
-    requests = load_state(state_file.parent)["pull_requests"] if state_file.is_file() else _pull_requests(progress_path.read_text())
+    if state_file.is_file():
+        state = load_state(state_file.parent)
+        requests = state["pull_requests"] or any(batch.get("open_pr") for batch in state["batches"].values())
+    else:
+        requests = _pull_requests(progress_path.read_text())
     if not requests:
         return 0.0
     return float(pr_notes.refresh_window() * pr_notes.REFRESH_SECONDS)
@@ -140,8 +151,9 @@ def build_model(progress_path: Path, process_dir: Path = CREATE_FEATURE_DIR,
     task_list = task_list_path(progress_path)
     stages = _task_stages(task_list.read_text()) if task_list.is_file() else []
     tdd = tdd_path(progress_path)
-    dev_phases = _dev_phases(tdd.read_text()) if tdd.is_file() else []
-    tdd_bodies = _heading_bodies(tdd.read_text()) if tdd.is_file() else []
+    tdd_text = tdd.read_text() if tdd.is_file() else ""
+    dev_phases = _dev_phases(tdd_text)
+    tdd_bodies = _heading_bodies(tdd_text)
     template = template_path(process_dir)
     template_bodies = _heading_bodies(template.read_text()) if template.is_file() else []
     if state is not None:
@@ -155,19 +167,42 @@ def build_model(progress_path: Path, process_dir: Path = CREATE_FEATURE_DIR,
             else:
                 stages.append({"title": "Tracked tasks", "tasks": additional})
     pull_requests = state["pull_requests"] if state is not None else _pull_requests(progress_text)
+    pr_cache = {}
+    def get_pr(number):
+        if number not in pr_cache:
+            pr_cache[number] = fetch_pr(number, progress_path.parent)
+        return pr_cache[number]
+
     for dev_phase in dev_phases:
-        dev_phase["pull_requests"] = [fetch_pr(number, progress_path.parent)
+        dev_phase["pull_requests"] = [get_pr(number)
                                       for number in pull_requests.get(dev_phase["key"], [])]
     batches = state["batches"] if state is not None else _batches(progress_text)
-    task_states = {task["id"]: task["status"] for task in state["tasks"]} if state is not None else {}
+    tracked = {task["id"]: task for task in state["tasks"]} if state is not None else {}
     task_table_approved = {task["id"]: bool(task.get("table_approved")) for task in state["tasks"]} if state is not None else {}
     for task in [task for stage in stages for task in stage["tasks"]] + [task for dev in dev_phases for task in dev["tasks"]]:
+        task_id = _state_task_id(task["id"])
+        recorded = tracked.get(task_id, {})
         if state is not None:
-            task["status"] = task_states.get(_state_task_id(task["id"]), "todo")
-        batch_view = _batch_view(batches.get(task["id"]), progress_path.parent, pr_url)
-        if batch_view is None and task_table_approved.get(_state_task_id(task["id"])):
+            task["status"] = recorded.get("status", "todo")
+        batch = (batches.get(task_id, {}) if state is not None
+                 else batches.get(task["id"], {}))
+        batch_view = _batch_view(batch, progress_path.parent, pr_url)
+        if batch_view is None and task_table_approved.get(task_id):
             batch_view = {"table_approved": True}
         task["batch"] = batch_view
+        if state is not None and state.get("workflow_version") == 2:
+            path = task_review.plan_path(progress_path.parent, state["artifact_roles"].get(f"task_{task_id}_plan"))
+            plan = task_review.read_plan(path, tdd_text, task_id)
+            number = batch.get("open_pr")
+            pr = dict(get_pr(number)) if number else {}
+            if number and not pr.get("url"):
+                pr["url"] = pr_url(number, progress_path.parent)
+            actions_allowed = bool(recorded) and task_review.can_launch(state, recorded)
+            steps = task_review.batch_steps(batch, recorded, plan, pr, actions_allowed)
+            task["review"] = {"id": task_id, "use_cases": plan["use_cases"], "files": plan["files"],
+                              "batches": steps, "can_resume": actions_allowed}
+            if steps and all(step["status"] == "merged" for step in steps):
+                task["status"] = "done"
     # The V-phase in progress starts with its tasks expanded: the first one with an unfinished task.
     in_progress = next((dev for dev in dev_phases if any(task["status"] != "done" for task in dev["tasks"])), None)
     for dev_phase in dev_phases:

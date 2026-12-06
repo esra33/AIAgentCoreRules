@@ -261,3 +261,9 @@ rounded to a whole percent. Hover over the badge to see the counts. The denomina
 change as approved work is added or removed. A dashed blue outline indicates active Phase 4
 implementation on a linked task. It clears on pause, batch PR review, or task completion.
 Both indicators refresh through the live preview. Nodes with no mapping stay unmarked.
+
+### Phase 3 task review
+
+Open a feature's **Progress** tab, expand **Tasks** under its implementation stage, and select a task. **Task Details** shows use cases and the task file table. **Batch Plan** shows each batch in order, with its own file rows and PR status. Older one-batch plans reuse the task table. Older multi-batch plans show unavailable file assignments until those tables are recorded.
+
+**Implement** opens the configured agent in Terminal for the next eligible batch. **Iterate** appears on an open PR awaiting approval and fetches its latest conversation comments, review summaries, and inline comments before opening a new session. Approval leaves the batch waiting for merge. The preview refreshes GitHub status on its existing polling interval. A merge advances the displayed batch and the last merge completes the displayed task. The publishing workflow records merges, synchronizes the task branch, and handles task closeout.

@@ -18,7 +18,7 @@ from feature_state import create_state, update_state  # noqa: E402  (pr_notes pu
 
 
 class PrReviewTests(unittest.TestCase):
-    VIEW = {"number": 7, "title": "Add router", "url": "https://gh/pr/7", "state": "OPEN",
+    VIEW = {"number": 7, "title": "Add router", "url": "https://gh/pr/7", "state": "OPEN", "reviewDecision": "APPROVED",
             "comments": [{"id": "IC_1", "author": {"login": "ann"}, "createdAt": "2026-10-02T00:00:00Z",
                           "body": "Why a router?", "url": "https://gh/pr/7#c1"}],
             "reviews": [{"id": "PRR_1", "author": {"login": "bob"}, "submittedAt": "2026-10-01T00:00:00Z",
@@ -65,6 +65,15 @@ class PrReviewTests(unittest.TestCase):
         draft = json.loads(path.read_text())
         next(thread for thread in draft["threads"] if thread["id"] == thread_id)["reply"] = reply
         path.write_text(json.dumps(draft))
+
+    def test_iterate_fetches_fresh_notes_and_aggregate_approval(self):
+        first = pr_notes.fetch_pr_notes(7, self.feature)
+        self.assertEqual({note["kind"] for note in first["notes"]}, {"comment", "review", "inline"})
+        self.inline.append({"id": 13, "body": "New inline feedback"})
+        self.assertEqual(pr_notes.fetch_pr_notes(7, self.feature), first)
+        fresh = pr_notes.fetch_pr_notes(7, self.feature, fresh=True)
+        self.assertIn("New inline feedback", [note["body"] for note in fresh["notes"]])
+        self.assertEqual(fresh["review_decision"], "APPROVED")
 
     def test_pull_groups_inline_replies_under_their_root_and_drops_empty_reviews(self):
         path, counts = pr_notes.pull_threads(7, self.feature)

@@ -12,6 +12,8 @@ After Gate 2, run the existing `Tools/mermaid-graph/mermaid-graph.sh scaffold` p
 
 For each task, show the full-file proposal with **Related Use Case** IDs, implement it, and update the canonical use-case coverage matrix. Complete JSON deserialization tests for serialized Config fields and behavior and boundary coverage for every unit-testable permutation. One test may satisfy behavior and boundary when its assertions prove both. Add a separate boundary test only for uncovered boundaries. Run tests and compile checks; record actual results rather than inferring a pass.
 
+Register the proposal as a Markdown artifact with role `task_Tn_plan`. Include the associated use-case IDs, the task-wide file table, and numbered batch tables as described in the publish-batch skill.
+
 ## Step 3 — Complete integration checklist
 
 Use `integration-checklist` during this phase. Complete registration, generators, manifests, and other wiring in the relevant tasks. Record evidence for each checklist item; use `not_applicable` only with a reason. Manual Editor checks remain incomplete until observed or supplied by the engineer.

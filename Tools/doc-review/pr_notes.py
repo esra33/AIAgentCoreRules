@@ -37,12 +37,12 @@ def refresh_window() -> int:
     return int(time.time() // REFRESH_SECONDS)
 
 
-def fetch_pr_notes(number: int, repo_dir: Path) -> Dict:
+def fetch_pr_notes(number: int, repo_dir: Path, *, fresh: bool = False) -> Dict:
     key = (str(repo_dir), number)
     window = refresh_window()
     with _cache_lock:
         cached = _cache.get(key)
-        if cached is not None and cached[0] == window:
+        if not fresh and cached is not None and cached[0] == window:
             return cached[1]
     pr = _fetch(number, repo_dir)
     with _cache_lock:
@@ -165,7 +165,7 @@ def _now() -> str:
 
 
 def _fetch_raw(number: int, repo_dir: Path) -> Tuple[Dict, List[Dict]]:
-    view = _gh_json(["pr", "view", str(number), "--json", "number,title,url,state,comments,reviews"], repo_dir)
+    view = _gh_json(["pr", "view", str(number), "--json", "number,title,url,state,reviewDecision,comments,reviews"], repo_dir)
     # {owner}/{repo} are gh placeholders filled from repo_dir's remote; --slurp wraps the pages in one array.
     pages = _gh_json(["api", f"repos/{{owner}}/{{repo}}/pulls/{number}/comments", "--paginate", "--slurp"], repo_dir)
     return view, [item for page in pages for item in page]
@@ -198,7 +198,8 @@ def _fetch(number: int, repo_dir: Path) -> Dict:
                            comment.get("html_url", ""), location=_location(comment)))
     notes.sort(key=lambda note: note["created_at"])
     return {"number": view.get("number", number), "title": view.get("title", ""), "url": view.get("url", ""),
-            "state": view.get("state", ""), "error": "", "notes": notes}
+            "state": view.get("state", ""), "review_decision": view.get("reviewDecision"),
+            "error": "", "notes": notes}
 
 
 def _note(kind: str, author, created_at, body, url: str, location: str = "", state: str = "") -> Dict:
