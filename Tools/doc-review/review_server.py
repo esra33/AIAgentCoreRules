@@ -248,7 +248,7 @@ PAGE_TEMPLATE = """<!doctype html>
     const review = task.review;
     const labels = {{queued: 'Queued', ready: 'Ready', running: 'Implementing', in_review: 'In review',
       approved: 'Approved, awaiting merge', closed: 'Closed without merge', merged: 'Merged', unavailable: 'PR status unavailable'}};
-    return '<article class="task-review-detail" hidden><h3>' + escapeHtml(review.id + ' · ' + task.title)
+    return '<article class="task-review-detail"><h3>' + escapeHtml(review.id + ' · ' + task.title)
       + '</h3><h4>Task Details</h4><h5>Use cases</h5><p>'
       + (review.use_cases.map(escapeHtml).join(', ') || 'No use cases recorded.')
       + '</p><h5>Files</h5>' + taskFilesHtml(review.files) + '<h4>Batch Plan (' + review.batches.length + ')</h4>'
@@ -269,25 +269,65 @@ PAGE_TEMPLATE = """<!doctype html>
       }}).join('') + '</article>';
   }}
 
-  function selectReviewTask(button) {{
-    const pane = button.closest('.task-review');
-    pane.dataset.selected = button.dataset.task;
-    pane.querySelectorAll('.task-review-choice').forEach((choice, index) => {{
-      const selected = choice === button;
-      choice.setAttribute('aria-pressed', selected);
-      pane.querySelectorAll('.task-review-detail')[index].hidden = !selected;
-    }});
+  function selectReviewTask(button, focus = true) {{
+    const aside = document.getElementById('task-review-drawer');
+    const list = button.closest('.task-review');
+    const progress = list.closest('.progress-view');
+    progress.querySelector('[aria-pressed="true"].task-review-choice')?.setAttribute('aria-pressed', 'false');
+    button.setAttribute('aria-pressed', 'true');
+    aside.dataset.source = progress.id;
+    aside.dataset.group = list.dataset.reviewKey;
+    aside.dataset.task = button.dataset.task;
+    const body = document.getElementById('task-review-body');
+    const scrollTop = focus ? 0 : body.scrollTop;
+    body.replaceChildren(button.nextElementSibling.content.cloneNode(true));
+    aside.hidden = false;
+    body.scrollTop = scrollTop;
+    if (focus) document.getElementById('task-review-close').focus();
+  }}
+
+  function selectedReviewTask(aside) {{
+    const progress = document.getElementById(aside.dataset.source);
+    return [...(progress?.querySelectorAll('.task-review-choice') || [])].find((button) =>
+      button.dataset.task === aside.dataset.task
+      && button.closest('.task-review').dataset.reviewKey === aside.dataset.group);
+  }}
+
+  function closeReviewTask(restoreFocus = true) {{
+    const aside = document.getElementById('task-review-drawer');
+    if (!aside || aside.hidden) return;
+    const button = selectedReviewTask(aside);
+    button?.setAttribute('aria-pressed', 'false');
+    aside.hidden = true;
+    document.getElementById('task-review-body').replaceChildren();
+    if (restoreFocus) button?.focus();
+  }}
+
+  function toggleComments(button) {{
+    const panel = document.getElementById('docreview-panel');
+    const expanded = button.getAttribute('aria-expanded') !== 'true';
+    button.setAttribute('aria-expanded', expanded);
+    button.setAttribute('aria-label', expanded ? 'Hide comments' : 'Show comments');
+    button.title = expanded ? 'Hide comments' : 'Show comments';
+    panel.inert = !expanded;
+    panel.parentElement.classList.toggle('comments-collapsed', !expanded);
   }}
 
   function taskListHtml(tasks, featureName, key) {{
     if (!tasks.length || !tasks.every((task) => task.review)) {{
       return '<ul>' + tasks.map((task) => taskHtml(task, featureName)).join('') + '</ul>';
     }}
+    if (!document.getElementById('task-review-drawer')) {{
+      return tasks.map((task) => '<details><summary>' + escapeHtml(task.review.id + ' · ' + task.title)
+        + '</summary>' + taskReviewHtml(task, featureName) + '</details>').join('');
+    }}
     return '<div class="task-review" data-review-key="' + escapeAttribute(key) + '"><ul class="task-review-list">'
-      + tasks.map((task) => '<li><button class="task-review-choice" type="button" aria-pressed="false" data-task="'
-        + escapeHtml(task.review.id) + '" onclick="selectReviewTask(this)">' + markHtml(task.status)
-        + escapeHtml(task.review.id + ' · ' + task.title) + '</button></li>').join('')
-      + '</ul><div class="task-review-panel">' + tasks.map((task) => taskReviewHtml(task, featureName)).join('') + '</div></div>';
+      + tasks.map((task) => '<li><button class="task-review-choice" type="button" aria-pressed="false"'
+        + ' aria-controls="task-review-drawer" data-task="' + escapeAttribute(task.review.id)
+        + '" onclick="selectReviewTask(this)">' + markHtml(task.status)
+        + escapeHtml(task.review.id + ' · ' + task.title) + '</button><template>'
+        + taskReviewHtml(task, featureName) + '</template></li>').join('')
+      + '</ul></div>';
   }}
 
   function devPhaseHtml(dev, featureName) {{
@@ -398,14 +438,13 @@ PAGE_TEMPLATE = """<!doctype html>
       // A refresh rebuilds the tab; keep the collapsibles the engineer opened or closed by hand.
       const openState = {{}};
       target.querySelectorAll("details[data-key]").forEach((el) => {{ openState[el.dataset.key] = el.open; }});
-      const selection = new Map([...target.querySelectorAll('.task-review')].map((pane) =>
-        [pane.dataset.reviewKey, pane.dataset.selected]));
       target.innerHTML = parts.join("");
-      target.querySelectorAll('.task-review').forEach((pane) => {{
-        const choices = [...pane.querySelectorAll('.task-review-choice')];
-        selectReviewTask(choices.find((choice) => choice.dataset.task === selection.get(pane.dataset.reviewKey))
-          || choices.find((choice) => !choice.querySelector('.mark.done')) || choices[0]);
-      }});
+      const aside = document.getElementById('task-review-drawer');
+      if (aside && !aside.hidden && aside.dataset.source === id) {{
+        const selected = selectedReviewTask(aside);
+        if (selected) selectReviewTask(selected, false);
+        else closeReviewTask(false);
+      }}
       target.querySelectorAll("details[data-key]").forEach((el) => {{
         if (el.dataset.key in openState) el.open = openState[el.dataset.key];
       }});
@@ -446,6 +485,8 @@ PAGE_TEMPLATE = """<!doctype html>
   }}
 
   function activate(idx) {{
+    const drawer = document.getElementById('task-review-drawer');
+    if (drawer && drawer.dataset.source !== 'd' + idx) closeReviewTask(false);
     document.querySelectorAll(".tab").forEach((el, i) => el.classList.toggle("active", i === idx));
     document.querySelectorAll(".panel").forEach((el, i) => el.classList.toggle("active", i === idx));
     const id = "d" + idx;
@@ -1116,7 +1157,16 @@ def build_page(paths: List[Path], live: bool, tabs: Optional[List[Dict]] = None,
         )
         live_head_extra = '<link rel="stylesheet" href="/static/review_ui.css">' + extra_head
         live_module_script = '<script type="module" src="/static/review_ui.js"></script>'
-        live_sidebar_slot = '<aside id="docreview-panel"></aside>'
+        live_sidebar_slot = (
+            '<aside id="task-review-drawer" aria-label="Task details" hidden>'
+            '<div class="task-drawer-heading"><span>Task review</span>'
+            '<button type="button" id="task-review-close" aria-label="Close task details" title="Close task details"'
+            ' onclick="closeReviewTask()">×</button></div><div id="task-review-body"></div></aside>'
+            '<aside class="comments-drawer" aria-label="Comments">'
+            '<button type="button" id="comments-toggle" aria-controls="docreview-panel" aria-expanded="true"'
+            ' aria-label="Hide comments" title="Hide comments" onclick="toggleComments(this)"></button>'
+            '<div id="docreview-panel"></div></aside>'
+        )
         header_actions = '<div class="actions">' + extra_header_actions + '<button id="exit-server" class="exit-btn" onclick="exitServer()">Exit</button></div>'
 
     return PAGE_TEMPLATE.format(
