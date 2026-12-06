@@ -7,6 +7,7 @@ trick project_server.py's own Home tab uses, relying on marked.js passing raw HT
 through instead of treating it as markdown source.
 """
 import functools
+import json
 import os
 import subprocess
 import sys
@@ -17,10 +18,12 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'doc-review'))
 import review_server as view  # noqa: E402
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'session-lifecycle'))
+import launch_config  # noqa: E402
 import retro_page  # noqa: E402
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import agent_launch  # noqa: E402
+import backlog_view  # noqa: E402
 import dashboard_projects  # noqa: E402
 import governance_view  # noqa: E402
 import graph_view  # noqa: E402
@@ -40,10 +43,33 @@ SECTIONS = (
     ('Skills & commands', skills_view),
     ('Sessions & metrics', sessions_view),
     ('Retros', retros_view),
+    ('Backlog', backlog_view),
     ('Tools manual', tools_view),
     ('Governance', governance_view),
     ('Routing + Governance graph', graph_view),
 )
+
+
+CONFIG_DIALOG = """
+<button type="button" id="open-launch-config">Config</button>
+<dialog id="launch-config" aria-labelledby="launch-config-title">
+  <h2 id="launch-config-title">Dashboard config</h2>
+  <form>
+    <label>Agent Source
+      <select name="agent_source">
+        <option value="auto">Auto</option>
+        <option value="claude">Claude Code</option>
+        <option value="codex">Codex</option>
+      </select>
+    </label>
+    <label>Default Model <select name="default_model"></select></label>
+    <label hidden>Custom model ID <input name="custom_model" maxlength="128"></label>
+    <p role="status"></p>
+    <button type="button" data-close>Cancel</button>
+    <button type="submit">Save</button>
+  </form>
+</dialog>
+"""
 
 
 def dashboard_tabs(repo_root):
@@ -71,11 +97,15 @@ class DashboardHandler(view.ReviewRequestHandler):
         try:
             if self.path == '/api/health':
                 self._send_json({'repo_root': str(self.repo_root), 'pid': os.getpid()})
+            elif self.path == '/api/config':
+                self._get_config()
             elif urlsplit(self.path).path == '/':
                 self.dashboard_tabs = dashboard_tabs(self.repo_root)
                 self._send_html(view.build_page(
                     self._doc_paths, live=True, tabs=self.dashboard_tabs,
-                    extra_head=graph_view.head_extra() + agent_launch.RESUME_SCRIPT + dashboard_projects.REFRESH_SCRIPT,
+                    extra_head=graph_view.head_extra() + agent_launch.RESUME_SCRIPT + dashboard_projects.REFRESH_SCRIPT
+                    + '<script defer src="/static/launch_config.js"></script>',
+                    extra_header_actions=CONFIG_DIALOG,
                 ))
             elif self.path == '/api/state':
                 self.dashboard_tabs = dashboard_tabs(self.repo_root)
@@ -87,6 +117,8 @@ class DashboardHandler(view.ReviewRequestHandler):
                 self._handle_tool_help()
             elif self.path.startswith('/retro'):
                 self._handle_retro()
+            elif urlsplit(self.path).path == '/backlog':
+                self._handle_backlog()
             else:
                 super().do_GET()
         except (ValueError, OSError, KeyError) as error:
@@ -113,12 +145,54 @@ class DashboardHandler(view.ReviewRequestHandler):
         out_path = retro_page.render(str(retro_md), script_path)
         self._send_html(Path(out_path).read_text())
 
+    def _get_config(self):
+        response = {"model_choices": launch_config.MODEL_CHOICES}
+        try:
+            response["config"] = launch_config.read()
+        except ValueError:
+            response["config"] = launch_config.DEFAULT
+            response["warning"] = "The saved config is invalid. Save to replace it."
+        self._send_json(response)
+
+    def _handle_backlog(self):
+        filename = parse_qs(urlsplit(self.path).query).get('item', [''])[0]
+        try:
+            item = backlog_view.read_item(self.repo_root, filename)
+        except (ValueError, FileNotFoundError):
+            self.send_error(404)
+            return
+        self._send_html(backlog_view.render_detail(item))
+
+    def _save_config(self):
+        expected_host = f"127.0.0.1:{self.server.server_address[1]}"
+        if (self.headers.get("Host") != expected_host
+                or self.headers.get("Origin") != f"http://{expected_host}"
+                or self.headers.get_content_type() != "application/json"):
+            self._send_json({"error": "Save from the dashboard page."}, status=403)
+            return
+        try:
+            length = int(self.headers.get("Content-Length", 0))
+            if not 0 < length <= 4096:
+                raise ValueError("Invalid config request size.")
+            body = json.loads(self.rfile.read(length))
+            self._send_json({"config": launch_config.save(body)})
+        except ValueError as error:
+            self._send_json({"error": str(error)}, status=400)
+        except OSError as error:
+            self._send_json({"error": str(error)}, status=500)
+
     def do_POST(self):
+        if self.path == '/api/config':
+            self._save_config()
+            return
         if self.path == '/api/exit':
             super().do_POST()
             return
         if self.path == '/api/implement':
             self._handle_implement()
+            return
+        if self.path == '/api/implement-backlog':
+            self._handle_implement_backlog()
             return
         if self.path == '/api/resume-feature':
             self._handle_resume_feature()
@@ -154,6 +228,26 @@ class DashboardHandler(view.ReviewRequestHandler):
             result = agent_launch.resume_feature(self.repo_root, body.get('feature'))
             self._send_json({'result': result})
         except (ValueError, TypeError, RuntimeError, OSError) as error:
+            self._send_json({'error': str(error)}, status=400)
+
+    def _handle_implement_backlog(self):
+        host = f"127.0.0.1:{self.server.server_address[1]}"
+        if (self.headers.get("Host") != host or self.headers.get("Origin") != f"http://{host}"
+                or self.headers.get_content_type() != "application/json"):
+            self._send_json({"error": "Launch from the dashboard page."}, status=403)
+            return
+        try:
+            length = int(self.headers.get("Content-Length", 0))
+            if not 0 < length <= 4096:
+                raise ValueError("Invalid backlog request size.")
+            body = json.loads(self.rfile.read(length))
+            if not isinstance(body, dict):
+                raise ValueError("Expected a backlog item.")
+            item = backlog_view.read_item(self.repo_root, body.get('item'))
+            if item['closed']:
+                raise ValueError("This backlog item is closed.")
+            self._send_json({'result': agent_launch.implement_backlog(self.repo_root, item)})
+        except (ValueError, RuntimeError, OSError) as error:
             self._send_json({'error': str(error)}, status=400)
 
 

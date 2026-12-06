@@ -1,6 +1,6 @@
 ---
 name: start-dashboard
-description: Open the AIAgentCoreRules dashboard - a single local server with one tab per internal mechanism (Rules & tags, Processes & routing, Skills & commands, Sessions & metrics, Tools manual). Use when the engineer runs /start-dashboard or asks to see, open or browse the dashboard, or to check which rule tags/commands/tools exist or have drifted.
+description: Open the AIAgentCoreRules dashboard - a single local server with one tab per internal mechanism (Rules & tags, Processes & routing, Skills & commands, Sessions & metrics, Retros, Tools manual, Governance, Routing + Governance graph). Use when the engineer runs /start-dashboard or asks to see, open or browse the dashboard, or to check which rule tags/commands/tools exist or have drifted.
 ---
 
 # Start Dashboard
@@ -23,7 +23,6 @@ different: they aggregate across every project `install.py` has registered in
      may change, so report the new URL.
 2. Open the returned URL with an available browser-opening tool, reporting failure without
    claiming it opened.
-3. Report the fixed tabs: Rules & tags, Processes & routing, Skills & commands, Sessions &
-   metrics, Tools manual. Each tab polls and refreshes on its own underlying files changing,
-   same as the doc-review preview.
+3. Report the URL and whether the dashboard started or was already running. See
+   `Documentation/20_Dashboard.md` for the tab guide.
 4. To stop it, use `$stop-dashboard` or `bash <tools>/dashboard/dashboard-control.sh stop`.

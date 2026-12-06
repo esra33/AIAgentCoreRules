@@ -6,12 +6,16 @@ argument-hint: "<prompt> [--in terminal|rider] [--model <model>]"
 
 # New Session
 
+The terminal launcher opens Claude Code. For a Codex handoff, use a fresh native Codex
+conversation in the checkout and send the requested prompt there. For a feature, send
+`$resume-work <FeatureName>`. Resolve `<core>` from the host's rule-router path.
+
 Paths are relative to the AIAgentCoreRules root (the parent of the `Rules/` folder that holds
 MetaRouter.md). Does not change this session's lane: starting another session is not work in this one.
 
 ```bash
-python3 Tools/new-session/new_session.py --in <terminal|rider> [--model <model>] "<prompt>"
-python3 Tools/new-session/new_session.py --in rider --dry-run "<prompt>"   # print only
+python3 <core>/Tools/new-session/new_session.py --in <terminal|rider> [--model <model>] "<prompt>"
+python3 <core>/Tools/new-session/new_session.py --in rider --dry-run "<prompt>"   # print only
 ```
 
 ```yaml

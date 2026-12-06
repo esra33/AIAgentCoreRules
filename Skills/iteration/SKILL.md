@@ -8,7 +8,8 @@ disable-model-invocation: true
 # Log Iteration
 
 Lifecycle script (path from the Session tracking block, else):
-`GitIgnoredExternals/AIAgentCoreRules/Tools/session-lifecycle/session_lifecycle.py`
+`<core>/Tools/session-lifecycle/session_lifecycle.py`. Resolve `<core>` from the host's
+rule-router path, or use the checkout containing this skill's source `Skills/` directory.
 
 ```yaml
 steps:

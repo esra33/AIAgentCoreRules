@@ -76,6 +76,28 @@ class CodexTrackingTests(unittest.TestCase):
         self.assertEqual(len(loads), 1)
         self.assertEqual(loads[0]["via"], "main · Bash")
 
+    def test_wrapped_shell_read_traces_process_and_rule_as_bash(self):
+        layer = self.root / "Ext/Layer"
+        process_path = "Ext/Layer/Processes/LargeTask.md"
+        rule_path = "Ext/Layer/Rules/ChangeClassification.md"
+        (layer / "Processes").mkdir(parents=True)
+        (layer / "Rules").mkdir()
+        (layer / "Rules/MetaRouter.md").touch()
+        (self.root / process_path).touch()
+        (self.root / rule_path).touch()
+        (self.root / "AGENTS.md").write_text("Use `Ext/Layer/Rules/MetaRouter.md`.")
+
+        source = (
+            f'text((await tools.exec_command({{cmd:"cat {process_path} {rule_path}"}})).output);'
+        )
+        self.write([{"type": "response_item", "payload": {"type": "custom_tool_call", "name": "exec",
+                    "input": source}}])
+
+        state = {"session_id": self.thread, "transcript_path": str(self.rollout)}
+        loads = lifecycle.router_trace(state, str(self.root))[1]
+        self.assertEqual([(Path(row["file"]).name, row["via"]) for row in loads],
+                         [("LargeTask.md", "main · Bash"), ("ChangeClassification.md", "main · Bash")])
+
     def test_literal_batch_traces_only_existing_imported_files(self):
         rules = self.root / "Ext/Layer/Rules"
         rules.mkdir(parents=True)

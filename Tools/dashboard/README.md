@@ -32,6 +32,7 @@ port may change — use the URL printed after that line). Runtime PID, URL, and 
 | Sessions & metrics | `sessions_view.py` | The most recent `GitIgnoreReports/Sessions/*/session.json` entries (title, project, lane, work type, inaccuracies, iterations) and active features from `session_lifecycle.py features --json`, aggregated across every registered project (see "Cross-project registry" below). A "Refresh paths" button prunes registered projects that no longer exist |
 | Retros | `retros_view.py` | Master-detail: one row per session with a `retro.md` (any registered project, newest first), a green "done" or yellow "N pending" pill from `retro_page.statuses()`, and a Project column. Clicking a row (wired in `static/review_ui.js`) loads that session's `retro.html` into an inline `<iframe>` next to the list instead of navigating away; the title cell's link still opens `/retro?folder=<id>` in a new tab for anyone who wants that instead. The most recent retro is preselected |
 | Tools manual | `tools_view.py` | Every `Tools/by-domain/*/README.md` entry plus `command_catalog.py`'s routed tools, each with a lazy, click-triggered `--help` fetch |
+| Backlog | `backlog_view.py` | Every numbered Markdown item in this checkout's `Backlog/`, with priority, status, and a side-by-side document preview. **Implement** opens the configured agent in the framework checkout for the selected open item. Closed items remain available to inspect. |
 | Governance | `governance_view.py` | `Tools/governance/policy.json`'s deny/ask rules, replayed live against `policy_engine`, cross-referenced with recent `audit.py` history |
 | Routing + Governance graph | `graph_view.py` | A node/edge graph combining `MetaRouter.md`'s mode_fork/routing tables with `policy.json`'s deny/ask rules -- routing decides what loads, governance decides what runs, and the graph shows the one place they meet: any Bash tool call, regardless of mode |
 
@@ -61,15 +62,27 @@ hand-rolling a second library feature or standing up a separate Vite+React app (
 No PyYAML in this environment — `processes_view.py`'s YAML-block extraction is targeted
 line-based parsing, not a generic parser; see its module docstring for the shape it assumes.
 
+## Launch settings
+
+Use **Config** in the dashboard header to choose the agent and default model for dashboard
+and feature review launches. Settings are saved in `~/.dashboard_config/config.json` and
+take effect on the next launch. `DASHBOARD_CONFIG_DIR` overrides the directory for both servers.
+
+**Auto** uses project and session detection and keeps existing model recommendations.
+An explicitly selected model overrides the feature phase recommendation. With an explicit
+agent and an **Automatic** model, Resume uses a phase recommendation if it is a built-in
+model choice for that agent. Otherwise launches use the agent's default
+(`haiku` for Claude Code, the CLI’s configured default for Codex).
+
 ## Implement buttons (Retros tab + retro.html)
 
 `retro.html` (rendered by `Tools/session-lifecycle/retro_page.py`, served by this dashboard at
 `/retro?folder=<id>`) carries an "Implement" button per pending proposal and an "Implement all"
 button, wired to `POST /api/implement` (handled by `agent_launch.py`). A click opens a new
 Terminal.app window that `cd`s into the project and runs the project's preferred coding agent —
-`claude --model haiku "<prompt>"` or `codex exec --model luna "<prompt>"` — against that
-proposal's text, reusing `Tools/new-session/new_session.py`'s launcher-script mechanism.
-"Preferred agent" is detected per project: `CLAUDE.md` present → claude, `AGENTS.md` present →
+`claude --model haiku "<prompt>"` or `codex "<prompt>"` — against that
+proposal's text. Codex opens an interactive session so terminal users can respond to approval prompts. Both agents reuse `Tools/new-session/new_session.py`'s launcher-script mechanism.
+With Agent Source set to Auto, the agent is detected per project: `CLAUDE.md` present → claude, `AGENTS.md` present →
 codex, neither → the session's own recorded `agent` field in `session.json` (this repo's own
 sessions have neither file, since it's the framework source rather than an installed host
 project, so they always fall through to that last case).

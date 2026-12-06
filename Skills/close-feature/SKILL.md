@@ -19,7 +19,8 @@ After the engineer chooses status and supplies a reason, use `close` with `statu
 
 Paths are relative to the AIAgentCoreRules root (the parent of the `Rules/` folder that holds
 MetaRouter.md). Lifecycle script (path from the Session tracking block, else):
-`GitIgnoredExternals/AIAgentCoreRules/Tools/session-lifecycle/session_lifecycle.py`
+`<core>/Tools/session-lifecycle/session_lifecycle.py`. Resolve `<core>` from the host's
+rule-router path, or use the checkout containing this skill's source `Skills/` directory.
 
 ```yaml
 steps:

@@ -25,7 +25,7 @@ paths:
   features_root: "Run python3 <core>/Tools/setup/project_config.py --project <project-root> get features (CLI/env/config/legacy precedence)"
   progress_file: "<features_root>/<FeatureName>/<FeatureName>_Progress.md"
   tdd:           "<features_root>/<FeatureName>/<FeatureName>_TDD.md"
-  cli:           "Tools/doc-review/doc_review.py"
+  cli:           "<core>/Tools/doc-review/doc_review.py"
 
 steps:
   - "PR: the first argument, a number or a GitHub PR URL (take the number). None → ask and stop."

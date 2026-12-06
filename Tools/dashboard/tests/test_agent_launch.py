@@ -81,15 +81,27 @@ class ImplementProposalTests(FixtureTestCase):
         self.assertIn("add a guard clause", result["command"][-1])
         self.assertTrue(result["run"].startswith("bash "))
 
+    def test_codex_retro_uses_cli_default_model(self):
+        folder = "2026-01-01_0000_large-task_abc"
+        self.write_session(folder, {"agent": "codex", "project_dir": str(self.repo_root)})
+        result = agent_launch.implement_proposal(self.repo_root, folder, 1, dry_run=True)
+        self.assertEqual(result["command"][0], "codex")
+        self.assertEqual(len(result["command"]), 2)
+        self.assertNotIn("--model", result["command"])
+
     def test_rejects_already_applied_proposal(self):
         self.write_session("2026-01-01_0000_large-task_abc", {"agent": "claude", "project_dir": str(self.repo_root)})
         with self.assertRaises(ValueError):
             agent_launch.implement_proposal(self.repo_root, "2026-01-01_0000_large-task_abc", 2, dry_run=True)
 
-    def test_implement_all_only_touches_pending(self):
+    def test_implement_all_only_touches_pending_and_uses_saved_model(self):
+        from launch_config import save
+
+        save({"agent_source": "codex", "default_model": "my-model"})
         self.write_session("2026-01-01_0000_large-task_abc", {"agent": "claude", "project_dir": str(self.repo_root)})
         results = agent_launch.implement_all(self.repo_root, "2026-01-01_0000_large-task_abc", dry_run=True)
         self.assertEqual([r["n"] for r in results], [1])
+        self.assertEqual(results[0]["command"][:3], ["codex", "--model", "my-model"])
 
 
 if __name__ == "__main__":

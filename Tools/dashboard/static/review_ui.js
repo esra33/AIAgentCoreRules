@@ -44,11 +44,42 @@ document.addEventListener('click', (event) => {
   if (event.target.closest('a')) {
     return;  // let the title link open its own new tab, as before
   }
+  const backlogRow = event.target.closest('.backlog-row');
+  if (backlogRow) {
+    const frame = document.getElementById('backlog-frame');
+    document.querySelectorAll('.backlog-row').forEach((row) => row.classList.toggle('active', row === backlogRow));
+    frame.src = backlogRow.querySelector('.backlog-inspect').dataset.url;
+    return;
+  }
   const row = event.target.closest('.retro-row');
   if (row) {
     selectRetroRow(row);
   }
 });
+
+const implementBacklog = document.getElementById('implement-backlog');
+if (implementBacklog) {
+  implementBacklog.addEventListener('click', async () => {
+    const status = document.getElementById('backlog-launch-status');
+    implementBacklog.disabled = true;
+    status.textContent = 'Opening Terminal…';
+    try {
+      const response = await fetch('/api/implement-backlog', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({item: implementBacklog.dataset.item}),
+      });
+      const data = await response.json();
+      if (!response.ok) {
+        throw new Error(data.error || 'Launch failed.');
+      }
+      status.textContent = 'Opened a new terminal for ' + (data.result.agent === 'codex' ? 'Codex.' : 'Claude Code.');
+    } catch (error) {
+      status.textContent = error.message;
+      implementBacklog.disabled = false;
+    }
+  });
+}
 
 // /end-session hands off to an already-running dashboard via ?tab=Retros&folder=<name>
 // (session_lifecycle.py's retro_open_target()) -- preselect that folder's row once it exists.

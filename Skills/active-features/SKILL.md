@@ -17,15 +17,16 @@ The lifecycle features command reads authoritative JSON; legacy entries are expl
 
 
 Lifecycle script (path from the Session tracking block, else):
-`GitIgnoredExternals/AIAgentCoreRules/Tools/session-lifecycle/session_lifecycle.py`
+`<core>/Tools/session-lifecycle/session_lifecycle.py`. Resolve `<core>` from the host's
+rule-router path, or use the checkout containing this skill's source `Skills/` directory.
 
 ```yaml
 steps:
   - "Run from the project root: python3 <script> features"
-  - "Show the result as a table: Feature · Phase · Status · Updated · Next. Under it, list each feature's resume command exactly as printed (it carries the phase's recommended model)."
+  - "Show the result as a table: Feature · Phase · Status · Updated · Next. In Codex, list $resume-work <FeatureName> with the feature identifier from the listing and tell the engineer to send it in a fresh Codex conversation in this checkout. In Claude Code, show the printed resume command with its recommended model."
   - "If a feature's status is at_gate, say the gate is waiting on the engineer's confirmation."
   - "If the list is empty, say no features are in progress and offer /feature <Name>."
-  - "Do not open progress files or resume anything. Resuming is the engineer's call: /resume-work <FeatureName>, ideally in a fresh session."
+  - "Do not open progress files or resume anything. Resuming is the engineer's call. Use the handoff for their agent above."
 ```
 
 The same list, shortened, appears in the Session tracking block at the start of every session

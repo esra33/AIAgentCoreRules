@@ -17,17 +17,18 @@ the judgement the tools cannot make.
 
 ```yaml
 how_to_run:   # the caller's side
-  fresh_subagent: "Invoke /audit <files> with the Skill tool. The frontmatter (context: fork) runs it as a fresh subagent that sees only CLAUDE.md and this brief, never the conversation (verified 2026-11-11). It runs in the background: wait for its notification before the step that depends on it. Never apply this brief inline in the context that wrote the code — that is a self-review, and /end-session counts it as a skipped audit."
+  codex: "Use spawn_agent with fork_turns=none and wait for the review. Give the reviewer the checkout, review target, and absolute path to this skill brief. The reviewer loads AGENTS.md and the routed rules, applies this brief directly, and returns findings. Once inside the fresh reviewer, proceed with the review."
+  claude_subagent: "Invoke /audit <files> with the Skill tool. The frontmatter (context: fork) runs it as a fresh subagent that sees only CLAUDE.md and this brief, never the conversation (verified 2026-11-11). It runs in the background: wait for its notification before the step that depends on it. Never apply this brief inline in the context that wrote the code — that is a self-review, and /end-session counts it as a skipped audit."
   by_hand:        "The engineer runs /audit the same way, e.g. before a PR."
   cadence:        "Once per LargeTask plan step, SmallTask/BugFix 5b checkpoint, or /publish-batch batch — over all of its changed C# files in one run, not per file. Phase 7: once over every file the feature touched."
   fan_out:        "More than 8 files → the audit subagent splits them across Agent subagents (groups of files, this same brief) and merges their reports into one."
-  mechanical:     "[EXPLICIT] [ALLMAN] [ACCESS] [FIELD] [DI] [LOG] [ASYNC] (async void shape) are cslint's: the PostToolUse hook runs it on every .cs edit. Run `python3 <core>/Tools/unity-tools/cslint.py <files>` first and include its output in the report; do not re-derive those tags by reading."
+  mechanical:     "[EXPLICIT] [ALLMAN] [ACCESS] [FIELD] [DI] [LOG] [ASYNC] (async void shape) are cslint's: Claude Code may also run it through a PostToolUse hook. Run `python3 <core>/Tools/unity-tools/cslint.py <files>` first and include its output in the report; do not re-derive those tags by reading."
   typecheck:      "Not this brief's job — the session hooks take the baseline and block the stop until it has run."
 
 scope:
   files:   "$ARGUMENTS, or every changed .cs file from `git status --porcelain` when empty"
   load:    [Rules/CodingStandards.md, Rules/ArchitecturalPrinciples.md, Rules/ResourceManagementRules.md, Rules/CoreTags.md]
-  also:    "The host project's always-on rules (its CLAUDE.md imports) and, for a test file, Rules/TestingRules.md plus the host testing setup. Read each file in full; read a called method's body before judging its use."
+  also:    "The host project's always-on rules (AGENTS.md in Codex or CLAUDE.md and its imports in Claude Code) and, for a test file, Rules/TestingRules.md plus the host testing setup. Read each file in full; read a called method's body before judging its use."
 checks:   # judgement only
   - "[SRP] one reason to change per class and method; a name that needs 'And' → split"
   - "[IFACE] no cast to a concrete type inside a high-level system; a dependency is the narrowest interface that serves"

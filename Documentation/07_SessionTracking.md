@@ -65,7 +65,7 @@ investigation → question) and metrics.md marks it "(from lane)". The meta-anal
 show which kinds of work are most expensive.
 
 The **feature** tag (`set --feature <Name>`) ties a session to a CreateFeature feature. /feature
-and /resume-work always set it; /small-task, /large-task, /bug-fix and /run-investigation-mode set it when the
+and /resume-work always set it. Resolve the lifecycle script from the shared rules checkout and follow the start-session skill when the tracking block is absent. The /small-task, /large-task, /bug-fix and /run-investigation-mode set it when the
 work is for an in-progress feature. The feature's Performance tab in the doc-review preview counts
 tagged sessions plus those listed under `sessions:` in its Progress file.
 

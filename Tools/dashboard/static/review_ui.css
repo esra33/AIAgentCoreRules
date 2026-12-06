@@ -17,10 +17,10 @@
    iframe avoids the innerHTML-strips-<script> problem a fragment-render approach would hit).
    Same :has()-scoped full-height override pattern as the graph tab below, keyed off
    #retro-frame instead of #rg-graph-root so only this tab's chrome is affected. */
-.panel.active:has(#retro-frame) { display: flex; flex-direction: column; padding: 0; overflow: hidden; }
-.markdown:has(#retro-frame) { max-width: none; margin: 0; padding: 12px 16px; border-radius: 0; box-shadow: none;
+.panel.active:has(#retro-frame, #backlog-frame) { display: flex; flex-direction: column; padding: 0; overflow: hidden; }
+.markdown:has(#retro-frame, #backlog-frame) { max-width: none; margin: 0; padding: 12px 16px; border-radius: 0; box-shadow: none;
                                display: flex; flex-direction: column; flex: 1; min-height: 0; }
-.dash-section:has(#retro-frame) { display: flex; flex-direction: column; flex: 1; min-height: 0; margin-bottom: 0; }
+.dash-section:has(#retro-frame, #backlog-frame) { display: flex; flex-direction: column; flex: 1; min-height: 0; margin-bottom: 0; }
 .retro-cols { display: flex; gap: 12px; align-items: stretch; flex: 1; min-height: 0; }
 .retro-list-wrap { flex: 1 1 auto; min-width: 0; overflow-y: auto; }
 .retro-list-wrap .dash-table { margin-top: 0; }
@@ -29,6 +29,19 @@
 .retro-row.active { background: #20242e; }
 .retro-panel { flex: 0 0 55%; display: flex; border: 1px solid #333944; border-radius: 6px; background: #181b22; height: 100%; box-sizing: border-box; overflow: hidden; }
 .retro-panel iframe { flex: 1; border: 0; width: 100%; height: 100%; background: #fff; }
+.backlog-inspect { padding: 0; border: 0; background: transparent; color: #91c8ff; font: inherit; text-align: left; cursor: pointer; }
+.backlog-inspect:hover { text-decoration: underline; }
+.backlog-detail { margin: 0; background: #181b22; color: #e4e6eb; font: 15px/1.55 system-ui, sans-serif; }
+.backlog-detail main { max-width: 75ch; margin: auto; padding: 20px; overflow-wrap: anywhere; }
+.backlog-detail a { color: #91c8ff; }
+.backlog-detail pre { padding: 12px; background: #10141c; overflow-x: auto; }
+#implement-backlog { padding: 6px 14px; border: 1px solid #91c8ff; border-radius: 5px; background: #91c8ff; color: #10141c; font: inherit; cursor: pointer; }
+#implement-backlog:disabled { opacity: .65; cursor: default; }
+#backlog-launch-status { white-space: pre-wrap; }
+@media (max-width: 760px) {
+  .dash-section:has(#backlog-frame) .retro-cols { flex-direction: column; }
+  .dash-section:has(#backlog-frame) .retro-panel { height: auto; }
+}
 
 /* Routing + Governance graph tab (graph_view.py + static/graph_react.js's React Flow mount).
    Node/edge coloring-by-kind carries over from the old hand-rolled SVG version; selectors are
@@ -83,3 +96,16 @@
 .react-flow__edge.rg-dim { opacity: 0.12; }
 .rg-node.rg-selected { outline: 2px solid #fff; }
 .react-flow__edge.rg-hl .react-flow__edge-path { stroke: #e4e6eb; stroke-width: 2; }
+
+#launch-config {
+  color: CanvasText;
+  background: Canvas;
+  border: 1px solid GrayText;
+  border-radius: 8px;
+  width: min(24rem, 85vw);
+}
+
+#launch-config::backdrop { background: rgb(0 0 0 / 45%); }
+#launch-config label { display: block; margin: 0.75rem 0; }
+#launch-config label[hidden] { display: none; }
+#launch-config select, #launch-config input { display: block; width: 100%; box-sizing: border-box; }

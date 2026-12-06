@@ -20,7 +20,8 @@ that the author could apply it without a follow-up question.
 
 ```yaml
 how_to_run:
-  fresh_subagent: "Invoke /pr-review [target] with the Skill tool. context: fork runs it as a fresh subagent that sees only CLAUDE.md and this brief, never the caller's conversation — it must judge the diff on its own, not inherit the caller's priors about it."
+  codex: "Use spawn_agent with fork_turns=none and wait for the review. Give the reviewer the checkout, review target, and absolute path to this skill brief. The reviewer loads AGENTS.md and the routed rules, applies this brief directly, and returns findings. Once inside the fresh reviewer, proceed with the review."
+  claude_subagent: "Invoke /pr-review [target] with the Skill tool. context: fork runs it as a fresh subagent that sees only CLAUDE.md and this brief, never the caller's conversation — it must judge the diff on its own, not inherit the caller's priors about it."
   by_hand:        "The engineer runs /pr-review the same way, e.g. before approving someone else's PR, or before requesting review on their own."
   cadence:        "Once per PR, over the whole diff in one run, not per file."
   fan_out:        "More than ~10 changed files → split the diff across Agent subagents (groups of related files, this same brief) and merge their reports into one before scoring."
@@ -55,7 +56,7 @@ load:
   always: [Rules/CodingStandards.md, Rules/ArchitecturalPrinciples.md, Rules/MultyStepOperationsRules.md, Rules/ResourceManagementRules.md, Rules/CoreTags.md]
   if_tests_touched: [Rules/TestingRules.md]
   host: >
-    The host project's always-on rules (its CLAUDE.md imports) and its SystemIndex entry for
+    The host project's always-on rules (AGENTS.md in Codex or CLAUDE.md and its imports in Claude Code) and its SystemIndex entry for
     every system the diff touches — read the SystemIndex before the source, the same as any other
     mode. A host rule the diff conflicts with outranks a style preference every time.
 ```

@@ -14,7 +14,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'session-lifecycle'))
 import retro_page  # noqa: E402
 from resume_launch import (  # noqa: E402
-    MODELS, detect_agent, build_command, run_osascript, spawn_terminal, resume_feature,
+    MODELS, detect_agent, build_command, run_osascript, spawn_terminal, resume_feature, resolve_launch,
     RESUME_SCRIPT,
 )
 
@@ -74,7 +74,7 @@ def implement_proposal(repo_root, folder, number, dry_run=False):
     if number not in items:
         raise ValueError("no pending proposal #%d in %s" % (number, folder))
     session = _load_session(folder_path)
-    agent, model = detect_agent(repo_root, session)
+    agent, model = resolve_launch(repo_root, session)
     script_path = str(Path(repo_root) / 'Tools' / 'session-lifecycle' / 'session_lifecycle.py')
     prompt = proposal_prompt(script_path, folder, items[number])
     command = build_command(agent, model, prompt)
@@ -97,3 +97,18 @@ def implement_all(repo_root, folder, dry_run=False):
         except (ValueError, RuntimeError) as error:
             results.append({"n": item["n"], "error": str(error)})
     return results
+
+
+def implement_backlog(repo_root, item):
+    """Launch the configured agent against one framework backlog item."""
+    agent, model = resolve_launch(repo_root, {})
+    prompt = (
+        f"Work on the AIAgentCoreRules backlog item Backlog/{item['filename']}. "
+        "Read the backlog file, follow its stated lane and the repository's workflow, "
+        "and check its dependencies before starting. Verify the acceptance criteria. "
+        "When the item is complete, record its resolution in the backlog file and set "
+        "its Status to Resolved."
+    )
+    command = build_command(agent, model, prompt)
+    spawn_terminal(str(repo_root), command)
+    return {"agent": agent, "model": model}

@@ -15,7 +15,8 @@ The lane-entry skills (`/small-task`, `/large-task`, `/bug-fix`, `/feature`, `/r
 step 0 and then their own `set` with a fixed lane — no separate `/start-session` is needed.
 
 Lifecycle script (use the path from the Session tracking block if present):
-`GitIgnoredExternals/AIAgentCoreRules/Tools/session-lifecycle/session_lifecycle.py`
+`<core>/Tools/session-lifecycle/session_lifecycle.py`. Resolve `<core>` from the host's
+rule-router path, or use the checkout containing this skill's source `Skills/` directory.
 
 
 ```yaml

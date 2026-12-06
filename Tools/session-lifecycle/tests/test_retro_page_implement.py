@@ -49,11 +49,11 @@ class DetectAgentForCopyTests(FixtureTestCase):
         self.addCleanup(shutil.rmtree, project, ignore_errors=True)
         open(os.path.join(project, "AGENTS.md"), "w").close()
         self.write_session({"project_dir": project})
-        self.assertEqual(retro_page.detect_agent_for_copy(self.folder), ("codex", "luna"))
+        self.assertEqual(retro_page.detect_agent_for_copy(self.folder), ("codex", None))
 
     def test_no_marker_falls_back_to_session_agent(self):
         self.write_session({"project_dir": self.folder, "agent": "codex"})
-        self.assertEqual(retro_page.detect_agent_for_copy(self.folder), ("codex", "luna"))
+        self.assertEqual(retro_page.detect_agent_for_copy(self.folder), ("codex", None))
 
     def test_no_session_json_defaults_claude(self):
         self.assertEqual(retro_page.detect_agent_for_copy(self.folder), ("claude", "haiku"))

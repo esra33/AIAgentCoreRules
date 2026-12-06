@@ -1024,7 +1024,7 @@ def _script_json(data) -> str:
     return json.dumps(data).replace("<", r"\u003c")
 
 
-def build_page(paths: List[Path], live: bool, tabs: Optional[List[Dict]] = None, extra_head: str = "") -> str:
+def build_page(paths: List[Path], live: bool, tabs: Optional[List[Dict]] = None, extra_head: str = "", extra_header_actions: str = "") -> str:
     tabs = _tabs(paths) if tabs is None else tabs
     tab_buttons_list = []
     for i, tab in enumerate(tabs):
@@ -1053,7 +1053,7 @@ def build_page(paths: List[Path], live: bool, tabs: Optional[List[Dict]] = None,
         live_head_extra = '<link rel="stylesheet" href="/static/review_ui.css">' + extra_head
         live_module_script = '<script type="module" src="/static/review_ui.js"></script>'
         live_sidebar_slot = '<aside id="docreview-panel"></aside>'
-        header_actions = '<div class="actions"><button id="exit-server" class="exit-btn" onclick="exitServer()">Exit</button></div>'
+        header_actions = '<div class="actions">' + extra_header_actions + '<button id="exit-server" class="exit-btn" onclick="exitServer()">Exit</button></div>'
 
     return PAGE_TEMPLATE.format(
         live_suffix=" (live)" if live else "",

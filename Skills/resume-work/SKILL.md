@@ -26,7 +26,7 @@ MetaRouter.md). Load files with Read, not shell `cat`, so the router trace recor
 
 ```yaml
 steps:
-  - "Step 0 — /start-session: if no 'Session tracking' block is in context, run: python3 Tools/session-lifecycle/session_lifecycle.py hook-start, and use the lifecycle script and session_id it prints below. If the engineer named the session, add --name \"<name>\" to the set."
+  - "Step 0 — start-session. If the tracking block is absent, follow the start-session skill for this agent. Use the resulting script path and session ID. Pass --name to set if the engineer named the session."
   - "If $ARGUMENTS contains \" — focus on task \": the feature name is everything before it; the remainder is \"<task id>\" or \"<task id>: <title>\", naming a task to prioritize. Keep following Step 2 as current_phase requires — a focus request does not skip phase/gate work or jump past a task the checkpoint hasn't reached — but once state loads, check that task's own status and surface it first in Step 3's restated summary (e.g. 'requested focus: T7 - some title, currently todo') so the engineer can confirm or redirect."
   - "Else if $ARGUMENTS names a feature: progress file is <working_folder>/<FeatureName>_Progress.md (working_folder from Processes/CreateFeature/index.md)."
   - "If $ARGUMENTS is empty: pick one (below), then continue this step with the chosen feature — do not stop after the list."
@@ -52,7 +52,8 @@ pick:
 ```yaml
 reload:
   - "Read workflow_version from state.json first. Read Processes/CreateFeature/index.md for version 2 or Processes/CreateFeature/legacy-index.md for version 1. Select the phase file from that index; never infer a phase from its number alone."
-  - "Model check, before reading anything else: find current_phase's recommended_model in the phases table just read, and compare it to the model this session is actually running as (stated in your own context, e.g. 'Sonnet 5' -> alias sonnet). If they match, continue silently. If they differ, stop here and ask the engineer (AskUserQuestion, header 'Model'): first option 'Switch — run `claude --model <recommended_model> \"/resume-work <FeatureName>\"` in a new session' (the recommended choice), second option 'Continue here on <this session's current model>'. Proceed only after they answer — do not default to continuing on a mismatched (often pricier) model."
+  - "Codex handoff: use the host’s native Codex workflow. Open a fresh Codex conversation in the same checkout and send $resume-work <FeatureName>. Claude model aliases and the Claude model-switch prompt below apply only in Claude Code."
+  - "Claude Code model check, before reading anything else: find current_phase's recommended_model in the phases table just read, and compare it to the model this session is actually running as (stated in your own context, e.g. 'Sonnet 5' -> alias sonnet). If they match, continue silently. If they differ, stop here and ask the engineer (AskUserQuestion, header 'Model'): first option 'Switch — run `claude --model <recommended_model> \"/resume-work <FeatureName>\"` in a new session' (the recommended choice), second option 'Continue here on <this session's current model>'. Proceed only after they answer — do not default to continuing on a mismatched (often pricier) model."
   - "Read: the selected feature state through the tool; use focused sections where possible."
   - "Read: the phase file for current_phase."
   - "Read: the rule files named by the selected phase. For legacy Phase 2 and later, use Phase2_Discovery.md's load_rules list."
@@ -61,7 +62,7 @@ reload:
   - "Check the host's SystemIndex for an entry matching the system this feature lives in (not just the feature's own Discovery/Architecture docs) — read it too if one exists. A feature's own docs cover what changed; the SystemIndex entry covers the system's standing gotchas and may be stale, in which case propose updating it at /end-session."
   - "Checkpoint lists files in `done`: confirm they exist on disk (one ls / codeindex query). Do not re-read their bodies unless the next step needs them."
   - "External `sources_of_truth` entries (e.g. the Confluence TDD) are NOT fetched on resume — local first: the feature folder (TDD, diagrams, review.json via the doc-review preview) is the working copy, and external pages are publish targets. List each entry with its recorded version as 'not checked (local-first)'. Check drift only when the engineer asks (e.g. 'check Confluence') or the next step is an [[ExternalDocPass]] publish or review pass — then use the host doc-conventions file's cheap drift check, and read the new version only if it is newer and the current phase works from it."
-  - "Doc-review comments: run `python3 Tools/doc-review/doc_review.py comments <feature-directory>` and list open/ready threads under drift. Feature comments are independent of the running server and selected tab. Do not wait to be told a comment exists."
+  - "Doc-review comments: run `python3 <core>/Tools/doc-review/doc_review.py comments <feature-directory>` and list open/ready threads under drift. Feature comments are independent of the running server and selected tab. Do not wait to be told a comment exists."
 ```
 
 ## Step 3 — Restate and confirm

@@ -17,7 +17,8 @@ Read current phase through the state tool. Mid-phase closure calls checkpoint; g
 
 
 Lifecycle script (use the path from the Session tracking block if present):
-`GitIgnoredExternals/AIAgentCoreRules/Tools/session-lifecycle/session_lifecycle.py`
+`<core>/Tools/session-lifecycle/session_lifecycle.py`. Resolve `<core>` from the host's
+rule-router path, or use the checkout containing this skill's source `Skills/` directory.
 
 All rule paths below are relative to the AIAgentCoreRules root (the parent of the `Rules/`
 folder that holds MetaRouter.md).
@@ -34,7 +35,7 @@ active_worktree:   # any one of these means the session worked in a worktree
   - "This session entered or created a worktree (EnterWorktree, an agent run with worktree isolation, or `git worktree add`)."
 steps:
   - "No active worktree → skip to Step 1. Do not ask."
-  - "Run: python3 Tools/setup/install.py worktrees    # confirm it still exists; note branch, dirty, ahead"
+  - "Run: python3 <core>/Tools/setup/install.py worktrees    # confirm it still exists; note branch, dirty, ahead"
   - "Gone, or clean with 0 ahead → nothing to land; say so in one line and go to Step 1."
   - "Ask the engineer: land <branch> into <main checkout branch> now? Wait for the answer."
   - "no → go to Step 1. Leave the worktree as it is."

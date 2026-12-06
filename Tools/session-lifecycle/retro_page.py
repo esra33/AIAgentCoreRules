@@ -172,11 +172,12 @@ def inline(text):
     text = re.sub(r"\*\*(.+?)\*\*", r"<strong>\1</strong>", text)
     text = re.sub(r"(?<![\w*])\*(?!\s)(.+?)(?<!\s)\*(?![\w*])", r"<em>\1</em>", text)
     text = re.sub(r"(?<![\w])_(?!\s)(.+?)(?<!\s)_(?![\w])", r"<em>\1</em>", text)
-    text = re.sub(r"\[([^\]]+)\]\(([^)\s]+)\)", r'<a href="\2">\1</a>', text)
+    text = re.sub(r"\[([^\]]+)\]\(([^)\s]+)\)",
+                  lambda m: '<a href="%s">%s</a>' % (m[2].replace('"', '&quot;'), m[1]), text)
     return re.sub(r"\x00(\d+)\x00", lambda match: codes[int(match.group(1))], text)
 
 
-def blocks(body):
+def blocks(body, *, heading_ids=False):
     """Minimal Markdown block renderer for retro sections: ### headings, tables, bullet and
     numbered lists (indented lines continue an item), fenced code and paragraphs."""
     out, lines, i = [], body.splitlines(), 0
@@ -193,8 +194,13 @@ def blocks(body):
             out.append("<pre><code>%s</code></pre>" % html.escape("\n".join(code)))
             i += 1
         elif stripped.startswith("#"):
-            level = min(len(stripped) - len(stripped.lstrip("#")) + 1, 6)
-            out.append("<h%d>%s</h%d>" % (level, inline(stripped.lstrip("#").strip()), level))
+            heading = stripped.lstrip("#").strip()
+            level = min(len(stripped) - len(stripped.lstrip("#")) + (not heading_ids), 6)
+            anchor = ''
+            if heading_ids:
+                slug = re.sub(r"[^\w -]", "", heading.lower()).replace(" ", "-")
+                anchor = ' id="%s"' % html.escape(slug, quote=True)
+            out.append("<h%d%s>%s</h%d>" % (level, anchor, inline(heading), level))
             i += 1
         elif stripped.startswith("|"):
             rows = []
@@ -394,7 +400,7 @@ def mark_command(script_path, folder, number, status, retro_path=None):
 # dashboard tool exists), and the dashboard server does the real detection + spawning when it is
 # running -- this copy only builds the text an engineer pastes by hand when it isn't. Keep the
 # two in sync by hand if either changes.
-AGENT_MODELS = {"claude": "haiku", "codex": "luna"}
+AGENT_MODELS = {"claude": "haiku", "codex": None}
 
 
 def detect_agent_for_copy(folder):
@@ -422,8 +428,7 @@ def implement_copy_command(folder, item, mark):
     prompt = ("Implement retro proposal #%d from this project's retro.md (session folder %s).\n\n"
               "File: %s\nChange: %s\nWhy: %s\n\nWhen finished, mark it applied:\n%s"
               % (item["n"], os.path.basename(folder), item["file"], item["change"], item["why"], mark))
-    argv = (["codex", "exec", "--model", model, prompt] if agent == "codex"
-            else ["claude", "--model", model, prompt])
+    argv = ["codex", prompt] if agent == "codex" else ["claude", "--model", model, prompt]
     return " ".join(shlex.quote(part) for part in argv)
 
 

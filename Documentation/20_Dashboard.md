@@ -69,7 +69,7 @@ registered or pruned project surfaces on the next poll with no extra plumbing.
   page's Implement buttons can call back into this same server) instead of navigating away; the
   most recent retro is preselected, and the title link still opens it in a new tab too.
   "Implement" (per pending proposal) and "Implement all" open a new Terminal.app window running
-  the project's preferred coding agent — `claude --model haiku` or `codex exec --model luna`,
+  the project's preferred coding agent — `claude --model haiku` or `codex`,
   detected from `CLAUDE.md`/`AGENTS.md` presence at the project root, falling back to the
   session's own recorded `agent` field — against that proposal's text. Opened as a bare file
   outside the dashboard, the same buttons fall back to copying the equivalent command to the

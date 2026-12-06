@@ -8,14 +8,6 @@ Tools/dashboard already depends on it (agent_launch.py imports retro_page from h
 it here adds no new dependency edge for the dashboard, and keeps the core feature-tracker tool
 (Tools/doc-review) from depending on the admin dashboard package just to spawn a terminal.
 
-No "preferred agent" setting exists anywhere in this project's own config (ai-agent-core.json has
-no such field; the installer's --agent flag is write-only at setup time). Detection here is a
-fresh, best-effort signal: CLAUDE.md vs AGENTS.md presence at the project root, the same marker
-the installer itself uses to tell the two setups apart (CodingStandards.md). AIAgentCoreRules'
-own sessions have neither file at their own root (it's the framework source, not an installed host
-project), so the fallback is the session's own recorded `agent` field in session.json, which
-session_lifecycle.py already derives correctly from the session transcript.
-
 Reuses new_session.py's launcher-script mechanism (write_launcher/terminal_script) rather than
 duplicating it, but not its osascript() helper: that one calls sys.exit() on failure, which is
 correct for a one-shot CLI but would kill the whole server process if reused inside a request
@@ -31,8 +23,9 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'new-session'))
 import new_session  # noqa: E402
+import launch_config  # noqa: E402
 
-MODELS = {"claude": "haiku", "codex": "luna"}
+MODELS = {"claude": "haiku", "codex": None}
 
 # Injected via build_page()'s extra_head by both dashboard_server.py and project_server.py. Uses
 # the data-feature + onclick="resumeFeature(this)" pattern review_server.py's own
@@ -92,7 +85,7 @@ async function resumeTask(button) {
 
 
 def detect_agent(repo_root, session):
-    """("claude", "haiku") or ("codex", "luna") for this project."""
+    """Detect the project agent and its fallback model, if any."""
     project = Path(session.get("project_dir") or repo_root)
     if (project / 'CLAUDE.md').is_file():
         agent = "claude"
@@ -103,10 +96,27 @@ def detect_agent(repo_root, session):
     return agent, MODELS[agent]
 
 
+def resolve_launch(repo_root, session, phase_model=None):
+    try:
+        config = launch_config.read()
+    except (OSError, ValueError):
+        config = launch_config.DEFAULT
+    agent = config["agent_source"]
+    if agent == "auto":
+        agent, fallback = detect_agent(repo_root, session)
+        if agent == "codex" and (phase_model == "luna" or phase_model in launch_config.MODEL_CHOICES["claude"]):
+            phase_model = None
+        return agent, phase_model or fallback
+    if phase_model not in launch_config.MODEL_CHOICES[agent]:
+        phase_model = None
+    return agent, config["default_model"] or phase_model or MODELS[agent]
+
+
 def build_command(agent, model, prompt):
-    if agent == "codex":
-        return ["codex", "exec", "--model", model, prompt]
-    return ["claude", "--model", model, prompt]
+    command = ["codex"] if agent == "codex" else ["claude"]
+    if model:
+        command.extend(["--model", model])
+    return [*command, prompt]
 
 
 def run_osascript(script, run):
@@ -156,20 +166,12 @@ def active_features(repo_root):
 def resume_feature(repo_root, feature_name, dry_run=False):
     """Spawns a terminal resuming one feature via /resume-work. Returns {agent, model, command, run}.
 
-    A feature has no per-session project_dir or recorded agent of its own -- both callers (the
-    dashboard, the feature-tracker preview server) only ever serve one project each -- so
-    detect_agent() is called with an empty session dict and falls straight through to the
-    CLAUDE.md/AGENTS.md check. model comes from the feature's own phase-recommended model
-    (session_lifecycle.py's resume_command()/phase_models()), not MODELS' generic per-agent
-    default, so the spawned session opens with the same model /active-features already
-    recommends; MODELS is only a fallback for a phase with no recommended_model.
     """
     features = {f["feature"]: f for f in active_features(repo_root)}
     if feature_name not in features:
         raise ValueError("unknown feature %r" % feature_name)
     feature = features[feature_name]
-    agent, default_model = detect_agent(repo_root, {})
-    model = feature.get("model") or default_model
+    agent, model = resolve_launch(repo_root, {}, feature.get("model"))
     command = build_command(agent, model, "/resume-work %s" % feature_name)
     run = spawn_terminal(str(repo_root), command, dry_run=dry_run)
     return {"agent": agent, "model": model, "command": command, "run": run}
@@ -186,8 +188,7 @@ def resume_task(repo_root, feature_name, task_id, task_title, dry_run=False):
     if not task_id:
         raise ValueError("task_id is required")
     feature = features[feature_name]
-    agent, default_model = detect_agent(repo_root, {})
-    model = feature.get("model") or default_model
+    agent, model = resolve_launch(repo_root, {}, feature.get("model"))
     prompt = "/resume-work %s — focus on task %s" % (feature_name, task_id)
     if task_title:
         prompt += ": %s" % task_title
