@@ -34,11 +34,11 @@ class DetectAgentTests(FixtureTestCase):
     def test_agents_md_means_codex(self):
         (self.repo_root / 'AGENTS.md').write_text("x")
         agent, model = resume_launch.detect_agent(self.repo_root, {"project_dir": str(self.repo_root)})
-        self.assertEqual((agent, model), ("codex", "luna"))
+        self.assertEqual((agent, model), ("codex", None))
 
     def test_no_marker_falls_back_to_session_agent(self):
         agent, model = resume_launch.detect_agent(self.repo_root, {"project_dir": str(self.repo_root), "agent": "codex"})
-        self.assertEqual((agent, model), ("codex", "luna"))
+        self.assertEqual((agent, model), ("codex", None))
 
     def test_no_marker_no_session_agent_defaults_claude(self):
         agent, model = resume_launch.detect_agent(self.repo_root, {"project_dir": str(self.repo_root)})
@@ -51,8 +51,8 @@ class BuildCommandTests(unittest.TestCase):
                           ["claude", "--model", "haiku", "do it"])
 
     def test_codex_command(self):
-        self.assertEqual(resume_launch.build_command("codex", "luna", "do it"),
-                          ["codex", "exec", "--model", "luna", "do it"])
+        self.assertEqual(resume_launch.build_command("codex", None, "do it"),
+                          ["codex", "do it"])
 
 
 class ActiveFeaturesTests(FixtureTestCase):
@@ -94,7 +94,7 @@ class ResumeFeatureTests(FixtureTestCase):
         self.patch_features([{"feature": "FooBar", "model": "luna-pro"}])
         result = resume_launch.resume_feature(self.repo_root, "FooBar", dry_run=True)
         self.assertEqual(result["agent"], "codex")
-        self.assertEqual(result["command"], ["codex", "exec", "--model", "luna-pro", "/resume-work FooBar"])
+        self.assertEqual(result["command"], ["codex", "--model", "luna-pro", "/resume-work FooBar"])
 
     def test_rejects_unknown_feature(self):
         self.patch_features([{"feature": "Other", "model": "sonnet"}])
