@@ -1,7 +1,7 @@
 ---
 name: feature
 description: Start the full gated CreateFeature process (GDD to TDD, discovery, design, implementation, tests, integration, verification, retrospective) for a named feature. Use when the engineer runs /feature <Name> or accepts an investigation's recommendation to build.
-argument-hint: "<FeatureName> [path to GDD]"
+argument-hint: "<FeatureName> [path to GDD] [--ignoreOptional true]"
 ---
 
 # Feature
@@ -27,7 +27,7 @@ steps:
   - "Read: Processes/CreateFeature/index.md"
   - "If <working_folder>/state.json or legacy <FeatureName>_Progress.md already exists: read its state (or report explicit migration required), show current_phase and updated_at, offer /resume-work <FeatureName>, and stop — do not restart Phase 1 over existing work."
   - "Create state with the feature-state CLI and record the current session through checkpoint; Progress Markdown is generated."
-  - "Read: Processes/CreateFeature/Phase1_Intake.md and start it. If a GDD path was given, begin with Sub-phase 1a."
+  - "Read: Processes/CreateFeature/Phase1_Intake.md and start it. Parse --ignoreOptional true (default false). For each skipped Optional TDD section, record tdd_sections[section]=not_applicable and optional_section_reasons[section]=specific reason through checkpoint. Explicit GDD or engineer requirements override skipping. If a GDD path was given, begin with Sub-phase 1a."
 ```
 
 Load one phase file at a time. Never pass a gate without explicit engineer confirmation, and

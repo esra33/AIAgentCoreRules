@@ -1,5 +1,11 @@
 # Feature state
 
+New features use `workflow_version: 2` with phases `1_intake`,
+`2_discovery_design`, `3_implementation`, and `4_verification_learning`.
+Existing states without a version use the legacy eight-phase workflow. Examples below
+using phases 5–8 describe that legacy workflow. The temporary plan/apply migrator is
+documented in `Tools/feature-state/README.md`.
+
 `state.json` in each feature directory is authoritative. The tool generates `<Name>_Progress.md` for human review; edits to that projection are overwritten. Runtime uses Python's standard library only.
 
 Resolve the feature root first (run these examples from the project root; replace `<core>`

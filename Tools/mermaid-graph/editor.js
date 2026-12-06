@@ -514,6 +514,13 @@ async function load() {
 
 $("reload").onclick = load;
 
+$("exit").onclick = async () => {
+  if (!confirm("Stop the diagram server and close this tab?")) return;
+  try { await api("/api/exit", "POST", {}); } catch (_) { /* server is shutting down */ }
+  window.close();
+  setTimeout(() => alert("Server stopped. You can close this tab."), 300);
+};
+
 for (const name of ["nodes", "details", "source"]) {
   const toggle = $("toggle-" + name);
   const panel = $(toggle.getAttribute("aria-controls"));

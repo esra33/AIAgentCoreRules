@@ -6,7 +6,7 @@ State changes in this phase use the shared feature-state CLI described in index.
 Progress Markdown is generated; references to writing its fields mean tool operations.
 
 
-Goal: Convert the GDD into a complete TDD and supporting documents. Work section by section with the engineer. Do not skip or summarize — each TDD section must be explicitly addressed before moving to the next.
+Goal: Convert the GDD into a complete TDD and supporting documents. Work through every required section with the engineer. `--ignoreOptional true` skips only template sections marked Optional, with `tdd_sections[section]=not_applicable` and a specific `optional_section_reasons[section]` entry. The default is false. An explicit GDD requirement or engineer request overrides the skip.
 
 Output files produced by this phase:
 ```yaml
@@ -75,7 +75,7 @@ Progress tab shows it (○ not started, ~ drafting, ✓ approved):
 tdd_sections:
   - "Writing or revising a section in the TDD → `<Section>: drafting` (the '### Section:' name below)."
   - "The engineer agrees the section → `<Section>: approved`. Never mark a section approved because text is in the TDD."
-  - "A section reverted to a placeholder → remove its entry."
+  - "A section reverted to a placeholder → remove its entry. A skipped Optional section → not_applicable plus a reason."
 ```
 
 ---
@@ -103,11 +103,11 @@ Ask:
 architecture_checks:
   - "Before drafting, load the host SystemIndex's SystemPatterns entries that match the feature
      (e.g. GemEventPattern, PrizeFlowPattern); the TDD is now the main design document, so pattern
-     guidance must apply here, not only in Phase 3."
+     guidance must apply here, not only in Phase 2."
   - Are the main classes/systems named?
   - Are the data flow and ownership clear?
   - "Note: the TDD is the feature's only design document. Capture as much as is known here,
-     including diagrams; Phase 3 only fills what is still open after Discovery (File Plan, missing
+     including diagrams; Phase 2 fills what remains open after Discovery (File Plan, missing
      contracts, TBDs left for it) and updates these diagrams rather than drawing new ones."
   - "If diagrams exist (Diagrams/*.mmd), embed each one inline in this section under its own
      collapsible <details><summary>Mermaid Diagram: <Name></summary> block holding a fenced
@@ -192,26 +192,26 @@ Populate the task table. Each task row: # | Title | Task | Assignee | Status (un
 /publish-batch and the doc-review Progress tab key on it.
 Title is a short, human-readable task name (a few words), ready to become the Jira ticket summary.
 
-Add as many stages as needed. The "Final Touches" stage is always included — see below.
+Add as many stages as needed. Include relevant Final Touches work — see below.
 
 ---
 
 ### Section: Development Plan — Final Touches
 
-This stage is **mandatory** for every feature. The following tasks are always included:
+Use only tasks relevant to the feature. Record omitted work-specific tasks and reasons in the Intake checkpoint:
 
 ```yaml
 final_touches_standard_tasks:
   - Implement and validate data reconciliation strategy
   - Implement CS Gifting Strategy
   - Add BI calls
-  - Add Unit Tests
+  - Complete JSON deserialization, behavior and boundary tests
   - Implement design and support tools
   - Implement QA Debug functionality
   - Backport Systems to RST
 ```
 
-Ask the engineer for the assignee and level of effort estimate (default: at least 5 days).
+Estimate the level of effort for included work. V0 previews and applies the Mermaid scaffold after Gate 2 and creates one unit-test class per use-case category.
 
 ---
 
@@ -244,7 +244,7 @@ At minimum identify: timeline risk, integration risk, and data integrity risk.
 Ask:
 > "How will this feature handle offline/online state conflicts? What wins — local or server data? Is there a merge strategy?"
 
-**This section cannot be left blank.** If the strategy is not yet decided, explicitly mark it as `TBD` and log it as an open item in Gate 1.
+This section is Optional when no player or persistent data changes. Otherwise resolve it or mark `TBD` with an owner in Gate 1.
 
 ---
 
@@ -253,7 +253,7 @@ Ask:
 Ask:
 > "How will Customer Support gift or reset this feature for affected players?"
 
-**This section cannot be left blank.** If the strategy is not yet decided, mark as `TBD` and log as an open item.
+This section is Optional when gifting and CS intervention are out of scope. Otherwise resolve it or mark `TBD` with an owner in Gate 1.
 
 ---
 
@@ -377,6 +377,10 @@ use_case_format:
   - id: <FeaturePrefix><CategoryLetter><n>   # e.g. SlimA1, SlimF2 — see id_convention below
     description: "Scenario description"
     solution: "How it is handled (or TBD)"
+    inputs_preconditions: "Specific inputs and state needed to reproduce this permutation"
+    action: "Trigger or operation"
+    expected_outcome: "Observable assertion"
+    test_class: "unit or integration"
 id_convention:
   shape:   "<FeaturePrefix><CategoryLetter><n>"
   prefix:  "Short feature identifier, shared by the GDD, TDD and UseCases.md — e.g. 'Slim' for GameProgressSaveSlim."
@@ -385,6 +389,8 @@ id_convention:
   reuse:   "The GDD and TDD key on the same ids (e.g. a GDD §4 flow or a TDD Edge Cases row) so a task row, a design decision, or a review comment can cross-reference a scenario by id instead of restating it in prose."
   edge_cases_table: "The TDD's separate 'Edge Cases [Optional]' table (plain numeric # column) keeps its own numbering — it is not required to use this id convention, since it predates it and progress_view.py does not parse either table's ids."
 ```
+
+Group cases by named category in the canonical UseCases document. Mirror each category in a collapsible TDD `Use Cases` block, keeping IDs and fields synchronized. Add Related Use Case IDs to implementation tasks; leave blank only for infrastructure work.
 
 ---
 

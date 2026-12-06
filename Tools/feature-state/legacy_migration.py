@@ -144,7 +144,7 @@ def _import_progress(directory, source):
     blocks = list(re.finditer(r"```(?:yaml|yml|json)\s*\n(.*?)\n```", text, re.S))
     if not blocks:
         raise StateError("no legacy state block found")
-    state = empty_state(directory.name)
+    state = empty_state(directory.name, workflow_version=1)
     known = set(state)
     header = parse_legacy_yaml(blocks[0].group(1))
     if not isinstance(header, dict) or "current_phase" not in header:

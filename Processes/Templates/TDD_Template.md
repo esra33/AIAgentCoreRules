@@ -1,6 +1,6 @@
 # Technical Design Document — [Feature Name]
 
-> Fill all sections. This document is the output of Phase 1 and the input for Phase 2 Discovery. Phase 3 Design updates it in place (File Plan, resolved TBDs, diagram changes) — it is the feature's only design document.
+> Address required sections in Intake. Discovery and Design updates this document in place before implementation. Sections marked Optional may be skipped only with a recorded reason.
 
 ---
 
@@ -14,6 +14,7 @@ too. Remove either tag from this line if the document ends up not using it.
 **Table of Contents**
 - Objective
 - Architecture
+- Use Cases
 - Best Practices
 - Related documentation
 - Development plan
@@ -21,8 +22,8 @@ too. Remove either tag from this line if the document ends up not using it.
   - Final touches
 - Design And Support Tools
 - Risks
-- Data Reconciliation Strategy
-- CS Strategy
+- Data Reconciliation Strategy [Optional — when player or persistent data changes]
+- CS Strategy [Optional — when gifting or CS intervention is in scope]
 - Edge Cases [Optional]
 - CMS Data Pipeline [Optional — only for Airtable-driven or OTA-configurable content]
 - Other Notes [Optional]
@@ -103,6 +104,19 @@ change exists to satisfy, e.g. `SlimF8-F11`.]
 |---|---|---|---|---|
 | T1 | | | | |
 
+## Use Cases
+
+`[FeatureName]_UseCases.md` is canonical. Copy each category below into a collapsible block and keep IDs synchronized. Every testable permutation records inputs/preconditions, action, expected outcome, and `unit` or `integration` classification.
+
+<details>
+<summary>Category A — [Name]</summary>
+
+| ID | Inputs / preconditions | Action | Expected outcome | Test class |
+| --- | --- | --- | --- | --- |
+| A1 | | | | unit |
+
+</details>
+
 ## Best Practices
 [Rules an implementer of this feature must follow, grouped by the strongest mechanism that can
 realistically enforce each one: compile-time > generator/CI > test-time (a failing build or test)
@@ -124,20 +138,20 @@ Plan's column above: blank for a task with no specific use case, otherwise the i
 ### Stage Level (ie V0, V1 …)
 * **Level of effort:** [Insert t-shirt size plus estimate in days]
 
-| # | Title | Task | Assignee | Use Cases | **Status** |
+| # | Title | Task | Assignee | Related Use Case | **Status** |
 | --- | --- | --- | --- | --- | --- |
 | T1 | Sample task | Sample Task | Andrea Ramirez | | [ ] |
 | T2 | Designer show and tell | Show and tell to designer! | Andrea Ramirez | | [ ] |
 
 ### Final touches
-* **Level of effort:** At least 5 days.
+* **Level of effort:** Estimate for this feature.
 
-| # | Title | Task | Assignee | Use Cases | **Status** |
+| # | Title | Task | Assignee | Related Use Case | **Status** |
 | --- | --- | --- | --- | --- | --- |
 | T3 | Data reconciliation | Implement and validate data reconciliation strategy | Andrea Ramirez | | [ ] |
 | T4 | CS gifting | Implement CS Gifting Strategy | Andrea Ramirez | | [ ] |
 | T5 | BI calls | Add BI calls | Andrea Ramirez | | [ ] |
-| T6 | Unit tests | Add Unit Tests | Andrea Ramirez | | [ ] |
+| T6 | Unit tests | Complete JSON deserialization, behavior and boundary coverage | Andrea Ramirez | | [ ] |
 | T7 | Design and support tools | Implement design and support tools | Andrea Ramirez | | [ ] |
 | T8 | QA debug functionality | Implement QA Debug functionality | Andrea Ramirez | | [ ] |
 | T9 | RST backport | Backport Systems to RST | Andrea Ramirez | | [ ] |
@@ -153,10 +167,10 @@ List of tools and mechanisms that the feature will need long term. Following are
 * Risk to take into consideration
 * Risk resolution, amortization or workaround
 
-## Data Reconciliation Strategy
+## Data Reconciliation Strategy [Optional — when player or persistent data changes]
 [How the feature will handle data reconciliation?]
 
-## CS Strategy
+## CS Strategy [Optional — when gifting or CS intervention is in scope]
 [How the feature will handle CS Gifting?]
 
 ## Edge Cases [Optional]
@@ -197,6 +211,14 @@ List of tools and mechanisms that the feature will need long term. Following are
 
 ## Future Work
 [Any future work that could be added to this system]
+
+<details>
+<summary>Future Work — Integration Tests</summary>
+
+| Use Case ID | Target environment | Reason for deferral |
+| --- | --- | --- |
+
+</details>
 
 ## Versions
 

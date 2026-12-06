@@ -101,6 +101,7 @@ TRANSCRIPT_TAIL_BYTES = 512 * 1024
 # warning, removed once the context drops below the threshold, so it fires once per crossing.
 CONTEXT_WARNING_MARKER = "context-warning.json"
 TYPECHECK_STATE = "typecheck.json"
+GREP_NUDGE_STATE = "grep_nudges.json"   # hook-bash (retro 57bd0a62, proposal #2): per-session repeat count per suggested codeindex/usages command
 TYPECHECK_SCRIPT = os.path.join(os.path.dirname(os.path.dirname(SCRIPT_PATH)), "unity-tools", "typecheck.py")
 BASELINE_TIMEOUT_SECONDS = 25   # hook timeout is 30; a run of Assembly-CSharp + dependents takes ~3 s
 LINT_MAX_ROWS = 15
@@ -802,17 +803,20 @@ def phase_label(key):
 
 
 def phase_models():
-    """phase key -> recommended_model, read from CreateFeature/index.md."""
+    """phase key -> recommended_model for both workflow versions."""
     models, current = {}, None
     try:
-        with open(CREATE_FEATURE_INDEX) as handle:
-            for line in handle:
-                key = re.match(r"^  (\d+_\w+):\s*$", line)
-                if key:
-                    current = key.group(1)
-                model = re.match(r"^\s+recommended_model:\s*(\w+)", line)
-                if model and current:
-                    models[current] = model.group(1)
+        for index_path in (os.path.join(os.path.dirname(CREATE_FEATURE_INDEX), "legacy-index.md"), CREATE_FEATURE_INDEX):
+            if not os.path.isfile(index_path):
+                continue
+            with open(index_path) as handle:
+                for line in handle:
+                    key = re.match(r"^  (\d+_\w+):\s*$", line)
+                    if key:
+                        current = key.group(1)
+                    model = re.match(r"^\s+recommended_model:\s*(\w+)", line)
+                    if model and current:
+                        models[current] = model.group(1)
     except OSError:
         pass
     return models
@@ -1208,10 +1212,45 @@ def unity_tools_prefix():
     return "python3 " + (tools if relative.startswith("..") else relative) + "/"
 
 
+def load_grep_nudges(folder):
+    try:
+        with open(os.path.join(folder, GREP_NUDGE_STATE)) as handle:
+            return json.load(handle)
+    except (OSError, ValueError):
+        return {}
+
+
+def save_grep_nudges(folder, counts):
+    path = os.path.join(folder, GREP_NUDGE_STATE)
+    with open(path + ".tmp", "w") as handle:
+        json.dump(counts, handle, indent=2)
+    os.replace(path + ".tmp", path)
+
+
+def grep_lookup_repeat_counts(args, hook, lookups):
+    """How many times (this session) each of lookups has now been suggested. A sidecar, not
+    session.json: hook-bash fires far more often than hook-stop's async session.json rewrite, the
+    same race that forced typecheck.json out of session.json (retro 57bd0a62, proposal #2 — the
+    advisory-only note went unheeded across 23 repeat greps in one session)."""
+    folder = find_folder(reports_root(args), hook.get("session_id"))
+    if not folder:
+        return [1] * len(lookups)
+    counts = load_grep_nudges(folder)
+    result = []
+    for suggestion in lookups:
+        key = suggestion[0]
+        counts[key] = counts.get(key, 0) + 1
+        result.append(counts[key])
+    save_grep_nudges(folder, counts)
+    return result
+
+
 def cmd_hook_bash(args):
     """PreToolUse hook on Bash: remind the agent to load rule and process files with Read when a
     command cat/sed/head/tails one, and suggest codeindex/usages for a type-shaped grep over C#.
-    Warns only; never blocks the command."""
+    A symbol grepped again later in the same session gets its suggestion repeated a second time in
+    the note instead of the same single advisory line every time. Warns only; never blocks the
+    command."""
     hook = {}
     try:
         hook = read_hook_input()
@@ -1224,9 +1263,13 @@ def cmd_hook_bash(args):
         lookups = type_grep_suggestions(command)
         if lookups:
             prefix = unity_tools_prefix()
+            repeat_counts = grep_lookup_repeat_counts(args, hook, lookups)
+            items = []
+            for suggestion, repeat_count in zip(lookups, repeat_counts):
+                text = " or ".join(prefix + c for c in suggestion)
+                items.extend([text, text] if repeat_count > 1 else [text])
             notes.append("This grep looks up a C# name; the index answers it with file:start-end and full "
-                         "signatures: %s. Keep grep for free text." %
-                         "; ".join(" or ".join(prefix + c for c in s) for s in lookups))
+                         "signatures: %s. Keep grep for free text." % "; ".join(items))
         doc_paths = feature_doc_reads(command)
         if doc_paths:
             notes.append("Use the Read tool with limit/offset to excerpt a feature doc (%s) instead of "
