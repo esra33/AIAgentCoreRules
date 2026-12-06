@@ -1,7 +1,7 @@
 ---
 name: resume-work
-description: Resume an in-progress CreateFeature from its <FeatureName>_Progress.md - reload the current phase file, its rules and artifacts, restate where work stopped, and continue after the engineer confirms. With no name, lists the active features and lets the engineer pick one. Use when the engineer runs /resume-work [FeatureName] or asks to pick up / continue a feature from a previous session.
-argument-hint: "[FeatureName]"
+description: Resume an in-progress CreateFeature from its <FeatureName>_Progress.md - reload the current phase file, its rules and artifacts, restate where work stopped, and continue after the engineer confirms. With no name, lists the active features and lets the engineer pick one. Optionally name a specific task to prioritize (the feature-tracker preview server's per-task Resume button does this). Use when the engineer runs /resume-work [FeatureName] or asks to pick up / continue a feature from a previous session.
+argument-hint: "[FeatureName] [— focus on task <id>[: <title>]]"
 ---
 
 # Resume Work
@@ -27,7 +27,8 @@ MetaRouter.md). Load files with Read, not shell `cat`, so the router trace recor
 ```yaml
 steps:
   - "Step 0 — /start-session: if no 'Session tracking' block is in context, run: python3 Tools/session-lifecycle/session_lifecycle.py hook-start, and use the lifecycle script and session_id it prints below. If the engineer named the session, add --name \"<name>\" to the set."
-  - "If $ARGUMENTS names a feature: progress file is <working_folder>/<FeatureName>_Progress.md (working_folder from Processes/CreateFeature/index.md)."
+  - "If $ARGUMENTS contains \" — focus on task \": the feature name is everything before it; the remainder is \"<task id>\" or \"<task id>: <title>\", naming a task to prioritize. Keep following Step 2 as current_phase requires — a focus request does not skip phase/gate work or jump past a task the checkpoint hasn't reached — but once state loads, check that task's own status and surface it first in Step 3's restated summary (e.g. 'requested focus: T7 - some title, currently todo') so the engineer can confirm or redirect."
+  - "Else if $ARGUMENTS names a feature: progress file is <working_folder>/<FeatureName>_Progress.md (working_folder from Processes/CreateFeature/index.md)."
   - "If $ARGUMENTS is empty: pick one (below), then continue this step with the chosen feature — do not stop after the list."
   - "If state.json is absent but legacy Progress exists, report explicit migration required and stop; if neither exists, offer /feature <FeatureName> and stop."
   - "Run: python3 <lifecycle script> set --lane feature --title \"<FeatureName>\" --feature \"<FeatureName>\" --phase <current_phase>"

@@ -2,7 +2,7 @@
 
 # Agent Rule Router
 
-This file, [[StopAndVerify]] and [[CoreTags]] are the only core files loaded unconditionally; the host project's CLAUDE.md may add its own always-on files. Classify the task, then use your Read tool to load the relevant files **before generating any code**.
+This file, [[StopAndVerify]], [[CoreTags]] and [[GovernancePolicy]] are the only core files loaded unconditionally; the host project's CLAUDE.md may add its own always-on files. Classify the task, then use your Read tool to load the relevant files **before generating any code**.
 
 ```yaml
 directory_layout:   # relative to the repository root
@@ -190,6 +190,8 @@ commands:   # skills in ../Skills/ (project-specific ones in the host metadata r
   /publish-work <request.json>: "one resumable invocation for authorized Git/GitHub publishing across all lanes"
   /publish-batch [plan|publish|status|finish]: "Phase 4: publish a task's C# in small batch PRs against the user branch, one at a time; change table per batch; next batch after merge"
   /kill-server [port|pid|all]: "stop a running doc-review preview server"
+  /start-dashboard: "open the repo's internal dashboard (rules/tags, processes/routing, skills/commands, sessions/metrics, tools manual); refuses and points at the running instance if one is already up"
+  /stop-dashboard: "stop the single running dashboard instance"
   /audit [files]:  "judgement review (SRP, interfaces, resources, method design, host rules) in a fresh forked subagent, once per step/batch; report only. Mechanical tags: cslint hook"
   /pr-review [PR|branch]: "adversarial review of an open PR (or the current branch) against CodingStandards/ArchitecturalPrinciples/host rules, in a fresh forked subagent; every finding states why it matters and the ideal fix, severity-scored blocking/should-fix/style; report only unless --comment"
   /find-tag-candidates [file ...]: "scan rule markdown (default: the host's always-loaded CLAUDE.md import chain) for repeated/near-duplicate passages, stage [TAG] extraction candidates against CoreTags.md; rerunnable, report only, never edits source files"

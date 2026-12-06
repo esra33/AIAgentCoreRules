@@ -26,12 +26,23 @@ class MetadataInstallTests(unittest.TestCase):
         self.externals = self.root / "GitIgnoreExternals"
         self.externals.mkdir()
         (self.externals / "AIAgentCoreRules").symlink_to(CORE_ROOT, target_is_directory=True)
+        # install.py registers every installed project with dashboard_projects -- isolate every
+        # test here from the real ~/.dashboard_config, the way DASHBOARD_RUNTIME_DIR isolates the
+        # dashboard's own runtime state in its own tests. Without this, running this suite would
+        # write the test's throwaway project roots into the developer's actual registry.
+        self.dashboard_config = tempfile.TemporaryDirectory()
+        self.addCleanup(self.dashboard_config.cleanup)
 
     def run_install(self, *args):
+        environment = dict(os.environ, DASHBOARD_CONFIG_DIR=self.dashboard_config.name)
         return subprocess.run(
             [sys.executable, "-B", str(INSTALLER), "--project", str(self.root), *args],
-            capture_output=True, text=True,
+            capture_output=True, text=True, env=environment,
         )
+
+    def dashboard_roots(self):
+        path = Path(self.dashboard_config.name) / "projects.json"
+        return json.loads(path.read_text())["roots"] if path.is_file() else []
 
     def test_project_location_creates_committable_metadata_and_wires_agents(self):
         result = self.run_install("install", "--agent", "both", "--metadata-location", "project")
@@ -48,6 +59,25 @@ class MetadataInstallTests(unittest.TestCase):
         settings = json.loads((self.root / ".claude/settings.json").read_text())
         self.assertIn("GitIgnoreExternals", settings["worktree"]["symlinkDirectories"])
         self.assertEqual(self.run_install("install", "--agent", "both").returncode, 0)
+
+    def test_install_registers_project_for_the_dashboard(self):
+        result = self.run_install("install", "--metadata-location", "project")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("dashboard: register ", result.stdout)
+        self.assertEqual(self.dashboard_roots(), [str(self.root.resolve())])
+
+    def test_reinstall_does_not_duplicate_the_dashboard_registration(self):
+        self.run_install("install", "--metadata-location", "project")
+        result = self.run_install("install", "--metadata-location", "project")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertNotIn("dashboard: register", result.stdout)
+        self.assertEqual(self.dashboard_roots(), [str(self.root.resolve())])
+
+    def test_check_preview_does_not_register(self):
+        result = self.run_install("check", "--metadata-location", "project")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("dashboard: register ", result.stdout)
+        self.assertEqual(self.dashboard_roots(), [])
 
     def test_externals_location_and_check_preview(self):
         preview = self.run_install("check", "--metadata-location", "externals")
@@ -196,6 +226,9 @@ class BootstrapTests(unittest.TestCase):
         subprocess.run(["git", "init", "-q", str(self.root)], check=True)
         self.env = {key: value for key, value in os.environ.items() if key != "CLAUDE_PROJECT_DIR"}
         self.env["GIT_CONFIG_GLOBAL"] = os.devnull   # the engineer's global *GitIgnore* pattern would hide the warning
+        self.dashboard_config = tempfile.TemporaryDirectory()
+        self.addCleanup(self.dashboard_config.cleanup)
+        self.env["DASHBOARD_CONFIG_DIR"] = self.dashboard_config.name   # isolate from the real ~/.dashboard_config
 
     def run_script(self, *args, cwd=None, shell=None):
         command = [shell, str(INSTALL_SH)] if shell else [str(INSTALL_SH)]

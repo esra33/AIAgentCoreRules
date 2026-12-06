@@ -125,6 +125,11 @@ PAGE_TEMPLATE = """<!doctype html>
   .phase .pill.batch {{ background: #333944; color: #e4e6eb; }}
   .phase .pill.batch.done {{ background: var(--ok); color: #10141c; }}
   .phase .pill.batch a {{ color: #6cb6ff; }}
+  /* Resume-in-terminal button: dashboard's Active Features table and the feature-tracker's Home tab. */
+  button.resume-feature {{ font: inherit; font-size: 13px; padding: 3px 10px; border-radius: 6px;
+    border: 1px solid #333944; background: #181b22; color: #e4e6eb; cursor: pointer; }}
+  button.resume-feature:hover {{ border-color: #6cb6ff; }}
+  .copied {{ font-size: 12px; color: #5fd394; }}
 {perf_css}
 </style>
 </head>
@@ -216,18 +221,24 @@ PAGE_TEMPLATE = """<!doctype html>
     return ' <span class="pill batch" title="' + escapeHtml(batch.title) + '">batch ' + batch.current + ' of ' + batch.total + pr + '</span>';
   }}
 
-  function taskHtml(task) {{
-    return '<li class="' + task.status + '">' + markHtml(task.status) + escapeHtml((task.id ? task.id + ' · ' : '') + task.title)
-      + batchHtml(task.batch) + '</li>';
+  function taskHtml(task, featureName) {{
+    let row = '<li class="' + task.status + '">' + markHtml(task.status) + escapeHtml((task.id ? task.id + ' · ' : '') + task.title)
+      + batchHtml(task.batch);
+    if (task.status !== "done" && task.id && featureName) {{
+      row += ' <button type="button" class="resume-feature resume-task" data-feature="' + escapeHtml(featureName)
+        + '" data-task-id="' + escapeHtml(task.id) + '" data-task-title="' + escapeHtml(task.title || "")
+        + '" onclick="resumeTask(this)">Resume</button> <span class="copied" aria-live="polite"></span>';
+    }}
+    return row + '</li>';
   }}
 
-  function devPhaseHtml(dev) {{
+  function devPhaseHtml(dev, featureName) {{
     const done = dev.tasks.filter((task) => task.status === "done").length;
     const allDone = dev.tasks.length > 0 && done === dev.tasks.length;
     const parts = ['<div class="dev-phase"><div class="stage">' + markHtml(allDone ? "done" : "todo") + escapeHtml(dev.title) + '</div>',
       '<details data-key="' + escapeHtml(dev.key) + ':tasks"' + (dev.open ? ' open' : '') + '><summary>Tasks ('
         + done + '/' + dev.tasks.length + ')</summary><ul>'];
-    dev.tasks.forEach((task) => parts.push(taskHtml(task)));
+    dev.tasks.forEach((task) => parts.push(taskHtml(task, featureName)));
     const prs = dev.pull_requests || [];
     const noteCount = prs.reduce((sum, pr) => sum + pr.notes.length, 0);
     parts.push('</ul></details><details data-key="' + escapeHtml(dev.key) + ':prs"><summary>PR notes ('
@@ -319,10 +330,10 @@ PAGE_TEMPLATE = """<!doctype html>
         const devPhases = phase.dev_phases || [];
         (devPhases.length ? [] : phase.stages).forEach((stage) => {{
           parts.push('<div class="stage">' + escapeHtml(stage.title) + '</div><ul>');
-          stage.tasks.forEach((task) => parts.push(taskHtml(task)));
+          stage.tasks.forEach((task) => parts.push(taskHtml(task, model.feature)));
           parts.push('</ul>');
         }});
-        devPhases.forEach((dev) => parts.push(devPhaseHtml(dev)));
+        devPhases.forEach((dev) => parts.push(devPhaseHtml(dev, model.feature)));
         const pending = phase.key === model.next_gate_phase;
         parts.push('<div class="gate' + (pending ? ' pending' : '') + '">Gate' + (pending ? ' to pass next' : '')
           + ': ' + escapeHtml(phase.gate) + '</div></section>');
@@ -418,7 +429,11 @@ PAGE_TEMPLATE = """<!doctype html>
   }}
 
   document.querySelectorAll(".tab").forEach((el, i) => el.addEventListener("click", () => activate(i)));
-  activate(0);
+  const wantedTab = new URLSearchParams(location.search).get("tab");
+  const wantedTabIdx = wantedTab
+    ? [...document.querySelectorAll(".tab")].findIndex((el) => el.textContent === wantedTab)
+    : -1;
+  activate(wantedTabIdx >= 0 ? wantedTabIdx : 0);
   renderAll();
   window.addEventListener("resize", () => {{
     const activeIdx = [...document.querySelectorAll(".tab")].findIndex(el => el.classList.contains("active"));
@@ -1009,7 +1024,7 @@ def _script_json(data) -> str:
     return json.dumps(data).replace("<", r"\u003c")
 
 
-def build_page(paths: List[Path], live: bool, tabs: Optional[List[Dict]] = None) -> str:
+def build_page(paths: List[Path], live: bool, tabs: Optional[List[Dict]] = None, extra_head: str = "") -> str:
     tabs = _tabs(paths) if tabs is None else tabs
     tab_buttons_list = []
     for i, tab in enumerate(tabs):
@@ -1035,7 +1050,7 @@ def build_page(paths: List[Path], live: bool, tabs: Optional[List[Dict]] = None)
             f"window.docReview = {doc_review_js};\n"
             + LIVE_SCRIPT_TEMPLATE.format(poll_interval_ms=POLL_INTERVAL_MS)
         )
-        live_head_extra = '<link rel="stylesheet" href="/static/review_ui.css">'
+        live_head_extra = '<link rel="stylesheet" href="/static/review_ui.css">' + extra_head
         live_module_script = '<script type="module" src="/static/review_ui.js"></script>'
         live_sidebar_slot = '<aside id="docreview-panel"></aside>'
         header_actions = '<div class="actions"><button id="exit-server" class="exit-btn" onclick="exitServer()">Exit</button></div>'

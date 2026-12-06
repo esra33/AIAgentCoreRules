@@ -32,6 +32,8 @@ IN_REPO_TOOL_MODULES = {
     "project_root": TOOL_DIR.parent / "setup" / "project_root.py",
     "project_config": TOOL_DIR.parent / "setup" / "project_config.py",
     "token_breakdown": TOOL_DIR.parent / "session-lifecycle" / "token_breakdown.py",
+    "resume_launch": TOOL_DIR.parent / "session-lifecycle" / "resume_launch.py",
+    "new_session": TOOL_DIR.parent / "new-session" / "new_session.py",
 }
 
 
