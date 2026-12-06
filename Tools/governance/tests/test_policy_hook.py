@@ -71,11 +71,17 @@ class FailClosedTests(unittest.TestCase):
         payload = io.StringIO(json.dumps({"tool_input": {"command": "ls"}}))
         with mock.patch.object(sys, "stdin", payload), \
              contextlib.redirect_stdout(stdout), contextlib.redirect_stderr(stderr), \
-             mock.patch("policy_hook.policy_engine.load_policy", side_effect=RuntimeError("boom")), \
-             mock.patch.object(audit, "write_audit"):
+             mock.patch("policy_hook.policy_engine.load_policy",
+                        side_effect=RuntimeError("synthetic-private-error")), \
+             mock.patch.object(audit, "write_audit") as audit_mock:
             exit_code = policy_hook.main()
         self.assertEqual(exit_code, 2)
         self.assertIn("blocked", stderr.getvalue())
+        self.assertNotIn("synthetic-private-error", stderr.getvalue())
+        audit_mock.assert_called_once_with(
+            {"tool_input": {"command": "ls"}}, decision="deny", rule_id=None,
+            outcome="denied (hook error)",
+        )
 
     def test_malformed_stdin_fails_closed(self):
         stdout, stderr = io.StringIO(), io.StringIO()

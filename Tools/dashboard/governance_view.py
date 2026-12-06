@@ -9,6 +9,7 @@ lazy-fetch-on-click pattern -- a native <details> element gives the click-to-exp
 """
 import html
 import sys
+from datetime import datetime, timezone
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'governance'))
@@ -36,12 +37,15 @@ def _audit_history_html(history):
         return '<p>No audit-log activity yet for this rule.</p>'
     rows = []
     for entry in sorted(history, key=lambda e: e.get('time', 0), reverse=True)[:10]:
+        timestamp = entry.get('time')
+        event_time = (datetime.fromtimestamp(timestamp, timezone.utc).strftime('%Y-%m-%d %H:%M:%S')
+                      if isinstance(timestamp, int) else '')
         rows.append(
-            '<tr><td>' + html.escape(str(entry.get('outcome', ''))) + '</td><td><code>'
-            + html.escape(entry.get('summary', '')) + '</code></td></tr>'
+            '<tr><td>' + html.escape(str(entry.get('outcome', ''))) + '</td><td>'
+            + event_time + '</td></tr>'
         )
     return (
-        '<table class="dash-table"><tr><th>Outcome</th><th>Command (capped)</th></tr>'
+        '<table class="dash-table"><tr><th>Outcome</th><th>Time (UTC)</th></tr>'
         + ''.join(rows) + '</table>'
     )
 

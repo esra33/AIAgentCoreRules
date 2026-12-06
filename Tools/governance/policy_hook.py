@@ -54,10 +54,9 @@ def main():
         _audit(hook, decision=decision, rule_id=rule["id"],
                outcome="denied" if decision == "deny" else "prompted")
         return 0
-    except Exception as error:   # fail CLOSED -- the opposite of every other hook in this repo
-        print("Governance hook could not evaluate this call, so it is blocked: %s" % error,
-              file=sys.stderr)
-        _audit(hook, decision="deny", rule_id=None, outcome="denied (hook error: %s)" % error)
+    except Exception:   # fail CLOSED -- the opposite of every other hook in this repo
+        print("Governance hook could not evaluate this call, so it is blocked.", file=sys.stderr)
+        _audit(hook, decision="deny", rule_id=None, outcome="denied (hook error)")
         return 2
 
 
