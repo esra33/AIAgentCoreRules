@@ -26,7 +26,9 @@ import retro_page  # noqa: E402
 
 
 def retro_rows(repo_root):
-    """[{folder, title, pending, total}] for every session with a retro.md, newest first."""
+    """[{folder, title, project, pending, total}] for every session with a retro.md, newest
+    first. project_label() names which registered project (or the framework checkout itself)
+    each row came from -- session_dirs() now aggregates across all of them, see sessions_view."""
     rows = []
     for path in sessions_view.session_dirs(repo_root)[:sessions_view.MAX_SESSIONS]:
         retro_path = path / 'retro.md'
@@ -41,6 +43,7 @@ def retro_rows(repo_root):
         rows.append({
             "folder": path.name,
             "title": session.get("title") or path.name,
+            "project": sessions_view.project_label(session),
             "pending": pending,
             "total": len(items),
         })
@@ -59,11 +62,12 @@ def render_html(repo_root):
         folder = html.escape(row["folder"], quote=True)
         table_rows.append(
             '<tr class="retro-row%s" data-folder="%s"><td>%s</td>'
-            '<td><a href="/retro?folder=%s" target="_blank">%s</a></td><td>%d</td></tr>'
-            % (" active" if index == 0 else "", folder, pill, folder, html.escape(row["title"]), row["total"])
+            '<td><a href="/retro?folder=%s" target="_blank">%s</a></td><td>%s</td><td>%d</td></tr>'
+            % (" active" if index == 0 else "", folder, pill, folder, html.escape(row["title"]),
+               html.escape(row["project"]), row["total"])
         )
     table = (
-        '<table class="dash-table retro-list"><tr><th>Status</th><th>Retro</th><th>Proposals</th></tr>'
+        '<table class="dash-table retro-list"><tr><th>Status</th><th>Retro</th><th>Project</th><th>Proposals</th></tr>'
         + ''.join(table_rows) + '</table>'
     )
     panel = '<aside class="retro-panel"><iframe id="retro-frame" title="Retro" src="/retro?folder=%s"></iframe></aside>' \

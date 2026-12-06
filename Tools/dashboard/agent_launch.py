@@ -18,22 +18,25 @@ from resume_launch import (  # noqa: E402
     RESUME_SCRIPT,
 )
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import dashboard_projects  # noqa: E402
+
 FOLDER_RE = re.compile(r'^[A-Za-z0-9_-]+$')
 
 
-def sessions_root(repo_root):
-    return Path(repo_root) / 'GitIgnoreReports' / 'Sessions'
-
-
 def session_folder(repo_root, folder):
-    """Resolved session folder for an untrusted `folder` string, or None if it is not one."""
+    """Resolved session folder for an untrusted `folder` string, or None if it is not one.
+    Searches every project dashboard_projects.known_roots() returns, not just repo_root --
+    folder names (<date>_<time>_<lane>_<8-hex>) are effectively unique, so the first root whose
+    GitIgnoreReports/Sessions contains a matching directory wins."""
     if not folder or not FOLDER_RE.match(folder):
         return None
-    root = sessions_root(repo_root).resolve()
-    path = (root / folder).resolve()
-    if path.parent != root or not path.is_dir():
-        return None
-    return path
+    for root in dashboard_projects.known_roots(repo_root):
+        sessions_root = (Path(root) / 'GitIgnoreReports' / 'Sessions').resolve()
+        path = (sessions_root / folder).resolve()
+        if path.parent == sessions_root and path.is_dir():
+            return path
+    return None
 
 
 def proposal_prompt(script_path, folder, item):

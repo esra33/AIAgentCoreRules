@@ -36,6 +36,15 @@ import sys
 import project_root
 import project_config
 
+# Tools/dashboard is not part of every host project's vendored layer tree (see
+# Tools/session-lifecycle/session_lifecycle.py's own guard for dashboard_control, same reason):
+# degrade to not registering rather than hard-failing install.py when it is absent.
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "dashboard"))
+try:
+    import dashboard_projects
+except ImportError:
+    dashboard_projects = None
+
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 CORE_ROOT = os.path.realpath(os.path.join(SCRIPT_DIR, "..", ".."))
 CORE_FRAGMENT = os.path.join(SCRIPT_DIR, "settings.core.json")
@@ -486,6 +495,26 @@ def cmd_worktrees(args, root):
 
 
 # ---------------------------------------------------------------------------------------------
+# Dashboard registration
+
+def register_dashboard_project(root, dry_run, log):
+    """Add `root` to ~/.dashboard_config/projects.json so the dashboard's Sessions & Retros tabs
+    (Tools/dashboard) can find this project's GitIgnoreReports/Sessions -- otherwise only ever
+    visible when working directly in the AIAgentCoreRules checkout itself (see
+    dashboard_projects.py's module docstring). Idempotent: re-running install is a no-op once
+    registered. No-op entirely when Tools/dashboard isn't vendored alongside this installer."""
+    if dashboard_projects is None:
+        return
+    registered = dashboard_projects.load_roots()
+    resolved = os.path.realpath(root)
+    if any(os.path.realpath(existing) == resolved for existing in registered):
+        return
+    log.append(f"dashboard: register {root} in ~/.dashboard_config/projects.json")
+    if not dry_run:
+        dashboard_projects.write_roots(registered + [root])
+
+
+# ---------------------------------------------------------------------------------------------
 
 def cmd_install(args, root):
     log = []
@@ -507,6 +536,7 @@ def cmd_install(args, root):
         else:
             install_agents_md(root, layers, args.dry_run, log)
         install_skills(root, layers, args.dry_run, log, agent)
+    register_dashboard_project(root, args.dry_run, log)
     header = "would change" if args.dry_run else "changed"
     print(f"project {root}  layers: {', '.join(name for name, _ in layers)}")
     print(f"{header}:" if log else "up to date — nothing to change")

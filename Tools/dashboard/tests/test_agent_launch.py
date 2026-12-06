@@ -41,6 +41,13 @@ class FixtureTestCase(unittest.TestCase):
         patcher = mock.patch.object(new_session, "LAUNCH_DIR", str(self.launch_dir))
         patcher.start()
         self.addCleanup(patcher.stop)
+        # agent_launch.session_folder() consults dashboard_projects' cross-project registry --
+        # isolate every test here from the real ~/.dashboard_config (see dashboard_projects.py).
+        self.config_dir = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.config_dir, ignore_errors=True)
+        config_patcher = mock.patch.dict('os.environ', {'DASHBOARD_CONFIG_DIR': str(self.config_dir)})
+        config_patcher.start()
+        self.addCleanup(config_patcher.stop)
 
     def write_session(self, folder, session_json, retro_md=RETRO_MD):
         session_dir = self.repo_root / 'GitIgnoreReports' / 'Sessions' / folder

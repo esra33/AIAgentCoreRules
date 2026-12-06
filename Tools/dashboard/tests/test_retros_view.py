@@ -8,6 +8,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 TOOL_DIR = Path(__file__).resolve().parents[1]
 if str(TOOL_DIR) not in sys.path:
@@ -41,6 +42,13 @@ class FixtureTestCase(unittest.TestCase):
     def setUp(self):
         self.root = Path(tempfile.mkdtemp())
         self.addCleanup(shutil.rmtree, self.root, ignore_errors=True)
+        # retro_rows() -> sessions_view.session_dirs() consults dashboard_projects' cross-project
+        # registry -- isolate every test here from the real ~/.dashboard_config.
+        self.config_dir = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.config_dir, ignore_errors=True)
+        patcher = mock.patch.dict('os.environ', {'DASHBOARD_CONFIG_DIR': str(self.config_dir)})
+        patcher.start()
+        self.addCleanup(patcher.stop)
 
     def write_session(self, folder, title, retro_md=None):
         session_dir = self.root / 'GitIgnoreReports' / 'Sessions' / folder

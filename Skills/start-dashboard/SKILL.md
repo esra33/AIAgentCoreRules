@@ -6,8 +6,11 @@ description: Open the AIAgentCoreRules dashboard - a single local server with on
 # Start Dashboard
 
 Resolve `<tools>` to AIAgentCoreRules/Tools and run from the AIAgentCoreRules repo root (or a
-worktree of it — the dashboard always reads and serves this checkout's own files, there is no
-`--project` target).
+worktree of it — the dashboard always reads and serves this checkout's own Rules/Processes/
+Skills/Tools files, there is no `--project` target for those). Sessions & metrics and Retros are
+different: they aggregate across every project `install.py` has registered in
+`~/.dashboard_config/projects.json`, not just this checkout (see `Documentation/20_Dashboard.md`'s
+"Cross-project registry" section) — no action needed here, registration happens at install time.
 
 1. Run `bash <tools>/dashboard/dashboard-control.sh start`.
    - If no dashboard is running, it starts one (detached, survives this session ending) and

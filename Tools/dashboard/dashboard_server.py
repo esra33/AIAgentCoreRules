@@ -21,6 +21,7 @@ import retro_page  # noqa: E402
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import agent_launch  # noqa: E402
+import dashboard_projects  # noqa: E402
 import governance_view  # noqa: E402
 import graph_view  # noqa: E402
 import processes_view  # noqa: E402
@@ -74,7 +75,7 @@ class DashboardHandler(view.ReviewRequestHandler):
                 self.dashboard_tabs = dashboard_tabs(self.repo_root)
                 self._send_html(view.build_page(
                     self._doc_paths, live=True, tabs=self.dashboard_tabs,
-                    extra_head=graph_view.head_extra() + agent_launch.RESUME_SCRIPT,
+                    extra_head=graph_view.head_extra() + agent_launch.RESUME_SCRIPT + dashboard_projects.REFRESH_SCRIPT,
                 ))
             elif self.path == '/api/state':
                 self.dashboard_tabs = dashboard_tabs(self.repo_root)
@@ -122,7 +123,14 @@ class DashboardHandler(view.ReviewRequestHandler):
         if self.path == '/api/resume-feature':
             self._handle_resume_feature()
             return
+        if self.path == '/api/refresh-paths':
+            self._handle_refresh_paths()
+            return
         self.send_error(404)
+
+    def _handle_refresh_paths(self):
+        removed = dashboard_projects.prune_missing()
+        self._send_json({'removed': removed, 'kept': len(dashboard_projects.load_roots())})
 
     def _handle_implement(self):
         body = self._read_json_body()

@@ -22,6 +22,31 @@ one — the port may change, so report the URL printed after that line. Runtime 
 live in `GitIgnoreReports/Dashboard/`. Used by [[Skills/start-dashboard/SKILL|/start-dashboard]]
 and [[Skills/stop-dashboard/SKILL|/stop-dashboard]].
 
+## Cross-project registry
+
+The dashboard itself is framework-rooted: its `repo_root` is always the `AIAgentCoreRules`
+checkout, which is correct for the Rules/Processes/Skills/Tools/Governance tabs — framework-owned
+content, identical in every project. Sessions and retros are different: they're host-project-owned
+data, written under whichever project the engineer was actually in (`session_lifecycle.py`'s
+`reports_root()`), which is a different directory than the framework checkout whenever
+`AIAgentCoreRules` is vendored into a host project via `GitIgnoreExternals/` rather than worked on
+directly.
+
+`Tools/dashboard/dashboard_projects.py` keeps a small registry at `~/.dashboard_config/projects.json`
+(`{"schema_version": 1, "roots": [...]}`) of every host project this core layer has been installed
+into. `Tools/setup/install.py` registers a project's root there on a successful (non-dry-run)
+install, deduped by realpath; re-running install is a no-op. The Sessions & metrics and Retros
+tabs aggregate `GitIgnoreReports/Sessions` across every registered root plus the framework
+checkout itself (the "dogfood" case, with no registry entry of its own). `DASHBOARD_CONFIG_DIR`
+overrides the registry's location — used by the tool's own tests to avoid touching a developer's
+real `~/.dashboard_config`.
+
+The Sessions tab's "Refresh paths" button (`POST /api/refresh-paths`) removes registered roots
+whose directory no longer exists on disk. It only needs to prune the registry file — the
+`/api/state` poll that drives every `md`-kind tab's live refresh already rebuilds each tab's HTML
+from scratch every cycle and diffs by content hash (`review_server.py`'s `_tab_mtime`), so a newly
+registered or pruned project surfaces on the next poll with no extra plumbing.
+
 ## Tabs
 
 - **Rules & tags** — every `Rules/*.md` file's `## apply:` classification (always, or on-demand
@@ -33,10 +58,13 @@ and [[Skills/stop-dashboard/SKILL|/stop-dashboard]].
   `MetaRouter.md`'s `commands:` block and [[08_Commands|08_Commands.md]], flagging any command
   missing from one of the three.
 - **Sessions & metrics** — the most recent `GitIgnoreReports/Sessions/*/session.json` entries
-  (title, lane, work type, inaccuracies, iterations) and active features from
-  `session_lifecycle.py features --json`.
-- **Retros** — master-detail: one row per session with a `retro.md`, newest first, with a green
-  "done" or yellow "N pending" pill from `retro_page.statuses()`. Clicking a row loads its
+  (title, project, lane, work type, inaccuracies, iterations) and active features from
+  `session_lifecycle.py features --json`. Aggregated across every project in the dashboard's
+  cross-project registry (see below), not just the AIAgentCoreRules checkout itself. A "Refresh
+  paths" button prunes registered projects that no longer exist on disk.
+- **Retros** — master-detail: one row per session with a `retro.md` (any registered project, not
+  just this checkout), newest first, with a green "done" or yellow "N pending" pill from
+  `retro_page.statuses()` and a Project column naming which one it came from. Clicking a row loads its
   `retro.html` into an inline iframe next to the list (served from `/retro?folder=<id>` so the
   page's Implement buttons can call back into this same server) instead of navigating away; the
   most recent retro is preselected, and the title link still opens it in a new tab too.

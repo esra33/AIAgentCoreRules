@@ -14,9 +14,11 @@ TOOL_DIR = Path(__file__).resolve().parents[1]
 if str(TOOL_DIR) not in sys.path:
     sys.path.insert(0, str(TOOL_DIR))
 
+import dashboard_projects  # noqa: E402
 import governance_view  # noqa: E402
 import graph_view  # noqa: E402
 import processes_view  # noqa: E402
+import retros_view  # noqa: E402
 import rules_view  # noqa: E402
 import sessions_view  # noqa: E402
 import skills_view  # noqa: E402
@@ -27,6 +29,16 @@ class FixtureTestCase(unittest.TestCase):
     def setUp(self):
         self.root = Path(tempfile.mkdtemp())
         self.addCleanup(shutil.rmtree, self.root)
+        # sessions_view/retros_view/agent_launch all consult dashboard_projects' cross-project
+        # registry -- isolate every test in this file from the real ~/.dashboard_config, the same
+        # way GovernanceViewTests below isolates GOVERNANCE_AUDIT_LOG_PATH. Without this, a test
+        # run on a machine with registered projects would aggregate real session data into
+        # assertions that expect a single synthetic fixture tree.
+        self.config_dir = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.config_dir)
+        config_patch = mock.patch.dict(os.environ, {'DASHBOARD_CONFIG_DIR': str(self.config_dir)})
+        config_patch.start()
+        self.addCleanup(config_patch.stop)
 
     def write(self, relative, text):
         path = self.root / relative
@@ -145,12 +157,15 @@ class SkillsViewTests(FixtureTestCase):
 
 
 class SessionsViewTests(FixtureTestCase):
-    def write_session(self, folder, **fields):
+    def write_session(self, folder, root=None, **fields):
         base = {'title': folder, 'lane': 'small_task', 'work_type': 'small_feature',
-                'started_at': '2026-01-01T00:00:00-08:00', 'inaccuracies': [], 'iterations': []}
+                'started_at': '2026-01-01T00:00:00-08:00', 'inaccuracies': [], 'iterations': [],
+                'project_dir': str(root or self.root)}
         base.update(fields)
         import json
-        self.write(f'GitIgnoreReports/Sessions/{folder}/session.json', json.dumps(base))
+        path = (root or self.root) / 'GitIgnoreReports' / 'Sessions' / folder / 'session.json'
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps(base))
 
     def test_lists_sessions_newest_first(self):
         self.write_session('2026-01-01_0900_small_task_aaa', title='First session')
@@ -176,6 +191,78 @@ class SessionsViewTests(FixtureTestCase):
             html = sessions_view.render_html(self.root)
         self.assertIn('data-feature="FooBar"', html)
         self.assertIn('onclick="resumeFeature(this)"', html)
+
+    def test_shows_a_refresh_paths_button(self):
+        html = sessions_view.render_html(self.root)
+        self.assertIn('onclick="refreshDashboardPaths(this)"', html)
+        self.assertIn('Refresh paths', html)
+
+    def test_aggregates_sessions_from_a_registered_project(self):
+        other_root = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, other_root)
+        dashboard_projects.write_roots([str(other_root)])
+        self.write_session('2026-01-01_0900_small_task_aaa', title='Local session')
+        self.write_session('2026-02-01_0900_small_task_bbb', root=other_root, title='Other project session')
+        html = sessions_view.render_html(self.root)
+        self.assertIn('Local session', html)
+        self.assertIn('Other project session', html)
+        self.assertIn(other_root.name, html)
+
+    def test_project_column_shows_project_dir_basename(self):
+        self.write_session('2026-01-01_0900_small_task_aaa')
+        html = sessions_view.render_html(self.root)
+        self.assertIn('<th>Project</th>', html)
+        self.assertIn(self.root.name, html)
+
+
+RETRO_FIXTURE = (
+    "# Retro\n\n"
+    "## Proposed changes\n"
+    "| # | File | Change | Why |\n"
+    "|---|---|---|---|\n"
+    "| 1 | foo.py | do X | because |\n"
+)
+
+
+class RetrosViewTests(FixtureTestCase):
+    def write_retro(self, folder, root=None, **fields):
+        base = {'title': folder, 'lane': 'bug_fix', 'work_type': 'bug_fix',
+                'started_at': '2026-01-01T00:00:00-08:00', 'inaccuracies': [], 'iterations': [],
+                'project_dir': str(root or self.root)}
+        base.update(fields)
+        import json
+        folder_path = (root or self.root) / 'GitIgnoreReports' / 'Sessions' / folder
+        folder_path.mkdir(parents=True, exist_ok=True)
+        (folder_path / 'session.json').write_text(json.dumps(base))
+        (folder_path / 'retro.md').write_text(RETRO_FIXTURE)
+
+    def test_no_retros_is_empty_not_an_error(self):
+        html = retros_view.render_html(self.root)
+        self.assertIn('No retros recorded yet.', html)
+
+    def test_session_without_retro_is_excluded(self):
+        self.write_retro('2026-01-01_0900_bug_fix_aaa')
+        (self.root / 'GitIgnoreReports' / 'Sessions' / '2026-01-01_0900_bug_fix_aaa' / 'retro.md').unlink()
+        html = retros_view.render_html(self.root)
+        self.assertIn('No retros recorded yet.', html)
+
+    def test_lists_retro_with_project_column(self):
+        self.write_retro('2026-01-01_0900_bug_fix_aaa', title='Fixed the thing')
+        html = retros_view.render_html(self.root)
+        self.assertIn('<th>Project</th>', html)
+        self.assertIn('Fixed the thing', html)
+        self.assertIn(self.root.name, html)
+
+    def test_aggregates_retros_from_a_registered_project(self):
+        other_root = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, other_root)
+        dashboard_projects.write_roots([str(other_root)])
+        self.write_retro('2026-01-01_0900_bug_fix_aaa', title='Local retro')
+        self.write_retro('2026-02-01_0900_bug_fix_bbb', root=other_root, title='Other project retro')
+        html = retros_view.render_html(self.root)
+        self.assertIn('Local retro', html)
+        self.assertIn('Other project retro', html)
+        self.assertIn(other_root.name, html)
 
 
 class ToolsViewTests(FixtureTestCase):
