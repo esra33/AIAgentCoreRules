@@ -52,7 +52,7 @@ PAGE_TEMPLATE = """<!doctype html>
   .exit-btn:hover {{ background: #9a4740; border-color: #c0574f; }}
   .content-row {{ display: flex; flex: 1; min-height: 0; }}
   .main-column {{ display: flex; flex-direction: column; flex: 1; min-width: 0; }}
-  .tabs {{ display: flex; gap: 4px; padding: 8px 16px 0; background: #1f2430; flex: none; }}
+  .tabs {{ display: flex; gap: 4px; overflow-x: auto; padding: 8px 16px 0; background: #1f2430; flex: none; }}
   .tab {{ background: #2a3040; color: #ccc; border: none; padding: 8px 14px; border-radius: 6px 6px 0 0;
           cursor: pointer; font-size: 13px; }}
   .tab.active {{ background: #20242e; color: #fff; font-weight: 600; }}
@@ -135,12 +135,13 @@ PAGE_TEMPLATE = """<!doctype html>
 </head>
 <body>
 <header><div><span>{header_text}</span> <span class="hint">scroll/pinch to zoom on diagrams &middot; drag to pan &middot; bottom-left icons to reset</span></div>{header_actions}</header>
-<div class="content-row">
-<div class="main-column">
 <div class="tabs">
 {tab_buttons}
 </div>
+<div class="content-row">
+<div class="main-column">
 {panels}
+{task_sidebar_slot}
 </div>
 {live_sidebar_slot}
 </div>
@@ -282,6 +283,7 @@ PAGE_TEMPLATE = """<!doctype html>
     const scrollTop = focus ? 0 : body.scrollTop;
     body.replaceChildren(button.nextElementSibling.content.cloneNode(true));
     aside.hidden = false;
+    describeTaskDrawerWidth(document.getElementById('task-review-resize'));
     body.scrollTop = scrollTop;
     if (focus) document.getElementById('task-review-close').focus();
   }}
@@ -301,6 +303,45 @@ PAGE_TEMPLATE = """<!doctype html>
     aside.hidden = true;
     document.getElementById('task-review-body').replaceChildren();
     if (restoreFocus) button?.focus();
+  }}
+
+  function setTaskDrawerWidth(handle, width) {{
+    const drawer = handle.parentElement;
+    drawer.style.setProperty('--task-width', width + 'px');
+    describeTaskDrawerWidth(handle);
+  }}
+
+  function describeTaskDrawerWidth(handle) {{
+    const drawer = handle.parentElement;
+    const width = Math.round(drawer.getBoundingClientRect().width);
+    const maximum = Math.round(drawer.getBoundingClientRect().right - drawer.offsetParent.getBoundingClientRect().left);
+    handle.setAttribute('aria-valuemin', Math.min(300, maximum));
+    handle.setAttribute('aria-valuemax', maximum);
+    handle.setAttribute('aria-valuenow', width);
+    handle.setAttribute('aria-valuetext', width + ' pixels');
+  }}
+
+  function resizeTaskDrawer(event) {{
+    const handle = event.currentTarget;
+    const width = handle.parentElement.getBoundingClientRect().width;
+    if (event.type === 'keydown') {{
+      if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+      event.preventDefault();
+      setTaskDrawerWidth(handle, width + (event.key === 'ArrowLeft' ? 24 : -24));
+      return;
+    }}
+    if (event.button !== 0 || !event.isPrimary) return;
+    event.preventDefault();
+    handle.focus();
+    handle.setPointerCapture(event.pointerId);
+    const startX = event.clientX;
+    handle.onpointermove = (move) => {{
+      if (move.pointerId === event.pointerId) setTaskDrawerWidth(handle, width + startX - move.clientX);
+    }};
+    handle.onlostpointercapture = () => {{
+      handle.onpointermove = null;
+      handle.onlostpointercapture = null;
+    }};
   }}
 
   function toggleComments(button) {{
@@ -1147,6 +1188,7 @@ def build_page(paths: List[Path], live: bool, tabs: Optional[List[Dict]] = None,
     live_script = ""
     live_head_extra = ""
     live_module_script = ""
+    task_sidebar_slot = ""
     live_sidebar_slot = ""
     header_actions = ""
     if live:
@@ -1157,11 +1199,17 @@ def build_page(paths: List[Path], live: bool, tabs: Optional[List[Dict]] = None,
         )
         live_head_extra = '<link rel="stylesheet" href="/static/review_ui.css">' + extra_head
         live_module_script = '<script type="module" src="/static/review_ui.js"></script>'
-        live_sidebar_slot = (
+        task_sidebar_slot = (
             '<aside id="task-review-drawer" aria-label="Task details" hidden>'
+            '<div id="task-review-resize" tabindex="0" role="separator" aria-label="Task panel width"'
+            ' aria-orientation="vertical" aria-controls="task-review-body" title="Drag or use arrow keys to resize"'
+            ' onfocus="describeTaskDrawerWidth(this)" onpointerdown="resizeTaskDrawer(event)"'
+            ' onkeydown="resizeTaskDrawer(event)"></div>'
             '<div class="task-drawer-heading"><span>Task review</span>'
             '<button type="button" id="task-review-close" aria-label="Close task details" title="Close task details"'
             ' onclick="closeReviewTask()">×</button></div><div id="task-review-body"></div></aside>'
+        )
+        live_sidebar_slot = (
             '<aside class="comments-drawer" aria-label="Comments">'
             '<button type="button" id="comments-toggle" aria-controls="docreview-panel" aria-expanded="true"'
             ' aria-label="Hide comments" title="Hide comments" onclick="toggleComments(this)"></button>'
@@ -1186,6 +1234,7 @@ def build_page(paths: List[Path], live: bool, tabs: Optional[List[Dict]] = None,
         live_head_extra=live_head_extra,
         live_module_script=live_module_script,
         live_sidebar_slot=live_sidebar_slot,
+        task_sidebar_slot=task_sidebar_slot,
         perf_css=PERF_CSS,
         perf_script=PERF_SCRIPT,
     )
