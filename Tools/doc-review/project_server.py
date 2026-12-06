@@ -62,12 +62,34 @@ def diagram_progress(state, tabs):
 
 def project_tabs(root, directory=None):
     entries = feature_state.list_features(root)
+    labels = {}
+    hidden = set()
+    order_file = root / 'feature-home-order.json'
+    if order_file.is_file():
+        order = json.loads(order_file.read_text(encoding='utf-8'))
+        if not isinstance(order, list):
+            raise ValueError('feature-home-order.json must contain an array')
+        for item in order:
+            if isinstance(item, str):
+                labels.setdefault(item, item)
+            elif isinstance(item, dict) and isinstance(item.get('name'), str) and item.get('hidden') is True:
+                hidden.add(item['name'])
+            elif isinstance(item, dict) and isinstance(item.get('name'), str) and isinstance(item.get('title'), str):
+                name = item['name']
+                labels.setdefault(name, f"{name} · {item['title']}")
+            else:
+                raise ValueError('Home order entries must be feature names or objects with name and title or hidden')
+        priorities = {name: index for index, name in enumerate(labels)}
+        entries.sort(key=lambda entry: priorities.get(entry['feature'], len(order)))
+    if directory and directory.name in hidden:
+        raise ValueError('Unknown feature')
+    entries = [entry for entry in entries if entry['feature'] not in hidden]
     rows = ['# Active features', '']
     for entry in entries:
         name = Path(entry.get('feature_dir', root / entry['feature'])).name
         suffix = ' — migration required' if not (root / name / 'state.json').exists() else ''
         selected = ' — selected' if directory and directory.resolve().name == name else ''
-        label = html.escape(name)
+        label = html.escape(labels.get(name, name))
         target = '?feature=' + quote(name, safe='')
         resume_btn = (' <button type="button" class="resume-feature" data-feature="' + html.escape(name, quote=True)
                       + '" onclick="resumeFeature(this)">Resume</button> <span class="copied" aria-live="polite"></span>')
@@ -186,7 +208,8 @@ class ProjectHandler(view.ReviewRequestHandler):
 
     def _topology(self):
         shape = [(tab['kind'], tab['file'], str(tab['path'])) for tab in self.project_tabs]
-        return hashlib.sha256(json.dumps(shape).encode()).hexdigest()
+        home = self.project_tabs[0]['content']
+        return hashlib.sha256(json.dumps([shape, home]).encode()).hexdigest()
 
     def do_POST(self):
         # Compare against the path only, not self.path raw: the page's own fetch() override
