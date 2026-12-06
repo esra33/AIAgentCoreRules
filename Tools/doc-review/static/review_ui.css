@@ -268,16 +268,37 @@
   background: #242d3d;
   border-color: #42506a;
 }
+.main-column { position: relative; }
 #task-review-drawer {
+  --task-rail: 0px;
+  --task-max-width: calc(100% - var(--task-rail));
+  position: absolute;
+  inset-block: 0;
+  right: var(--task-rail);
+  z-index: 3;
+  box-sizing: border-box;
   display: flex;
   flex-direction: column;
-  width: clamp(330px, 38vw, 600px);
-  flex: none;
+  width: clamp(min(300px, var(--task-max-width)),
+               var(--task-width, clamp(330px, 38vw, 600px)),
+               var(--task-max-width));
   min-height: 0;
   background: #1a1e27;
   border-left: 1px solid #414b60;
 }
 #task-review-drawer[hidden] { display: none; }
+#task-review-resize {
+  position: absolute;
+  inset-block: 0;
+  left: 0;
+  width: 8px;
+  cursor: ew-resize;
+  touch-action: none;
+}
+#task-review-resize:hover, #task-review-resize:focus-visible {
+  border-left: 2px solid #6cb6ff;
+  outline: none;
+}
 .task-drawer-heading {
   display: flex;
   align-items: center;
@@ -307,10 +328,10 @@
 @media (max-width: 1050px) {
   .content-row { position: relative; }
   .main-column { padding-right: 40px; }
-  .comments-drawer, #task-review-drawer {
+  .comments-drawer {
     position: absolute;
     inset-block: 0;
   }
   .comments-drawer { right: 0; z-index: 2; width: min(320px, 100%); }
-  #task-review-drawer { right: 40px; z-index: 3; width: min(510px, calc(100% - 40px)); }
+  #task-review-drawer { --task-rail: 40px; }
 }
