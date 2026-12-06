@@ -221,18 +221,24 @@ PAGE_TEMPLATE = """<!doctype html>
     return ' <span class="pill batch" title="' + escapeHtml(batch.title) + '">batch ' + batch.current + ' of ' + batch.total + pr + '</span>';
   }}
 
-  function taskHtml(task) {{
-    return '<li class="' + task.status + '">' + markHtml(task.status) + escapeHtml((task.id ? task.id + ' · ' : '') + task.title)
-      + batchHtml(task.batch) + '</li>';
+  function taskHtml(task, featureName) {{
+    let row = '<li class="' + task.status + '">' + markHtml(task.status) + escapeHtml((task.id ? task.id + ' · ' : '') + task.title)
+      + batchHtml(task.batch);
+    if (task.status !== "done" && task.id && featureName) {{
+      row += ' <button type="button" class="resume-feature resume-task" data-feature="' + escapeHtml(featureName)
+        + '" data-task-id="' + escapeHtml(task.id) + '" data-task-title="' + escapeHtml(task.title || "")
+        + '" onclick="resumeTask(this)">Resume</button> <span class="copied" aria-live="polite"></span>';
+    }}
+    return row + '</li>';
   }}
 
-  function devPhaseHtml(dev) {{
+  function devPhaseHtml(dev, featureName) {{
     const done = dev.tasks.filter((task) => task.status === "done").length;
     const allDone = dev.tasks.length > 0 && done === dev.tasks.length;
     const parts = ['<div class="dev-phase"><div class="stage">' + markHtml(allDone ? "done" : "todo") + escapeHtml(dev.title) + '</div>',
       '<details data-key="' + escapeHtml(dev.key) + ':tasks"' + (dev.open ? ' open' : '') + '><summary>Tasks ('
         + done + '/' + dev.tasks.length + ')</summary><ul>'];
-    dev.tasks.forEach((task) => parts.push(taskHtml(task)));
+    dev.tasks.forEach((task) => parts.push(taskHtml(task, featureName)));
     const prs = dev.pull_requests || [];
     const noteCount = prs.reduce((sum, pr) => sum + pr.notes.length, 0);
     parts.push('</ul></details><details data-key="' + escapeHtml(dev.key) + ':prs"><summary>PR notes ('
@@ -324,10 +330,10 @@ PAGE_TEMPLATE = """<!doctype html>
         const devPhases = phase.dev_phases || [];
         (devPhases.length ? [] : phase.stages).forEach((stage) => {{
           parts.push('<div class="stage">' + escapeHtml(stage.title) + '</div><ul>');
-          stage.tasks.forEach((task) => parts.push(taskHtml(task)));
+          stage.tasks.forEach((task) => parts.push(taskHtml(task, model.feature)));
           parts.push('</ul>');
         }});
-        devPhases.forEach((dev) => parts.push(devPhaseHtml(dev)));
+        devPhases.forEach((dev) => parts.push(devPhaseHtml(dev, model.feature)));
         const pending = phase.key === model.next_gate_phase;
         parts.push('<div class="gate' + (pending ? ' pending' : '') + '">Gate' + (pending ? ' to pass next' : '')
           + ': ' + escapeHtml(phase.gate) + '</div></section>');

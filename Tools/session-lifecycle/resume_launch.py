@@ -64,6 +64,30 @@ async function resumeFeature(button) {
     note.textContent = "Server not reachable at this origin.";
   }
 }
+
+async function resumeTask(button) {
+  const feature = button.dataset.feature;
+  const taskId = button.dataset.taskId;
+  const taskTitle = button.dataset.taskTitle;
+  const note = button.parentNode.querySelector(".copied");
+  note.textContent = "Starting…";
+  try {
+    const res = await fetch("/api/resume-task", {
+      method: "POST", headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({feature: feature, task_id: taskId, task_title: taskTitle}),
+    });
+    let data;
+    try {
+      data = await res.json();
+    } catch (parseErr) {
+      note.textContent = "Unexpected response (status " + res.status + "). Is the server up to date?";
+      return;
+    }
+    note.textContent = res.ok ? "Opened a new terminal." : "Failed: " + (data.error || "unknown error");
+  } catch (err) {
+    note.textContent = "Server not reachable at this origin.";
+  }
+}
 </script>"""
 
 
@@ -147,5 +171,26 @@ def resume_feature(repo_root, feature_name, dry_run=False):
     agent, default_model = detect_agent(repo_root, {})
     model = feature.get("model") or default_model
     command = build_command(agent, model, "/resume-work %s" % feature_name)
+    run = spawn_terminal(str(repo_root), command, dry_run=dry_run)
+    return {"agent": agent, "model": model, "command": command, "run": run}
+
+
+def resume_task(repo_root, feature_name, task_id, task_title, dry_run=False):
+    """Spawns a terminal resuming one feature with a specific task flagged for focus. Returns
+    {agent, model, command, run}. Same feature/model lookup as resume_feature(); only the prompt
+    differs, appending a " — focus on task <id>: <title>" clause that resume-work's SKILL.md
+    Step 1 splits back out to prioritize that task (without skipping the phase/gate flow)."""
+    features = {f["feature"]: f for f in active_features(repo_root)}
+    if feature_name not in features:
+        raise ValueError("unknown feature %r" % feature_name)
+    if not task_id:
+        raise ValueError("task_id is required")
+    feature = features[feature_name]
+    agent, default_model = detect_agent(repo_root, {})
+    model = feature.get("model") or default_model
+    prompt = "/resume-work %s — focus on task %s" % (feature_name, task_id)
+    if task_title:
+        prompt += ": %s" % task_title
+    command = build_command(agent, model, prompt)
     run = spawn_terminal(str(repo_root), command, dry_run=dry_run)
     return {"agent": agent, "model": model, "command": command, "run": run}

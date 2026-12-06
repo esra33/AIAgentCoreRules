@@ -201,6 +201,9 @@ class ProjectHandler(view.ReviewRequestHandler):
         if path == '/api/resume-feature':
             self._handle_resume_feature()
             return
+        if path == '/api/resume-task':
+            self._handle_resume_task()
+            return
         try:
             self._context()
             if self.directory is None or not (self.directory / 'state.json').is_file():
@@ -215,6 +218,16 @@ class ProjectHandler(view.ReviewRequestHandler):
             return
         try:
             result = resume_launch.resume_feature(self.project, body.get('feature'))
+            self._send_json({'result': result})
+        except (ValueError, TypeError, RuntimeError, OSError) as error:
+            self._send_json({'error': str(error)}, status=400)
+
+    def _handle_resume_task(self):
+        body = self._read_json_body()
+        if body is None:
+            return
+        try:
+            result = resume_launch.resume_task(self.project, body.get('feature'), body.get('task_id'), body.get('task_title'))
             self._send_json({'result': result})
         except (ValueError, TypeError, RuntimeError, OSError) as error:
             self._send_json({'error': str(error)}, status=400)
