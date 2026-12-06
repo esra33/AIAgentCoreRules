@@ -235,6 +235,9 @@ class ProjectHandler(view.ReviewRequestHandler):
         if path == '/api/resume-task':
             self._handle_resume_task()
             return
+        if path == '/api/complete-task':
+            self._handle_complete_task()
+            return
         try:
             self._context()
             if self.directory is None or not (self.directory / 'state.json').is_file():
@@ -268,16 +271,43 @@ class ProjectHandler(view.ReviewRequestHandler):
         except (ValueError, TypeError, RuntimeError, OSError) as error:
             self._send_json({'error': str(error)}, status=400)
 
-    def _launch_batch(self, body):
+    def _task_action_directory(self, *, expected_feature=None):
         if self.headers.get_content_type() != 'application/json':
-            raise ValueError('Batch actions require a JSON request')
+            raise ValueError('Task actions require a JSON request')
         origin = self.headers.get('Origin')
         if origin and urlsplit(origin).netloc != self.headers.get('Host'):
-            raise ValueError('Batch actions must come from this preview')
-        name = body.get('feature')
-        if not isinstance(name, str) or name != parse_qs(urlsplit(self.path).query).get('feature', [None])[0]:
+            raise ValueError('Task actions must come from this preview')
+        name = parse_qs(urlsplit(self.path).query).get('feature', [''])[0]
+        if expected_feature is not None and name != expected_feature:
             raise ValueError('Select the feature before launching a batch')
-        directory = feature_path(self.features_root, name)
+        return feature_path(self.features_root, name)
+
+    def _handle_complete_task(self):
+        body = super()._read_json_body()
+        if body is None:
+            return
+        try:
+            directory = self._task_action_directory()
+            task_id = body.get('task_id') if isinstance(body, dict) else None
+            state = feature_state.load_state(directory)
+            task = next((item for item in state['tasks'] if item['id'] == task_id), None)
+            if state.get('workflow_version') != 2 or not task:
+                raise ValueError('Unknown Phase 3 task')
+            if state['batches'].get(task_id):
+                raise ValueError('Complete this task through its batch plan')
+            if task['status'] != 'done':
+                if not task_review.can_launch(state, task):
+                    raise ValueError('This task is outside active Phase 3 implementation')
+                feature_state.update_state(directory, 'task', {'id': task_id, 'status': 'done'}, state['revision'])
+            self._send_json({'ok': True})
+        except (ValueError, OSError) as error:
+            self._send_json({'error': str(error)}, status=400)
+
+    def _launch_batch(self, body):
+        name = body.get('feature')
+        if not isinstance(name, str):
+            raise ValueError('Select the feature before launching a batch')
+        directory = self._task_action_directory(expected_feature=name)
         task_id = body.get('task_id')
         index = body.get('batch')
         action = body.get('action')

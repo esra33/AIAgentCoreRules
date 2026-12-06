@@ -257,7 +257,10 @@ PAGE_TEMPLATE = """<!doctype html>
       + (!review.batches.length && review.can_resume && window.projectTopology
         ? '<p><button type="button" class="resume-feature" data-feature="' + escapeAttribute(featureName)
           + '" data-task-id="' + escapeAttribute(review.id) + '" data-task-title="' + escapeAttribute(task.title)
-          + '" onclick="resumeTask(this)">Resume</button> <span class="copied" role="status"></span></p>' : '')
+          + '" onclick="resumeTask(this)">Resume</button> <span class="copied" role="status"></span>'
+          + ' <button type="button" class="resume-feature" data-task-id="' + escapeAttribute(review.id)
+          + '" onclick="markTaskComplete(this)">Mark complete</button>'
+          + ' <span class="copied" role="status"></span></p>' : '')
       + review.batches.map((batch) => {{
         const url = /^https?:\\/\\//i.test(batch.url || '') ? batch.url : '';
         const pr = batch.pr ? ' · ' + (url ? '<a href="' + escapeAttribute(url) + '" target="_blank" rel="noopener">PR #' + batch.pr + '</a>' : 'PR #' + batch.pr) : '';
@@ -623,6 +626,25 @@ LIVE_SCRIPT_TEMPLATE = """
       }}
     }} catch (err) {{
       // server unreachable mid-poll (e.g. shutting down) -- skip this round, try again next tick
+    }}
+  }}
+  async function markTaskComplete(button) {{
+    const feedback = button.nextElementSibling;
+    button.disabled = true;
+    feedback.textContent = 'Saving…';
+    try {{
+      const response = await fetch('/api/complete-task', {{
+        method: 'POST',
+        headers: {{'Content-Type': 'application/json'}},
+        body: JSON.stringify({{task_id: button.dataset.taskId}}),
+      }});
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || 'Could not save task completion.');
+      feedback.textContent = 'Marked complete.';
+      await pollState();
+    }} catch (error) {{
+      feedback.textContent = error.message;
+      button.disabled = false;
     }}
   }}
   setInterval(pollState, {poll_interval_ms});
