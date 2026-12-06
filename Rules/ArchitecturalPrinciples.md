@@ -116,7 +116,7 @@ No to both → no interface. Yes to either → the interface is required, and th
 
 Avoid deep concrete class inheritance chains. They create tight coupling and make classes difficult to refactor. Interface-based `is-a` is fine — the problem is chaining concrete implementations.
 
-- Implement interfaces freely — they are contracts, not coupling.
+- Implement existing interfaces where their contracts apply. Introduce a new interface only when a current requirement calls for polymorphism or reduced exposure.
 - Extend a concrete base class only one level deep. If a second extension is needed, extract the shared behavior into a composed object instead.
 - Extract independent concerns into focused controller/handler objects and hold them as fields.
 - The owning class exposes their contracts as properties — never the concrete type.
@@ -128,6 +128,19 @@ public MissionCenterStageController stageController { get; }
 ```
 
 Multi-step sequences are a common composition target — an async loop runner is a composed object, not a base class. → See [[MultyStepOperationsRules]].
+
+---
+
+## Architectural Simplicity and Cognitive Maintainability
+
+Human comprehensibility is a first-class engineering requirement alongside correctness, performance, extensibility, and testability.
+
+- Make the main execution path explicit. Prefer direct calls and composition when they make the flow easier to follow.
+- Choose the implementation with the lowest cognitive complexity among those that satisfy the current requirements. Introduce a design pattern or abstraction only when it solves a concrete problem in the current design.
+- Minimize the number of components an engineer must understand to follow the main execution path. Keep independent responsibilities focused.
+- Use domain terminology for components and operations. Name each component for the role it plays in the feature.
+
+An engineer should be able to follow the main execution path from the code. Use documentation to capture design rationale and constraints.
 
 ---
 
@@ -153,6 +166,8 @@ assembly_rules:
 hard_rules:
   - Do not add a dependency unless its interface is in scope — request the source if missing.
   - "[SRP] Do not merge two responsibilities into one class to save files."
+  - "During design, identify the current requirement served by each new interface, wrapper, or architectural layer. Use direct implementation when it satisfies that requirement within the existing architecture."
+  - "Before completion, trace the main execution path and remove intermediaries whose removal preserves all established behaviors, contracts, and boundaries."
   - New behavior requires a new class or override — not a flag on an existing method.
   - "[DIP] Add an interface only for polymorphism or to reduce exposure — never one interface per class by default."
   - "[DIP] When either trigger applies, the public surface must expose the interface, never the concrete type."
