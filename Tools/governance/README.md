@@ -22,11 +22,12 @@ this one deliberately fails *closed*. It is standalone on purpose (no import fro
   - on any exception (bad input, corrupt `policy.json`, a crashed regex): prints a message to
     stderr and **exits 2**, which Claude Code blocks on unconditionally. A hook *timeout* needs
     `"onFailure": "block"` on the hook's registration (in `Tools/setup/settings.core.json`) to
-    fail closed too — exit 2 and `onFailure: "block"` cover two different failure shapes.
+    fail closed too. The registration requires Claude Code 2.1.295 or later.
 - `audit.py` — a redacted, permission-locked log of every evaluation (`write_audit`), plus
-  `read_recent` for the dashboard tab. File `0600`, parent directory `0700`, session id hashed
-  (SHA-256, truncated) — never raw, never the full command (summary capped at
-  `MAX_SUMMARY_LEN`), never file contents. Defaults to
+  `read_recent` for the dashboard tab. The `0600` log lives in a `0700` directory and
+  records timestamps, a truncated SHA-256 session hash, and decision metadata.
+  Each entry excludes command text, working directory, file contents, and exception details.
+  Defaults to
   `<main checkout>/GitIgnoreReports/Governance/audit.log`; override with
   `$GOVERNANCE_AUDIT_LOG_PATH` (tests always pass an explicit `path=` instead of touching that
   default).

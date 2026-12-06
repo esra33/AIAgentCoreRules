@@ -27,9 +27,9 @@ governance:
      itself is treated as deny, not pass-through. If a Bash command is unexpectedly blocked
      with a hook-error message, treat it as policy.json or the hook needing a fix, not as
      permission to bypass the hook."
-  - "[GOV] Every evaluation (pass, deny, ask, and hook-crash) is written to a dedicated,
-     permission-locked audit log (Tools/governance/audit.py) — redacted (no file contents, no
-     raw session id) and separate from the shared hooks.log the advisory hooks use."
+  - "[GOV] The hook attempts to record each pass, deny, ask, or caught error in a dedicated
+     permission-locked audit log (Tools/governance/audit.py). Records contain decision
+     metadata and a hashed session ID. A process killed externally may leave no audit entry."
 ```
 
 ## Extending the policy

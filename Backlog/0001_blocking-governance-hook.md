@@ -4,6 +4,7 @@
 - **Effort:** Large
 - **Lane:** large_task
 - **Depends on:** none (pairs naturally with 0002, 0003)
+- **Status:** Resolved
 
 ## Problem
 
@@ -58,3 +59,26 @@ Two sibling projects both have this and AIAgentCoreRules doesn't:
 - The audit log never contains file contents or a raw session id — verify by
   inspecting a generated log entry.
 - `Rules/MetaRouter.md` lists `Rules/GovernancePolicy.md` as always-loaded.
+
+## Resolution
+
+The Bash governance hook introduced in `15cee0b` uses the canonical deny/ask
+policy and runs alongside the advisory hooks. Closure removed raw commands,
+working directories, and exception text from new audit entries. The dashboard
+shows decision outcomes and timestamps, including for older records.
+
+Verified in Claude Code 2.1.308 using temporary host fixtures, synthetic data,
+and a localhost mock model endpoint.
+
+- The deny rule blocked a read of a synthetic `.env` fixture.
+- The ask rule generated a permission request before a recursive delete of
+  disposable fixture data. Rejecting preserved the data. Approving ran the command.
+- Killing the policy process mid-check and inducing a timeout each blocked
+  the pending Bash call through the registered fail-closed setting.
+- A generated audit log had mode `0600` and excluded synthetic file contents
+  and the raw session ID.
+- MetaRouter lists GovernancePolicy as always-loaded, CoreTags links it via
+  `[GOV]`, and the four advisory hook registrations remain present.
+
+All 23 governance tests and 80 dashboard tests passed. The dashboard rendering
+check also confirmed that it omits command summaries from legacy records.

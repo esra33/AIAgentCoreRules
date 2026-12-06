@@ -1,5 +1,5 @@
 """Backlog 0001 acceptance criteria: the audit log must be 0600/0700, redact the session id, and
-never carry file contents or more than a capped summary of the command."""
+omit all tool input, including file contents embedded in commands."""
 import json
 import os
 import stat
@@ -46,13 +46,17 @@ class WriteAuditTests(unittest.TestCase):
         entry = self._read_entries()[0]
         self.assertIsNone(entry["session"])
 
-    def test_command_summary_is_capped_and_no_other_content_leaks(self):
-        long_command = "cat " + ("x" * 1000)
-        audit.write_audit({"tool_input": {"command": long_command}}, decision="deny",
+    def test_audit_excludes_caller_supplied_text(self):
+        hook = {
+            "cwd": "/synthetic-private-path",
+            "tool_name": "synthetic-private-tool",
+            "tool_input": {"command": "printf 'synthetic-file-body' > fixture.txt"},
+        }
+        audit.write_audit(hook, decision="deny",
                            rule_id="D3", outcome="denied", path=self.log_path)
         entry = self._read_entries()[0]
-        self.assertLessEqual(len(entry["summary"]), audit.MAX_SUMMARY_LEN)
-        self.assertNotIn("file_contents", entry)
+        self.assertEqual(set(entry), {"time", "session", "tool", "decision", "rule_id", "outcome"})
+        self.assertNotIn("synthetic-", json.dumps(entry))
 
     def test_appends_without_truncating_prior_entries(self):
         audit.write_audit({"session_id": "s1"}, decision=None, rule_id=None, outcome="passed",

@@ -81,7 +81,7 @@ registered or pruned project surfaces on the next poll with no extra plumbing.
   routed tools, each with a lazy, click-triggered `--help` fetch.
 - **Governance** — `Tools/governance/policy.json`'s deny/ask rules, replayed live through
   `policy_engine` against their own hit/miss examples, cross-referenced with recent
-  `audit.py` history per rule.
+  `audit.py` decision outcomes and timestamps per rule.
 - **Routing + Governance graph** — a node/edge graph combining `MetaRouter.md`'s
   `mode_fork`/`routing` tables with `policy.json`'s deny/ask rules. Routing and governance are
   independent axes over the same request — routing decides which rule/process files load based

@@ -1,8 +1,7 @@
 """Redacted, permission-locked audit log for the governance hook.
 
-Modeled on engineering-support-kit's governance/ write_audit: 0600 log file, 0700 parent dir, a
-hashed (not raw) session id, and a capped command summary -- never file contents, never a raw
-command beyond that capped summary, never the raw session id.
+Records policy decision metadata and a hashed session ID in a 0600 log file
+under a 0700 directory.
 """
 import hashlib
 import json
@@ -16,7 +15,6 @@ import project_root  # noqa: E402
 
 REPORTS_SUBDIR = ("GitIgnoreReports", "Governance")
 LOG_FILENAME = "audit.log"
-MAX_SUMMARY_LEN = 300
 
 
 def default_log_path():
@@ -34,10 +32,6 @@ def _hash_session_id(session_id):
     return hashlib.sha256(str(session_id).encode("utf-8")).hexdigest()[:12]
 
 
-def _summarize_command(command):
-    return (command or "")[:MAX_SUMMARY_LEN]
-
-
 def write_audit(hook, decision, rule_id, outcome, path=None):
     """Append one redacted entry. hook is the raw PreToolUse stdin payload (dict)."""
     path = Path(path) if path else default_log_path()
@@ -47,12 +41,10 @@ def write_audit(hook, decision, rule_id, outcome, path=None):
     entry = {
         "time": int(time.time()),
         "session": _hash_session_id(hook.get("session_id")),
-        "cwd": hook.get("cwd"),
-        "tool": hook.get("tool_name"),
+        "tool": "Bash",
         "decision": decision,
         "rule_id": rule_id,
         "outcome": outcome,
-        "summary": _summarize_command((hook.get("tool_input") or {}).get("command")),
     }
     line = json.dumps(entry) + "\n"
 
