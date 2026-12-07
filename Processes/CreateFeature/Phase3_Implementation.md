@@ -6,7 +6,7 @@ Read CodingStandards, ArchitecturalPrinciples, TestingRules, and relevant host r
 
 ## Step 1 — V0 scaffold and test skeleton
 
-After Gate 2, run the existing `Tools/mermaid-graph/mermaid-graph.sh scaffold` preview against the approved class diagram; compare generated paths to the File Plan, record unsupported constructs and ownership, then apply. Do not recreate V0 tasks already completed. Create one unit-test class per use-case category, with one named test per unit-testable permutation. Pending tests may remain pending until their implementation task; record that status. Put integration permutations in a collapsible `Future Work — Integration Tests` section with IDs, environment, and reason for deferral.
+After Gate 2, run the existing `Tools/mermaid-graph/mermaid-graph.sh scaffold` preview against the approved class diagram; compare generated paths to the File Plan, record unsupported constructs and ownership, then apply. For version 3, if Gate 2 approved a design without a scaffold-compatible class diagram, record that decision in the Implementation report and skip the scaffold. Do not recreate V0 tasks already completed. Create one unit-test class per use-case category, with one named test per unit-testable permutation. Pending tests may remain pending until their implementation task; record that status. Put integration permutations in a collapsible `Future Work — Integration Tests` section with IDs, environment, and reason for deferral.
 
 ## Step 2 — Implement and test tasks
 

@@ -1,10 +1,9 @@
 # Feature state
 
-New features use `workflow_version: 2` with phases `1_intake`,
-`2_discovery_design`, `3_implementation`, and `4_verification_learning`.
-Existing states without a version use the legacy eight-phase workflow. Examples below
-using phases 5–8 describe that legacy workflow. The temporary plan/apply migrator is
-documented in `Tools/feature-state/README.md`.
+New features use `workflow_version: 3`. The phases are `1_intake_and_discovery`,
+`2_design_and_planning`, `3_implementation`, and `4_verification_learning`.
+Version 2 keeps its recorded four-phase flow. States without a version use v1.
+For v2-to-v3 migration, use `/migrate-feature-workflow <FeatureName>`.
 
 `state.json` in each feature directory is authoritative. The tool generates `<Name>_Progress.md` for human review; edits to that projection are overwritten. Runtime uses Python's standard library only.
 
@@ -27,7 +26,7 @@ All mutating commands require the revision returned by `get`. A stale revision f
 
 The state preserves the established feature fields: `feature`, `current_phase`, `status`, `updated_at`, `artifacts`, `sessions`, `sources_of_truth`, `pull_requests`, `batches`, `step_status`, `tdd_sections`, and `checkpoint`. It adds `schema_version`, `revision`, `gates` (ordered handoff objects), `closed` (ordered lifecycle history), `tasks`, `artifact_roles` (feature-relative paths), and `legacy_notes`.
 
-`artifact_roles`' known keys: `tdd`, `gdd`, `task_list`, `framework_class_diagram`,
+`artifact_roles`' known keys: `tdd`, `gdd`, `task_list`, `use_cases`, `framework_class_diagram`,
 `concrete_class_diagram`, `flow_diagram`, `life_cycle_diagram`, and `performance` (the last is
 resolved from the reports root, not a stored path). The doc-review preview renders one tab per
 key it finds set — see [[12_DocReview]]'s fixed-tabs list and [[ChangeClassification]]'s
@@ -38,7 +37,7 @@ Task objects contain an `id` such as `T1`, a `status` of `todo`, `partial`, or `
 Commands accept a JSON payload file:
 
 - `checkpoint`: any of `checkpoint`, `step_status`, `tdd_sections`, `artifacts`, `sessions`, `sources_of_truth`, and active `status`.
-- `gate`: `phase_completed`, `gate_confirmed_by`, `next_phase`, and handoff details. `phase_completed` is a label beginning with `Phase N` matching the current phase (for example, `"Phase 7 — Verification"`), not its machine key. `next_phase` is the immediate successor machine key (for example, `"8_retrospective"`), as used by `current_phase`. Duplicate gate records are refused. For Phase 8 only, omit `next_phase` (or use null) to complete the feature. Appends the gate and clears checkpoint/step/section state. Engineer confirmation must already have occurred; the tool cannot verify chat approval.
+- `gate`: `phase_completed`, `gate_confirmed_by`, `next_phase`, and handoff details. `phase_completed` is a label beginning with `Phase N` matching the current phase (for example, `"Phase 7 — Verification"`), not its machine key. `next_phase` is the immediate successor machine key (for example, `"8_retrospective"`), as used by `current_phase`. Duplicate gate records are refused. At the final phase of the recorded workflow, omit `next_phase` to complete the feature. Appends the gate and clears checkpoint and step state. Engineer confirmation must already have occurred; the tool cannot verify chat approval.
 - `close`: closing `status` and engineer-provided `reason`; appends history without changing checkpoint/gates.
 - `reopen`: optional `reason`; only abandoned/superseded/on-hold features can reopen.
 - `pr`: `phase` such as `V0` and positive integer `number`.
@@ -108,3 +107,11 @@ and default to no links and inactive for older tasks.
 Set `implementation_active` to true only during active Phase 4 implementation with no open
 batch PR. Completing a task, opening its batch PR, or leaving active implementation clears
 the flag. Resuming implementation requires an explicit task update.
+
+
+For v3, register a nonempty feature-local phase report before every gate. Gate 1 takes
+`gdd_confirmed: true` and a nonblank `gdd_source` in its payload. Gate 2 requires separate
+nonempty files registered as `tdd`, `task_list`, and `use_cases`, along with the reviewed
+`tdd_sections` decisions listed in the Phase 2 process. Skipped optional sections require
+nonblank `optional_section_reasons`. The engineer's explicit gate confirmation approves
+the registered evidence. See [Phase 2](../Processes/CreateFeature/Phase2_DesignPlanning.md).

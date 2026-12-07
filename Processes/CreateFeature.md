@@ -3,13 +3,13 @@
 # Create Feature — Wizard Process
 
 > **Superseded.** This file has been replaced by `CreateFeature/index.md` and its phase files.
-> Load `./CreateFeature/index.md` instead.
+> Load the index for the feature’s workflow version.
 
 ---
 
 An interactive, phase-gated process for designing and implementing a new feature collaboratively.
 
-**Historical note:** This superseded draft uses different phase numbers. The active version-2 process requires design approval at Gate 2 before code; version-1 features use `CreateFeature/legacy-index.md`. Every gate requires explicit engineer confirmation.
+**Historical note:** This superseded draft uses different phase numbers. Versions 2 and 3 require design approval at Gate 2 before code. Read `CreateFeature/index-v3.md` for new features, `CreateFeature/index.md` for v2, or `CreateFeature/legacy-index.md` for v1. Every gate requires explicit engineer confirmation.
 
 ---
 

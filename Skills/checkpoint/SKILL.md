@@ -18,8 +18,7 @@ Use `checkpoint` with the replacement checkpoint and synchronized step/section s
 
 
 Paths are relative to the AIAgentCoreRules root (the parent of the `Rules/` folder that holds
-MetaRouter.md). The progress file lives in the feature's working folder — see
-`Processes/CreateFeature/index.md` ("Progress File").
+MetaRouter.md). Resolve the feature working folder with `Tools/setup/project_config.py --project <project-root> get features`.
 
 ```yaml
 steps:

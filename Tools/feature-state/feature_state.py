@@ -12,12 +12,25 @@ from contextlib import contextmanager
 from datetime import datetime, timezone
 
 SCHEMA_VERSION = 1
+CURRENT_WORKFLOW = 3
+WORKFLOW_V3_PENDING = ".workflow-v3-pending"
+WORKFLOW_INDEXES = {1: "legacy-index.md", 2: "index.md", 3: "index-v3.md"}
+REQUIRED_DESIGN_SECTIONS = (
+    "Objective", "Architecture", "Best Practices", "Related Documentation",
+    "Development Plan — Stage Levels", "Development Plan — Final Touches",
+    "Design and Support Tools", "Risks", "Future Work",
+)
+OPTIONAL_DESIGN_SECTIONS = (
+    "Architecture Diagrams", "Data Reconciliation Strategy", "CS Strategy",
+    "Edge Cases", "CMS Data Pipeline", "Other Notes",
+)
 CLASS_DIAGRAM_ROLES = {"framework_class_diagram", "concrete_class_diagram"}
 STATUSES = {"in_progress", "at_gate", "complete", "abandoned", "superseded", "on_hold"}
 CLOSED = {"complete", "abandoned", "superseded", "on_hold"}
 WORKFLOWS = {
     1: ("1_intake", "2_discovery", "3_design", "4_implementation", "5_unit_tests", "6_integration", "7_verification", "8_retrospective"),
     2: ("1_intake", "2_discovery_design", "3_implementation", "4_verification_learning"),
+    3: ("1_intake_and_discovery", "2_design_and_planning", "3_implementation", "4_verification_learning"),
 }
 PHASES = set().union(*map(set, WORKFLOWS.values()))
 
@@ -26,13 +39,17 @@ class StateError(ValueError):
     """Invalid state, stale revision, or unsupported legacy data."""
 
 
+def phase_name(key):
+    return key.partition("_")[2].replace("_", " ").title().replace(" And ", " and ")
+
+
 def now():
     return datetime.now(timezone.utc).isoformat()
 
 
 def empty_state(feature, workflow_version=1):
     return {"schema_version": 1, "workflow_version": workflow_version, "revision": 0, "feature": feature,
-            "current_phase": "1_intake", "status": "in_progress", "updated_at": now(),
+            "current_phase": WORKFLOWS[workflow_version][0], "status": "in_progress", "updated_at": now(),
             "artifacts": [], "sessions": [], "sources_of_truth": [], "pull_requests": {},
             "batches": {}, "step_status": {}, "tdd_sections": {}, "optional_section_reasons": {}, "checkpoint": {},
             "gates": [], "closed": [], "tasks": [], "artifact_roles": {}, "phase_reports": {},
@@ -247,7 +264,7 @@ def create_state(feature_dir, feature=None):
             raise StateError("feature state already exists")
         if list(directory.glob("*_Progress.md")):
             raise StateError("legacy Progress exists: migrate it explicitly")
-        state = empty_state(feature or directory.name, workflow_version=2)
+        state = empty_state(feature or directory.name, workflow_version=CURRENT_WORKFLOW)
         if state["feature"] != directory.name:
             raise StateError("feature identity must match its directory name")
         state["revision"] = 1
@@ -260,10 +277,51 @@ def migrate_feature(feature_dir, apply=False, expected_fingerprint=None):
     return migrate(feature_dir, apply, expected_fingerprint)
 
 
+def report_phases(workflow_version):
+    phases = WORKFLOWS[workflow_version]
+    return phases if workflow_version == 3 else phases[1:]
+
+
+def require_document(directory, path, label):
+    if not path:
+        raise StateError(f"{label} must be registered before gate")
+    source = (directory / path).resolve()
+    if not source.is_relative_to(directory.resolve()) or not source.is_file():
+        raise StateError(f"{label} must be a feature-local file")
+    if not source.read_text().strip():
+        raise StateError(f"{label} must contain reviewable evidence")
+    return source
+
+
+def validate_design_workflow_gate(directory, state, payload):
+    confirmed_by = payload["gate_confirmed_by"]
+    if not isinstance(confirmed_by, str) or not confirmed_by.strip():
+        raise StateError("gate requires a named engineer confirmation")
+    phase = state["current_phase"]
+    require_document(directory, state["phase_reports"].get(phase), "Phase report")
+    if phase == "1_intake_and_discovery":
+        source = payload.get("gdd_source")
+        if payload.get("gdd_confirmed") is not True or not isinstance(source, str) or not source.strip():
+            raise StateError("Gate 1 requires a confirmed GDD and its source")
+    if phase == "2_design_and_planning":
+        documents = {require_document(directory, state["artifact_roles"].get(role), role)
+                     for role in ("tdd", "task_list", "use_cases")}
+        if len(documents) != 3:
+            raise StateError("Gate 2 requires separate TDD, task list, and use cases")
+        sections = state["tdd_sections"]
+        pending = [name for name in REQUIRED_DESIGN_SECTIONS if sections.get(name) != "approved"]
+        pending += [name for name in OPTIONAL_DESIGN_SECTIONS
+                    if sections.get(name) not in {"approved", "not_applicable"}]
+        if pending:
+            raise StateError("Gate 2 requires decisions for: " + ", ".join(pending))
+
+
 def update_state(feature_dir, operation, payload, expected_revision):
     if not isinstance(payload, dict) or type(expected_revision) is not int:
         raise StateError("updates require an object payload and integer expected revision")
     with state_lock(feature_dir):
+        if (Path(feature_dir) / WORKFLOW_V3_PENDING).exists():
+            raise StateError("interrupted v3 migration; run rollback before mutating state")
         state = load_state(feature_dir)
         if state["revision"] != expected_revision:
             raise StateError("stale revision: re-read feature state before updating")
@@ -296,9 +354,10 @@ def update_state(feature_dir, operation, payload, expected_revision):
                 raise StateError(f"gate next_phase must be {expected_next!r}")
             if any(not gate.get("legacy_history") and re.match(r"^Phase " + str(phase_number) + r"\b", str(gate.get("phase_completed", ""))) for gate in state["gates"]):
                 raise StateError("gate for this phase is already recorded")
-            PHASES_REQUIRING_REPORT = set(workflow[1:])
-            if state["current_phase"] in PHASES_REQUIRING_REPORT and not state.get("phase_reports", {}).get(state["current_phase"]):
+            if state["current_phase"] in report_phases(state["workflow_version"]) and not state.get("phase_reports", {}).get(state["current_phase"]):
                 raise StateError("phase report required before gate — run 'phase-report' first")
+            if state["workflow_version"] == 3:
+                validate_design_workflow_gate(Path(feature_dir), state, payload)
             gate = {key: value for key, value in payload.items() if key != "next_phase"}
             state["gates"].append(gate)
             state["current_phase"] = expected_next or state["current_phase"]
@@ -318,9 +377,9 @@ def update_state(feature_dir, operation, payload, expected_revision):
         elif operation == "phase-report":
             phase = payload.get("phase")
             path = payload.get("path")
-            PHASES_REQUIRING_REPORT = set(WORKFLOWS[state["workflow_version"]][1:])
-            if phase not in PHASES_REQUIRING_REPORT:
-                raise StateError(f"phase-report requires one of {PHASES_REQUIRING_REPORT}")
+            allowed_phases = report_phases(state["workflow_version"])
+            if phase not in allowed_phases:
+                raise StateError(f"phase-report requires one of {allowed_phases}")
             if phase != state["current_phase"]:
                 raise StateError("phase report can only be registered for the current phase")
             if not isinstance(path, str) or Path(path).is_absolute() or ".." in Path(path).parts:

@@ -33,11 +33,19 @@ class StructuredFeatureViewsTest(unittest.TestCase):
         self.assertIn(self.folder / 'state.json', progress_view.watched_paths(self.progress))
 
     def test_json_section_statuses_match_template_headings(self):
+        report = self.folder / 'Discovery.md'
+        report.write_text('# Discovery evidence')
+        self.state = update_state(self.folder, 'phase-report', {
+            'phase': self.state['current_phase'], 'path': report.name}, self.state['revision'])
+        self.state = update_state(self.folder, 'gate', {
+            'phase_completed': 'Phase 1', 'gate_confirmed_by': 'Engineer',
+            'next_phase': '2_design_and_planning', 'gdd_confirmed': True,
+            'gdd_source': 'GDD'}, self.state['revision'])
         update_state(self.folder, 'checkpoint', {
-            'step_status': {'1a': 'done', '1b': 'in_progress'},
+            'step_status': {'Step 2': 'in_progress'},
             'tdd_sections': {'Objective': 'approved', 'Related documentation': 'drafting'}}, self.state['revision'])
-        intake = progress_view.build_model(self.progress)['phases'][0]
-        step = next(step for step in intake['steps'] if step['key'] == '1b')
+        intake = progress_view.build_model(self.progress)['phases'][1]
+        step = next(step for step in intake['steps'] if step['key'] == 'Step 2')
         sections = {section['title']: section['state'] for section in step['sections']}
         self.assertEqual(step['state'], 'partial')
         self.assertEqual(sections['Objective'], 'done')
@@ -55,7 +63,7 @@ class StructuredFeatureViewsTest(unittest.TestCase):
             '## Development plan\n### V0 — Tool\n| # | Title | Status |\n|---|---|---|\n| T1 | Document task | [x] |\n')
         update_state(self.folder, 'task', {'id': 'T2', 'title': 'JSON task', 'status': 'partial'}, self.state['revision'])
         model = progress_view.build_model(self.progress)
-        implementation = next(phase for phase in model['phases'] if phase['key'] == '4_implementation')
+        implementation = next(phase for phase in model['phases'] if phase['key'] == '3_implementation')
         tasks = {task['id']: task for stage in implementation['dev_phases'] for task in stage['tasks']}
         self.assertEqual(tasks['T1']['status'], 'todo')
         self.assertEqual(tasks['T2']['status'], 'partial')
@@ -66,7 +74,7 @@ class StructuredFeatureViewsTest(unittest.TestCase):
             '## Development plan\n### V0 — Tool\n| # | Title | Status |\n|---|---|---|\n| 1 | Document task | [ ] |\n')
         update_state(self.folder, 'task', {'id': 'T1', 'title': 'Document task', 'status': 'done'}, self.state['revision'])
         model = progress_view.build_model(self.progress)
-        implementation = next(phase for phase in model['phases'] if phase['key'] == '4_implementation')
+        implementation = next(phase for phase in model['phases'] if phase['key'] == '3_implementation')
         tasks = [task for stage in implementation['dev_phases'] for task in stage['tasks']]
         self.assertEqual([(task['id'], task['status']) for task in tasks], [('1', 'done')])
 

@@ -66,8 +66,8 @@ mode_fork:
     skill:      "reviewing an actual open PR (by number/URL/branch, not just the mode's free-text triggers) → ../Skills/pr-review/SKILL.md runs this as a fresh adversarial-review subagent instead of inline"
   feature:
     looks_like: "implement / build / add feature X / here is the GDD / /feature <Name>"
-    output:     "code, tests, integration — with all 8 gates"
-    load:       [../Processes/CreateFeature/index.md]
+    output:     "code, tests, integration — with the gates of the recorded workflow"
+    load:       [../Processes/CreateFeature/index-v3.md]
   other:
     looks_like: "questions, tooling/config, docs, anything not above"
     output:     "whatever was asked — routing table only"
@@ -128,7 +128,7 @@ When a task matches a process, load the process and follow it. Processes are wiz
 ```yaml
 routing:
   # Processes — load and follow step by step
-  create_new_feature:             [../Processes/CreateFeature/index.md]
+  create_new_feature:             [../Processes/CreateFeature/index-v3.md]
   small_bounded_change:           [../Processes/SmallTask.md]
   larger_bounded_change:          [../Processes/LargeTask.md]   # tool · framework change · cross-system refactor, one session
   diagnose_and_fix_bug:           [../Processes/BugFix.md]

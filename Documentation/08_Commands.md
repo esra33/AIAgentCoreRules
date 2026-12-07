@@ -16,8 +16,9 @@ commands — see the host project's documentation.
 
 | Command | What it does |
 |---|---|
-| `/feature <Name> [GDD path]` | Starts the 8-phase Create Feature process. If the feature already has a progress file, offers `/resume-work` instead. |
+| `/feature <Name> [GDD path]` | Starts CreateFeature v3 with GDD intake and discovery. If the feature already has a progress file, offers `/resume-work` instead. |
 | `/checkpoint [Name] [note]` | Saves where work stopped inside the current phase to `<Name>_Progress.md`: done, in flight, next action, pending decisions, notes. |
+| `/migrate-feature-workflow <FeatureName>` | Previews the v2-to-v3 phase mapping and approval history for an active feature. Applies after engineer approval and provides a resume command. In Codex use `$migrate-feature-workflow <FeatureName>`. |
 | `/resume-work [Name]` | In Codex, start a fresh conversation in the same checkout and send `$resume-work <FeatureName>`. Picks a feature up in a fresh session: tags the session with the feature and phase, reloads the current phase, its rules and documents, reports drift (including a newer Confluence version and open comments on a running doc-review server), and waits for confirmation. With no name, lists unfinished features and asks which one to pick up, then continues with it. |
 | `/small-task <ask>` | Starts the Small Task process directly: records the lane and loads the process without classifying the request first. |
 | `/large-task <ask>` | Starts the Large Task process: discovery, a `plan.md` the engineer approves before any code, then stepwise implementation and tests — finished within the one session. Work that cannot finish there is offered `/feature`. |

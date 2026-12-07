@@ -1,6 +1,6 @@
 # Technical Design Document — [Feature Name]
 
-> Address required sections in Intake. Discovery and Design updates this document in place before implementation. Sections marked Optional may be skipped only with a recorded reason.
+> In v3, fill and review this document during Phase 2 after discovery approval. In v1 and v2, follow the recorded phase process. Sections marked Optional may be skipped only with a recorded reason.
 
 ---
 
@@ -40,7 +40,7 @@ leave it alongside the Architecture Diagrams subsection below once this section 
 
 ### Files & Types Changed
 [Every file/type this section names, classified per [[ChangeClassification]]. Exact paths may still
-be TBD before Phase 2 Discovery — classify by type anyway. State "None for this feature" under an
+be TBD during the architecture review. Resolve paths in the File Plan before implementation. State "None for this feature" under an
 empty group rather than omitting it.]
 
 ### 🟢 New
@@ -94,10 +94,10 @@ Miro embed/frame links live in the page published to Confluence (see the host's 
 file), not in this local Markdown copy.]
 
 ### File Plan
-[Filled or completed in Phase 3 from the Discovery report; Phase 4 works through it task by task.
-May be partly filled in Phase 1 when the files are already known. **Use Cases** is optional —
+[Complete this table during the design phase using the discovery report. Implementation works
+through it task by task. **Use Cases** is optional for an individual task —
 leave it blank for a task with no specific use case (a refactor, a tooling task); otherwise list
-the ids (from `[FeatureName]_UseCases.md`, see its id convention in [[Phase1_Intake]]) this file's
+the IDs in `[FeatureName]_UseCases.md` this file's
 change exists to satisfy, e.g. `SlimF8-F11`.]
 
 | Task | Path | Change | Responsibility | Use Cases |

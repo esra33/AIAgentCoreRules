@@ -7,7 +7,7 @@ from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "doc-review"))
-from feature_state import StateError, create_state, empty_state, load_state, save_state, update_state
+from feature_state import StateError, empty_state, load_state, save_state, update_state
 from migrate_workflow_v2 import PHASE_MAP, apply, plan, rollback
 from progress_view import build_model
 
@@ -20,7 +20,8 @@ class WorkflowV2Tests(unittest.TestCase):
         self.directory.mkdir()
 
     def test_four_gates_and_optional_sections(self):
-        state = create_state(self.directory)
+        state = empty_state(self.directory.name, 2)
+        save_state(self.directory, state)
         self.assertEqual(state["workflow_version"], 2)
         with self.assertRaises(StateError):
             update_state(self.directory, "checkpoint", {"tdd_sections": {"CS Strategy": "not_applicable"}}, state["revision"])
@@ -47,7 +48,8 @@ class WorkflowV2Tests(unittest.TestCase):
         self.assertEqual((skipped["state"], skipped["skip_reason"]), ("skipped", "No gifting"))
 
     def test_integration_checklist_in_implementation(self):
-        state = create_state(self.directory)
+        state = empty_state(self.directory.name, 2)
+        save_state(self.directory, state)
         state = update_state(self.directory, "gate", {"phase_completed": "Phase 1", "gate_confirmed_by": "Engineer", "next_phase": "2_discovery_design"}, state["revision"])
         state = update_state(self.directory, "phase-report", {"phase": "2_discovery_design", "path": "Feature_Design.md"}, state["revision"])
         state = update_state(self.directory, "gate", {"phase_completed": "Phase 2", "gate_confirmed_by": "Engineer", "next_phase": "3_implementation"}, state["revision"])

@@ -22,7 +22,7 @@ documented in its own page tree.
   - [[02_WorkModes#Loading rules on demand|Loading rules on demand]]
   - [[02_WorkModes#Delegation|Delegation]]
   - [[02_WorkModes#Stop and Verify|Stop and Verify]]
-- **[[03_CreateFeature|Create Feature Process]]** — the 8-phase gated feature workflow, including checkpoint and resume
+- **[[03_CreateFeature|Create Feature Process]]** — the gated feature workflow with discovery before design for new features, including checkpoint and resume
   - [[03_CreateFeature#Working folder|Working folder]]
   - [[03_CreateFeature#The phases|The phases]]
   - [[03_CreateFeature#Gate handoffs|Gate handoffs]]

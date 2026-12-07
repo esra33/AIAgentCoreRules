@@ -35,7 +35,7 @@ feature_development_mode:
     - "/feature <Name>"
   output:   "working code, tests, integration"
   gates:    "all 8 CreateFeature gates, engineer-confirmed"
-  process:  [../Processes/CreateFeature/index.md]
+  process:  [../Processes/CreateFeature/index-v3.md]
 ```
 
 **Do not silently escalate.** An investigation that produces a design document is complete. Offer

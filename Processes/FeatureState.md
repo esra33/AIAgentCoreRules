@@ -2,18 +2,23 @@
 
 ## Workflow versions
 
-`workflow_version` is 2 for newly created features. Existing states without this field are
-version 1 and retain the eight-phase transition sequence. Version 2 uses
-`1_intake → 2_discovery_design → 3_implementation → 4_verification_learning`.
-The tool validates gates and phase reports against the selected transition table.
-Do not change a feature's version directly; use the TEMPORARY migration plan/apply tool
-documented in `Tools/feature-state/README.md`.
+New features use `workflow_version: 3` and
+`1_intake_and_discovery → 2_design_and_planning → 3_implementation → 4_verification_learning`.
+Existing v2 features use `1_intake → 2_discovery_design → 3_implementation → 4_verification_learning`.
+Existing states without a version use the v1 eight-phase transition sequence.
+Resume with the index matching the recorded version. Use the explicit migration tools documented in
+[`Tools/feature-state/README.md`](../Tools/feature-state/README.md) to change versions.
 
-`tdd_sections` accepts `drafting`, `approved`, and `not_applicable`. Each
-`not_applicable` entry requires a matching nonblank `optional_section_reasons` entry.
-These Intake decisions remain visible in the Progress projection after Gate 1.
-Version-2 integration checklist updates occur during `3_implementation`; version-1
-updates remain in `6_integration`.
+Version 3 requires a registered report file for every gate. Gate 1 also requires
+`gdd_confirmed: true` and a nonblank `gdd_source` in the handoff. Gate 2 requires
+separate registered `tdd`, `task_list`, and `use_cases` files and the decisions listed in
+[Phase 2](CreateFeature/Phase2_DesignPlanning.md). Required sections are `approved`.
+Optional sections are `approved` or `not_applicable` with a matching nonblank
+`optional_section_reasons` entry. `drafting` is available during review. Gate confirmation
+records the engineer's approval of the evidence.
+
+Section decisions remain visible after gates. The integration checklist is updated during
+`3_implementation` in v2 and v3 and during `6_integration` in v1.
 
 ## Authoritative feature state
 
@@ -81,13 +86,13 @@ either one was the root cause of two Corrections in the 2026-11-18 retro that ad
 | `pull_requests` | `pr` (feature-pr, publish-batch) | progress_view.py, feature-pr | Keyed by `V<n>` phase. |
 | `batches` | `batch` (publish-batch) | progress_view.py, publish-batch's own `get` | |
 | `step_status` | `checkpoint`; cleared by `gate` | progress_view.py step badges | |
-| `tdd_sections` | `checkpoint`; cleared by `gate` | progress_view.py section badges | |
+| `tdd_sections` | `checkpoint` | progress_view.py section badges | |
 | `checkpoint` | `checkpoint`; cleared by `gate` | resume-work, progress_view.py, `list_features` summary | |
 | `gates` | `gate` | progress_view.py, resume-work, `render_progress` | `gate_confirmed_by`/`phase_completed` are per-record fields, not top-level keys. |
 | `closed` | `close`/`reopen`; `migrate` | `render_progress`; reopen-feature re-parses that generated text | |
 | `tasks` | `task` | progress_view.py (`task_table_approved`, task states) | `tasks[].table_approved` is set via `task`; read by progress_view.py and resume-work's Task Table Proposal resume rule. |
 | `artifact_roles` | `artifact`; `migrate` (filename-convention defaults) | resume-work (reload a persisted per-task artifact by role); project_server.py tabs | Any new per-task artifact needs a role here or resume-work re-derives it from the TDD instead of reusing the file. |
-| `phase_reports` | `phase-report` | `gate` (required for phases ≥2); project_server.py tabs | Not read by progress_view.py's Progress tab. |
+| `phase_reports` | `phase-report` | `gate` (v3 all phases, v1/v2 phases ≥2); project_server.py tabs | Not read by progress_view.py's Progress tab. |
 | `milestone_reports` | `milestone-report` | project_server.py tabs | Ad hoc, e.g. a V-stage summary. |
 | `integration_checklist` | `integration-checklist` (Phase 6 only) | progress_view.py Phase 6 card | Restricted to active Phase 6. |
 | `legacy_notes` | `migrate` | `render_progress`; `get --section legacy_notes` | Excluded by default from `get` and from mutation return payloads. |

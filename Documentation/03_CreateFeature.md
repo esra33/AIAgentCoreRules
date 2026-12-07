@@ -1,17 +1,17 @@
 # Create Feature Process
 
-New features use a four-phase workflow. Start with `/feature <FeatureName> [path to GDD] [--ignoreOptional true]`. The default for `--ignoreOptional` is false. Every phase ends at a gate requiring explicit engineer approval. The agent records a gate in `state.json` before continuing; `<FeatureName>_Progress.md` is its generated view.
+New features use the four-phase [version 3 workflow](../Processes/CreateFeature/index-v3.md). Start with `/feature <FeatureName> [path to GDD] [--ignoreOptional true]`. The default for `--ignoreOptional` is false. Every phase ends at a gate requiring explicit engineer approval. The agent records a gate in `state.json` before continuing; `<FeatureName>_Progress.md` is its generated view.
 
 | Phase | Work | Gate evidence |
 | --- | --- | --- |
-| 1 Intake | Convert the GDD, write the TDD, task list and canonical categorized UseCases document. Record optional-section omissions and reasons. | Scope, sections and use cases approved. |
-| 2 Discovery and Design | Survey systems with read-only workers where available, reconcile evidence into the TDD, and write one report. | Design report approved before code. |
-| 3 Implementation | Preview and apply V0 Mermaid scaffolds, create category test classes, implement tasks, finish JSON/behavior/boundary tests and integration checks. | Implementation report, test results and checklist approved. |
+| 1 Intake and Discovery | Confirm the GDD and scope. Inspect relevant systems, representative inputs, and constraints. Record evidence and open questions in the discovery report. | Confirmed GDD, scope, and discovery findings approved. |
+| 2 Design and Planning | Use discovery evidence to choose contracts and diagrams and prepare the TDD, task list, categorized use cases, and section decisions. Register the design report and planning artifacts. | Design and implementation plan approved before code. |
+| 3 Implementation | Preview and apply V0 scaffolds when the approved design includes a scaffold-compatible class diagram. Create category test classes, implement tasks, and complete behavior, boundary, and integration checks. | Implementation report, test results, and checklist approved. |
 | 4 Verification and Learning | Audit the feature, compare plan with actual work, run five evidence reviews, and link measured LLM Performance data. | Final report and learning decisions approved. |
 
 Each use-case permutation needs stable ID, inputs or preconditions, action, expected outcome, and unit or integration classification. The TDD mirrors the canonical categories in collapsible blocks. Implementation tasks carry a **Related Use Case** reference. One test can count for both behavior and boundary coverage when its assertions prove both. Integration permutations appear under collapsible Future Work with their target environment and reason for deferral.
 
-Existing version-1 features continue on the original eight phases in `Processes/CreateFeature/legacy-index.md`; their state, gates, reports, sessions, PRs and approvals remain valid. An engineer may explicitly migrate one active feature with the temporary tool described in `Tools/feature-state/README.md`. Closed and completed features remain on version 1. The migrator requires a read-only plan and an exact input fingerprint before apply, backs up changed files, and requires approval for remaining work and the new final gate.
+Existing features resume with their recorded workflow and approvals. Version 2 uses [its four-phase index](../Processes/CreateFeature/index.md). Version 1 uses [the eight-phase index](../Processes/CreateFeature/legacy-index.md). An engineer can explicitly run `/migrate-feature-workflow <FeatureName>` for an active v2 feature. Intake and design move to v3 discovery with past approvals preserved as history. Implementation and verification keep their phase and approvals. Migration previews the mapping, checks the input fingerprint on apply, and backs up state and Progress.
 
 The working folder comes from `Tools/setup/project_config.py --project <project-root> get features`. It contains `<FeatureName>_TDD.md`, `_TaskList.md`, `_UseCases.md`, `state.json`, generated `_Progress.md`, reports and diagram sources. Resume with `/resume-work <FeatureName>`; it selects the phase index by `workflow_version`.
 

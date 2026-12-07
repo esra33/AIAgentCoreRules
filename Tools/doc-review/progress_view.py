@@ -31,7 +31,7 @@ from pathlib import Path
 from typing import Callable, Dict, List, Optional
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "feature-state"))
-from feature_state import load_state
+from feature_state import WORKFLOW_INDEXES, load_state, phase_name
 
 import pr_notes
 import task_review
@@ -96,7 +96,8 @@ def template_path(process_dir: Path) -> Path:
 
 def watched_paths(progress_path: Path, process_dir: Path = CREATE_FEATURE_DIR) -> List[Path]:
     """Every file the model is built from -- the tab re-renders when any of them changes."""
-    candidates = [progress_path.parent / "state.json", progress_path, task_list_path(progress_path), tdd_path(progress_path), process_dir / "index.md",
+    candidates = [progress_path.parent / "state.json", progress_path, task_list_path(progress_path), tdd_path(progress_path),
+                  *(process_dir / name for name in WORKFLOW_INDEXES.values()),
                   template_path(process_dir)]
     state_file = progress_path.parent / "state.json"
     if state_file.is_file():
@@ -142,6 +143,7 @@ def build_model(progress_path: Path, process_dir: Path = CREATE_FEATURE_DIR,
     if state is not None:
         current_key = state["current_phase"]
         completed_numbers = {int(match.group(1)) for gate in state["gates"]
+                             if not (state["workflow_version"] == 3 and gate.get("legacy_history"))
                              if (match := re.match(r"Phase (\d+)\b", gate.get("phase_completed", "")))}
         done_items = state["checkpoint"].get("done", [])
         # Same key shape as _status_block: _recorded_state looks names up normalised.
@@ -190,7 +192,7 @@ def build_model(progress_path: Path, process_dir: Path = CREATE_FEATURE_DIR,
         if batch_view is None and task_table_approved.get(task_id):
             batch_view = {"table_approved": True}
         task["batch"] = batch_view
-        if state is not None and state.get("workflow_version") == 2:
+        if state is not None and state["workflow_version"] in {2, 3}:
             path = task_review.plan_path(progress_path.parent, state["artifact_roles"].get(f"task_{task_id}_plan"))
             plan = task_review.read_plan(path, tdd_text, task_id)
             number = batch.get("open_pr")
@@ -210,7 +212,7 @@ def build_model(progress_path: Path, process_dir: Path = CREATE_FEATURE_DIR,
 
     phases = []
     workflow_version = state.get("workflow_version", 1) if state is not None else 1
-    phase_index = process_dir / ("index.md" if workflow_version == 2 else "legacy-index.md")
+    phase_index = process_dir / WORKFLOW_INDEXES[workflow_version]
     if not phase_index.is_file():
         phase_index = process_dir / "index.md"
     phase_definitions = _index_phases(process_dir, phase_index)
@@ -294,9 +296,9 @@ def _index_phases(process_dir: Path, index_path: Optional[Path] = None) -> List[
     for line in (index_path or process_dir / "index.md").read_text().splitlines():
         key_match = PHASE_KEY_LINE.match(line)
         if key_match:
-            name = key_match.group(2).replace("_", " ").title()
-            phases.append({"key": f"{key_match.group(1)}_{key_match.group(2)}", "number": int(key_match.group(1)),
-                           "name": name, "file": "", "gate": ""})
+            key = f"{key_match.group(1)}_{key_match.group(2)}"
+            phases.append({"key": key, "number": int(key_match.group(1)),
+                           "name": phase_name(key), "file": "", "gate": ""})
             continue
         field_match = PHASE_FIELD_LINE.match(line)
         if field_match and phases:

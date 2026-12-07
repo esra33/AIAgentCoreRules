@@ -26,7 +26,7 @@ Task objects contain an `id` such as `T1`, a `status` of `todo`, `partial`, or `
 Commands accept a JSON payload file:
 
 - `checkpoint`: any of `checkpoint`, `step_status`, `tdd_sections`, `artifacts`, `sessions`, `sources_of_truth`, and active `status`.
-- `gate`: `phase_completed`, `gate_confirmed_by`, `next_phase`, and handoff details. The completed phase must match the current phase, the next phase must be its immediate successor, and duplicate gate records are refused. For Phase 8 only, omit `next_phase` (or use null) to complete the feature. Appends the gate and clears checkpoint/step/section state. Engineer confirmation must already have occurred; the tool cannot verify chat approval.
+- `gate`: `phase_completed`, `gate_confirmed_by`, `next_phase`, and handoff details. The completed phase must match the current phase, the next phase must be its immediate successor, and duplicate gate records are refused. At the final phase of the recorded workflow, omit `next_phase` to complete the feature. Appends the gate and clears checkpoint and step state. Engineer confirmation must already have occurred; the tool cannot verify chat approval.
 - `close`: closing `status` and engineer-provided `reason`; appends history without changing checkpoint/gates.
 - `reopen`: optional `reason`; only abandoned/superseded/on-hold features can reopen.
 - `pr`: `phase` such as `V0` and positive integer `number`.
@@ -70,7 +70,7 @@ command, and a before/after progress example.
 
 ## TEMPORARY workflow-v2 migration
 
-New features use the four-phase version-2 workflow. Existing features continue on version 1.
+The temporary tool in this section targets version 2. New features start on version 3.
 For one active feature, review a read-only plan, resolve each unresolved item, then apply the
 reviewed fingerprint:
 
@@ -90,3 +90,28 @@ PRs, and approvals remain history; the current version-2 phase still needs its o
 If an interrupted apply leaves `.workflow-v2-pending`, run the same launcher with `rollback`
 to restore its backups, then run `plan` again.
 Remove this temporary tool once no active version-1 features need migration.
+
+
+## Explicit workflow-v2 to workflow-v3 migration
+
+Use `/migrate-feature-workflow <FeatureName>` or the CLI:
+
+```bash
+python3 <core>/Tools/feature-state/migrate_workflow_v3.py plan <feature-dir>
+python3 <core>/Tools/feature-state/migrate_workflow_v3.py apply <feature-dir> --expected-fingerprint <fingerprint>
+```
+
+Review and approve the dry run before apply. Only active v2 features are eligible.
+V2 Phase 1 and 2 map to v3 Phase 1. Old gates and checkpoints are retained as history.
+V2 Phase 3 and 4 preserve their phase and approvals, with v2 provenance. Documents, tasks,
+and reports remain available. The tool backs up state and its projection under
+`workflow-v2-backup/<fingerprint>`. Use `rollback <feature-dir>` with that script to recover
+an interrupted apply, then rerun the plan. Resume with the command matching the agent.
+
+
+For v3, register a nonempty feature-local phase report before every gate. Gate 1 takes
+`gdd_confirmed: true` and a nonblank `gdd_source` in its payload. Gate 2 requires separate
+nonempty files registered as `tdd`, `task_list`, and `use_cases`, along with the reviewed
+`tdd_sections` decisions listed in the Phase 2 process. Skipped optional sections require
+nonblank `optional_section_reasons`. The engineer's explicit gate confirmation approves
+the registered evidence. See [Phase 2](../../Processes/CreateFeature/Phase2_DesignPlanning.md).

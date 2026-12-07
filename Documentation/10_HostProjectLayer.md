@@ -44,7 +44,7 @@ host project:
 
 | Output | Path | Set in |
 |---|---|---|
-| Feature working folder | `<paths.features>/<FeatureName>/` (legacy fallback: `Assets/GitIgnoreAssets/Features`) | `Processes/CreateFeature/index.md` |
+| Feature working folder | `<paths.features>/<FeatureName>/` (legacy fallback: `Assets/GitIgnoreAssets/Features`) | `Processes/CreateFeature/index-v3.md` |
 | Investigation documents | `<paths.design_documents>/<Topic>.md` (legacy fallback: `Assets/GitIgnoreAssets/DesignDocuments`) | `Rules/InvestigationMode.md` |
 | Session reports | `GitIgnoreReports/Sessions/` | `Tools/session-lifecycle` (override with `SESSION_REPORTS_ROOT`) |
 

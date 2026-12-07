@@ -641,6 +641,33 @@ class PrNotesTests(unittest.TestCase):
 
 
 
+class WorkflowV3PreviewTests(unittest.TestCase):
+    def test_sections_move_to_design_and_migrated_history_is_not_a_completed_gate(self):
+        from feature_state import WORKFLOWS, create_state, save_state, update_state
+        with tempfile.TemporaryDirectory() as temp:
+            directory = Path(temp) / "Feature"
+            state = create_state(directory)
+            state["gates"] = [{"phase_completed": "Phase 1 — Intake", "legacy_history": True}]
+            save_state(directory, state)
+            progress = directory / "Feature_Progress.md"
+            model = build_model(progress)
+            self.assertEqual(model["next_gate_phase"], WORKFLOWS[3][0])
+            intake, design = model["phases"][:2]
+            self.assertEqual(intake["title"], "Phase 1 — Intake and Discovery")
+            self.assertIn("discovery findings approved", intake["gate"])
+            self.assertFalse(intake["completed"])
+            self.assertFalse(any(step["sections"] for step in intake["steps"]))
+            self.assertEqual(design["title"], "Phase 2 — Design and Planning")
+            self.assertIn("TDD, task list, use cases", design["gate"])
+            update_state(directory, "checkpoint", {
+                "tdd_sections": {"CS Strategy": "not_applicable"},
+                "optional_section_reasons": {"CS Strategy": "No gifting"}}, state["revision"])
+            design = build_model(progress)["phases"][1]
+            cs = next(section for step in design["steps"] for section in step["sections"]
+                      if section["title"] == "CS Strategy")
+            self.assertEqual((cs["state"], cs["skip_reason"]), ("skipped", "No gifting"))
+
+
 class IntegrationChecklistTests(ProgressViewTestBase):
     def setUp(self):
         super().setUp()
