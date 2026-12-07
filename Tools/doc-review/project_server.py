@@ -120,14 +120,12 @@ def project_tabs(root, directory=None):
     # Add phase-report tabs (after Plan, before TDD/GDD)
     if state:
         phase_reports = state.get('phase_reports', {})
-        phase_order = [f"{i}_{name}" for i, name in enumerate(
-            ["intake", "discovery", "design", "implementation", "unit_tests", "integration", "verification", "retrospective"], 1)]
-        for phase_key in sorted(phase_reports.keys(), key=lambda k: phase_order.index(k) if k in phase_order else 999):
+        for phase_key in sorted(phase_reports, key=lambda key: int(key.split("_", 1)[0])):
             report_path = phase_reports[phase_key]
             path = artifact_path(directory, report_path)
             if path and path.is_file():
                 phase_number = int(phase_key.split("_", 1)[0])
-                phase_label = phase_key.split("_", 1)[1].replace("_", " ").title()
+                phase_label = feature_state.phase_name(phase_key)
                 title = f"Phase {phase_number}: {phase_label} Report"
                 tab = {'title': title, 'kind': 'md', 'file': str(path.relative_to(directory.resolve())),
                        'path': path}
@@ -291,7 +289,7 @@ class ProjectHandler(view.ReviewRequestHandler):
             task_id = body.get('task_id') if isinstance(body, dict) else None
             state = feature_state.load_state(directory)
             task = next((item for item in state['tasks'] if item['id'] == task_id), None)
-            if state.get('workflow_version') != 2 or not task:
+            if state['workflow_version'] not in {2, 3} or not task:
                 raise ValueError('Unknown Phase 3 task')
             if state['batches'].get(task_id):
                 raise ValueError('Complete this task through its batch plan')
@@ -326,7 +324,7 @@ class ProjectHandler(view.ReviewRequestHandler):
         try:
             state = feature_state.load_state(directory)
             task = next((item for item in state['tasks'] if item['id'] == task_id), None)
-            if state.get('workflow_version') != 2 or not task or not task_review.can_launch(state, task):
+            if state['workflow_version'] not in {2, 3} or not task or not task_review.can_launch(state, task):
                 raise ValueError('This task is outside active Phase 3 implementation')
             batch = state['batches'].get(task_id, {})
             number = batch.get('open_pr')

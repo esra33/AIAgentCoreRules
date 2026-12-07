@@ -26,7 +26,7 @@ class ProjectPreviewTests(unittest.TestCase):
             directory = self.root / name
             directory.mkdir(parents=True)
             state = project_server.feature_state.create_state(directory, name)
-            state['workflow_version'] = 1  # Legacy preview fixtures exercise eight-phase reports.
+            state.update(workflow_version=1, current_phase='1_intake')  # Exercise legacy reports.
             (directory / 'Design.md').write_text('# Design\nFeature content')
             # Artifact registration uses the public update API in production.
             state['artifact_roles']['tdd'] = 'Design.md'
@@ -100,6 +100,20 @@ class ProjectPreviewTests(unittest.TestCase):
             report = next(tab for tab in tabs if tab['title'] == 'Phase 8: Retrospective Report')
             self.assertEqual(report['file'], 'Alpha_Retrospective.md')
             self.assertIn('Step 1', report['path'].read_text())
+
+    def test_v3_report_tabs_follow_phase_order_and_labels(self):
+        directory = self.root / 'Alpha'
+        feature_state = project_server.feature_state
+        state = feature_state.load_state(directory)
+        state.update(workflow_version=3, current_phase='3_implementation')
+        for phase in reversed(feature_state.WORKFLOWS[3][:2]):
+            name = f'{phase}.md'
+            (directory / name).write_text('# Approved evidence')
+            state['phase_reports'][phase] = name
+        feature_state.save_state(directory, state)
+        tabs = project_server.project_tabs(self.root, directory)
+        self.assertEqual([tab['title'] for tab in tabs[2:4]],
+                         ['Phase 1: Intake and Discovery Report', 'Phase 2: Design and Planning Report'])
 
     def test_integrationChecklist_sources_are_feature_scoped_and_refresh(self):
         directory = self.root / 'Alpha'
@@ -209,7 +223,7 @@ class ProjectPreviewTests(unittest.TestCase):
     def test_batch_route_validates_fresh_pr_and_rejects_duplicate_or_stale_launch(self):
         directory = self.root / 'Alpha'
         state = project_server.feature_state.load_state(directory)
-        state.update(workflow_version=2, current_phase='3_implementation',
+        state.update(workflow_version=3, current_phase='3_implementation',
                      tasks=[{'id': 'T1', 'status': 'todo', 'title': 'Test'}],
                      batches={'T1': {'plan': ['First', 'Second'], 'merged': 0, 'open_pr': 7}})
         project_server.feature_state.save_state(directory, state)

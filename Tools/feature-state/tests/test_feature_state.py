@@ -80,7 +80,7 @@ class FeatureStateTests(unittest.TestCase):
 
     def test_gate_rejects_wrong_phase_and_skipped_next_phase(self):
         state = create_state(self.directory)
-        state["workflow_version"] = 1
+        state.update(workflow_version=1, current_phase="1_intake")
         (self.directory / "state.json").write_text(json.dumps(state))
         for payload in ({"phase_completed": "Phase 2", "gate_confirmed_by": "Engineer", "next_phase": "3_design"},
                         {"phase_completed": "Phase 1", "gate_confirmed_by": "Engineer", "next_phase": "4_implementation"}):

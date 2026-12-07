@@ -22,6 +22,15 @@ STATUSES = ["in_progress", "at_gate", "complete", "abandoned", "superseded", "on
 
 
 class FeatureStatusTest(unittest.TestCase):
+    def test_phase_models_include_all_workflow_indexes(self):
+        models = session_lifecycle.phase_models()
+        self.assertEqual(models["1_intake_and_discovery"], "sonnet")
+        self.assertEqual(models["2_design_and_planning"], "sonnet")
+        self.assertIn("2_discovery_design", models)
+        self.assertIn("8_retrospective", models)
+        self.assertEqual(session_lifecycle.phase_label("2_design_and_planning"),
+                         "Phase 2 — Design and Planning")
+
     def setUp(self):
         self.root = tempfile.mkdtemp(prefix="feature-status-")
         self.addCleanup(shutil.rmtree, self.root, True)

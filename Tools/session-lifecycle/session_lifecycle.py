@@ -79,6 +79,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."
 import project_root  # noqa: E402  shared with install.py
 import project_config  # noqa: E402  shared documentation output paths
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "feature-state"))
+from feature_state import WORKFLOW_INDEXES, phase_name
 from feature_state import load_state as load_feature_state
 
 SCRIPT_PATH = os.path.abspath(__file__)
@@ -811,14 +812,15 @@ def cmd_hook_end(args):
 def phase_label(key):
     """'2_discovery' -> 'Phase 2 — Discovery'."""
     number, _, name = (key or "").partition("_")
-    return "Phase %s — %s" % (number, name.replace("_", " ").title()) if name else (key or "unknown phase")
+    return "Phase %s — %s" % (number, phase_name(key)) if name else (key or "unknown phase")
 
 
 def phase_models():
-    """phase key -> recommended_model for both workflow versions."""
+    """phase key -> recommended_model across supported workflows."""
     models, current = {}, None
     try:
-        for index_path in (os.path.join(os.path.dirname(CREATE_FEATURE_INDEX), "legacy-index.md"), CREATE_FEATURE_INDEX):
+        for index_name in WORKFLOW_INDEXES.values():
+            index_path = os.path.join(os.path.dirname(CREATE_FEATURE_INDEX), index_name)
             if not os.path.isfile(index_path):
                 continue
             with open(index_path) as handle:

@@ -1,6 +1,6 @@
 ---
 name: feature
-description: Start the full gated CreateFeature process (GDD to TDD, discovery, design, implementation, tests, integration, verification, retrospective) for a named feature. Use when the engineer runs /feature <Name> or accepts an investigation's recommendation to build.
+description: Start the full gated CreateFeature process (GDD intake and discovery, design and planning, implementation, verification and learning) for a named feature. Use when the engineer runs /feature <Name> or accepts an investigation's recommendation to build.
 argument-hint: "<FeatureName> [path to GDD] [--ignoreOptional true]"
 ---
 
@@ -23,13 +23,13 @@ MetaRouter.md).
 ```yaml
 steps:
   - "Step 0 — start-session. If the tracking block is absent, follow the start-session skill for this agent. Use the resulting script path and session ID. Pass --name to set if the engineer named the session."
-  - "Run: python3 <lifecycle script> set --lane feature --title \"$ARGUMENTS\" --feature \"$ARGUMENTS\" --phase 1_intake"
-  - "Read: Processes/CreateFeature/index.md"
+  - "Read: Processes/CreateFeature/index-v3.md"
   - "If <working_folder>/state.json or legacy <FeatureName>_Progress.md already exists: read its state (or report explicit migration required), show current_phase and updated_at, offer /resume-work <FeatureName>, and stop — do not restart Phase 1 over existing work."
   - "Create state with the feature-state CLI and record the current session through checkpoint; Progress Markdown is generated."
-  - "Read: Processes/CreateFeature/Phase1_Intake.md and start it. Parse --ignoreOptional true (default false). For each skipped Optional TDD section, record tdd_sections[section]=not_applicable and optional_section_reasons[section]=specific reason through checkpoint. Explicit GDD or engineer requirements override skipping. If a GDD path was given, begin with Sub-phase 1a."
+  - "Set --lane feature, --title and --feature to the feature name, and --phase to current_phase returned by create."
+  - "Read Phase1_IntakeDiscovery.md. Pass the supplied GDD path to intake. Preserve --ignoreOptional true as a checkpoint preference for Phase 2 and carry it into the Gate 1 handoff."
 ```
 
 Load one phase file at a time. Never pass a gate without explicit engineer confirmation, and
-write each gate's handoff to the progress file before closing the session. Each phase runs in
-its own session (CreateFeature/index.md, "One Session per Phase").
+record each gate handoff with the state tool before closing the session. Each phase runs in
+its own session.
