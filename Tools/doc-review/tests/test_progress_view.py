@@ -642,6 +642,33 @@ class PrNotesTests(unittest.TestCase):
 
 
 class WorkflowV3PreviewTests(unittest.TestCase):
+    def test_reconciliation_waits_for_the_three_parallel_reviews(self):
+        from feature_state import create_state, update_state
+        with tempfile.TemporaryDirectory() as temp:
+            directory = Path(temp) / "Feature"
+            state = create_state(directory)
+            progress = directory / "Feature_Progress.md"
+            intake, design = build_model(progress)["phases"][:2]
+            parallel = intake["steps"][:3]
+            reconciliation = intake["steps"][-1]
+            self.assertEqual([step["execution"] for step in parallel], ["parallel"] * 3)
+            self.assertEqual(reconciliation["title"], "Step 4 — Reconcile discovery and design")
+            self.assertFalse(any("Reconcile discovery and design" in step["title"] for step in design["steps"]))
+            self.assertEqual(reconciliation["state"], "blocked")
+
+            statuses = {step["title"]: "done" for step in parallel[:2]}
+            statuses.update({"Step 3": "done", "Step 4": "done"})
+            state = update_state(directory, "checkpoint", {"step_status": statuses}, state["revision"])
+            steps = build_model(progress)["phases"][0]["steps"]
+            self.assertEqual([step["state"] for step in steps], ["done", "done", "todo", "blocked"])
+
+            statuses[parallel[2]["title"]] = "done"
+            state = update_state(directory, "checkpoint", {"step_status": statuses}, state["revision"])
+            self.assertEqual(build_model(progress)["phases"][0]["steps"][-1]["state"], "todo")
+            statuses[reconciliation["title"]] = "done"
+            update_state(directory, "checkpoint", {"step_status": statuses}, state["revision"])
+            self.assertTrue(build_model(progress)["phases"][0]["steps"][-1]["done"])
+
     def test_sections_move_to_design_and_migrated_history_is_not_a_completed_gate(self):
         from feature_state import WORKFLOWS, create_state, save_state, update_state
         with tempfile.TemporaryDirectory() as temp:

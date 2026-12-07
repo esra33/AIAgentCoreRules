@@ -447,6 +447,13 @@ PAGE_TEMPLATE = """<!doctype html>
         phase.steps.forEach((step) => {{
           const state = step.state || (step.done ? "done" : "todo");
           parts.push('<li class="' + state + '">' + markHtml(state) + escapeHtml(step.title));
+          if (step.execution === "parallel") {{
+            parts.push(' <span class="pill">Parallel · Claude Haiku / Codex Luna</span>');
+          }} else if (step.execution === "after-parallel") {{
+            parts.push(state === "blocked"
+              ? ' <span class="pill">Waiting for Steps 1–3</span>'
+              : ' <span class="pill">After Steps 1–3</span>');
+          }}
           // Sub-phase 1b's TDD sections: approved (✓) / drafting (~) from tdd_sections, else checked once the TDD fills them in.
           const sections = step.sections || [];
           if (sections.length) {{

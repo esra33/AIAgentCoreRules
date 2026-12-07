@@ -4,7 +4,7 @@ New features use the four-phase [version 3 workflow](../Processes/CreateFeature/
 
 | Phase | Work | Gate evidence |
 | --- | --- | --- |
-| 1 Intake and Discovery | Confirm the GDD and scope. Inspect relevant systems, representative inputs, and constraints. Record evidence and open questions in the discovery report. | Confirmed GDD, scope, and discovery findings approved. Review representative input coverage and record any accepted gaps with owners and affected design decisions. |
+| 1 Intake and Discovery | Review the GDD, inspect affected systems, and review representative inputs in parallel using Haiku for Claude Code or Luna for Codex when available. Reconcile discovery and design after all three reviews finish and register the discovery report. | Confirmed GDD, scope, and reconciled findings approved. Record any accepted input gaps with owners and affected design decisions. |
 | 2 Design and Planning | Use discovery evidence to choose contracts and diagrams and prepare the TDD, task list, categorized use cases, and section decisions. Register the design report and planning artifacts. | Design and implementation plan approved before code. |
 | 3 Implementation | Preview and apply V0 scaffolds when the approved design includes a scaffold-compatible class diagram. Create category test classes, implement tasks, and complete behavior, boundary, and integration checks. | Implementation report, test results, and checklist approved. |
 | 4 Verification and Learning | Audit the feature, compare plan with actual work, run five evidence reviews, and link measured LLM Performance data. | Final report and learning decisions approved. |

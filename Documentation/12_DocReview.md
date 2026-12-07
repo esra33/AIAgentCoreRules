@@ -74,7 +74,7 @@ way, with its TDD and diagrams:
   merges it reads `batches done`. The task is matched by id: the TDD table's `#` column, or the
   task list's `{id:}`. TDD rows without a `#` column and multi-line task-list entries have no
   id, so they never show a batch.
-- **TDD sections in v3.** Intake and Discovery shows discovery steps. Design and Planning shows the TDD section decisions and reasons from state. Phase titles, gates, and report tabs follow the recorded workflow.
+- **Progress in v3.** Intake and Discovery shows the three parallel reviews and marks reconciliation as waiting until all three finish. Design and Planning shows the TDD section decisions and reasons from state. Phase titles, gates, and report tabs follow the recorded workflow.
 - **TDD sections in v1 and v2.** Phase 1's "Sub-phase 1b" step lists each `### Section: <Name>` heading of
   `Phase1_Intake.md` as a checklist. The progress file's `tdd_sections:` block sets each one:
   `drafting` (written, not yet agreed) shows `~`, `approved` (the engineer agreed it) shows ✓,

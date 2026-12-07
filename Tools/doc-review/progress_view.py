@@ -20,6 +20,7 @@ standalone preview still supports line-based Markdown parsing. Document/process 
                                           its phase is completed, or the TDD's matching heading has a body that
                                           differs from Processes/Templates/TDD_Template.md's and is not only
                                           "[...]" placeholders
+  - Phase*.md "<!-- progress: ... -->"    marks parallel reviews or their dependent reconciliation step
   - Progress.md step_status block         "  1b: in_progress" -> the current phase's step states, recorded by the
                                           agent (done | in_progress); replaces the checkpoint.done match when present
   - Progress.md tdd_sections block        "  Architecture: drafting" -> section states (approved | drafting);
@@ -43,6 +44,7 @@ CONSISTENCY_STEP_KEY = "1c"
 PHASE_KEY_LINE = re.compile(r"^  (\d+)_(\w+):\s*$")
 PHASE_FIELD_LINE = re.compile(r"^    (file|gate):\s*(.+?)\s*$")
 STEP_HEADING = re.compile(r"^## (.+?)\s*$")
+STEP_EXECUTION = re.compile(r"^<!-- progress: (parallel|after-parallel) -->$")
 SECTION_HEADING = re.compile(r"^### Section:\s*(.+?)\s*$")
 MARKDOWN_HEADING = re.compile(r"^(#{1,6})\s+(.+?)\s*$")
 BRACKETED_TEXT = re.compile(r"\[[^\]]*\]|\([^)]*\)")
@@ -220,6 +222,7 @@ def build_model(progress_path: Path, process_dir: Path = CREATE_FEATURE_DIR,
         completed = phase["number"] in completed_numbers
         is_current = phase["key"] == current_key
         steps = _steps(process_dir / phase["file"])
+        parallel_steps = []
         for step in steps:
             # Recorded states win; without the block, fall back to the approximate checks. step_status
             # only applies to the current phase -- "Step 1" exists in more than one phase file.
@@ -227,9 +230,16 @@ def build_model(progress_path: Path, process_dir: Path = CREATE_FEATURE_DIR,
                 step["state"] = "done"
             elif step_statuses is not None:
                 names = [step["key"], step["title"], step["title"].split(" — ", 1)[-1]]
+                if step.get("execution"):
+                    # These v3 steps changed meaning. Old numbered checkpoints cannot mark them done.
+                    names = [step["title"]]
                 step["state"] = _recorded_state(step_statuses, names, STEP_STATE_BY_STATUS) if is_current else "todo"
             else:
                 step["state"] = "done" if is_current and _step_mentioned(step, done_items) else "todo"
+            if step.get("execution") == "parallel":
+                parallel_steps.append(step)
+            elif step.get("execution") == "after-parallel" and any(not item["done"] for item in parallel_steps):
+                step["state"] = "blocked"
             step["done"] = step["state"] == "done"
             step["findings"] = consistency_findings if step["key"] == CONSISTENCY_STEP_KEY else []
             for section in step["sections"]:
@@ -322,6 +332,9 @@ def _steps(phase_path: Path) -> List[Dict]:
         section = SECTION_HEADING.match(line)
         if section and steps:
             steps[-1]["sections"].append({"title": section.group(1)})
+        execution = STEP_EXECUTION.match(line)
+        if execution and steps:
+            steps[-1]["execution"] = execution.group(1)
     return steps
 
 

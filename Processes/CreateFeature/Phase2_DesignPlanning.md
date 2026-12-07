@@ -2,9 +2,13 @@
 
 # Phase 2 — Design and Planning
 
-## Step 1 — Reconcile discovery and design
+## Step 1 — Prepare detailed design
 
-Read the confirmed GDD, the registered Phase 1 discovery report, the Gate 1 handoff, and applicable rules. Use the representative-input review from Gate 1. Resolve any accepted follow-ups that affect the design before finalizing the affected decisions. Reconcile the evidence and close blocking questions before approving contracts, file ownership, integration points, and design. Use the TDD template and ChangeClassification. Choose diagram types that explain the design and register the diagram sources under their existing roles. Record a reason when diagrams are inapplicable.
+Read the confirmed GDD, reconciled Phase 1 discovery report, Gate 1 handoff, and applicable
+rules. Resolve accepted follow-ups before finalizing the design decisions they affect.
+Use the TDD template and ChangeClassification to specify the detailed design. Choose
+diagram types that explain the design, register diagram sources under their existing roles,
+and record a reason when diagrams are inapplicable.
 
 ## Step 2 — Review TDD sections
 

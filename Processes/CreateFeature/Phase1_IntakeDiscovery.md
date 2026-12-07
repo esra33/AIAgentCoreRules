@@ -2,24 +2,60 @@
 
 # Phase 1 — Intake and Discovery
 
-## Step 1 — Confirm the GDD
+The lead locates the supplied GDD or works with the engineer to establish a draft, then gives
+all three workers the same GDD source and revision, provisional scope, and checkout context.
+Launch Steps 1–3 together as independent read-only subagent jobs. Use Haiku in Claude Code
+and Luna in Codex. If the named model is unavailable, use the lowest-cost model the current
+agent exposes for delegation. If delegation is unavailable, the lead performs the three
+reviews and records that fallback in the checkpoint.
 
-Read the engineer's GDD or help them establish one. Confirm its source and revision, intended behavior, owning systems, constraints, and acceptance criteria with the engineer. Record the source in checkpoint context for resume and register a local GDD under the `gdd` artifact role when available.
+Workers return evidence and questions to the lead. The lead owns state updates, report
+registration, and engineer decisions. Record each result and its evidence in checkpoint
+context. Use the full checklist heading as the `step_status` key and preserve the other
+entries on each update. On resume, reuse results that still match the GDD revision and scope.
+Clear stale completion entries, including reconciliation when a prerequisite changes, and
+launch unfinished or invalidated reviews together. Wait for all three reviews to return
+before starting Step 4.
 
-## Step 2 — Inspect systems and representative inputs
+## Step 1 — Review the GDD
+<!-- progress: parallel -->
 
-Read the applicable host system entries, rules, and the actual code, data, and tooling the feature would extend. Inspect representative inputs for each relevant path or provider. Cite file, line, and input evidence for observed behavior, contracts, constraints, integration points, contradictions, and missing sources. Record questions and mark blockers with owners. Preserve evidence needed to choose components, contracts, and diagrams in Phase 2.
+Check the GDD's source and revision, intended behavior, owning systems, constraints, and
+acceptance criteria. Return the provisional scope, ambiguities, and decisions that need
+engineer confirmation.
 
-## Step 3 — Register findings and obtain approval
+## Step 2 — Inspect affected systems
+<!-- progress: parallel -->
 
-Write `<Feature>_IntakeDiscovery.md` with the confirmed GDD source, scope, evidence, findings, and open questions. Register it with `phase-report` for `1_intake_and_discovery`. Resolve missing evidence that prevents approval of the scope or findings. Carry design questions into Phase 2.
+Read applicable host system entries and rules, and inspect the actual code, data, and tooling
+the feature would extend. Return file and line evidence for behavior, contracts, constraints,
+file ownership, and integration points. Flag contradictions and missing sources.
 
-## Step 4 — Review representative inputs at Gate 1
+## Step 3 — Review representative inputs
+<!-- progress: parallel -->
 
-After preparing and registering the report, present the GDD, scope, findings, and input coverage
-for Gate 1. For each relevant input path or provider, identify the sample checked, what it
-verified, and any missing evidence. Resolve gaps that block approval of scope or findings.
-For a gap the engineer explicitly accepts for follow-up, record it in the gate handoff with an
-owner and the design decision it affects. If no representative input applies, record why.
+Independently inspect representative inputs for each relevant path or provider. Return the
+samples checked, what they verified, and any coverage gaps. If no representative input
+applies, explain why.
 
-After explicit approval, record the standard gate payload plus `gdd_confirmed: true` and `gdd_source` identifying the confirmed GDD. Hand off to `2_design_and_planning` using `/resume-work <FeatureName>`.
+## Step 4 — Reconcile discovery and design
+<!-- progress: after-parallel -->
+
+Use all three results to reconcile the GDD with the observed behavior, contracts, file
+ownership, integration points, and design constraints. Confirm the GDD source, revision, and
+scope with the engineer. If confirmation changes scope or assumptions, refresh the affected
+reviews before closing this step. Resolve blockers to approving the scope or findings. Record
+unresolved design questions with owners and the decisions they affect.
+
+Record the confirmed source in checkpoint context and register a local GDD as `gdd` when
+available. Write `<Feature>_IntakeDiscovery.md` with the confirmed source, scope, reconciled
+evidence, findings, representative input coverage, and open questions. Register it with
+`phase-report` for `1_intake_and_discovery`.
+
+## Gate 1 — Approve intake and discovery
+
+Present the GDD, scope, registered report, and representative input coverage. Record each
+gap the engineer explicitly accepts in the gate handoff with its owner and the design
+decision it affects. After explicit approval, record the standard gate payload plus
+`gdd_confirmed: true` and `gdd_source` identifying the confirmed GDD. Hand off to
+`2_design_and_planning` using `/resume-work <FeatureName>`.
