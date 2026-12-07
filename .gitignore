@@ -7,3 +7,6 @@ __pycache__/
 *.py[cod]
 *.pyc
 *.worktree*
+
+# Claude layer worktrees
+/.claude/worktrees/
