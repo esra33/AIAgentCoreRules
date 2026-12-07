@@ -123,6 +123,10 @@ CONTEXT_ACTIVE_WINDOW_SECONDS = 60 * 60   # = perf_view.ACTIVE_WINDOW_SECONDS, s
 # Only at a command position (start, or after ; && || |), so a quoted or heredoc mention is silent.
 SHELL_RULE_READ = re.compile(r"(?:^|[;&|]|\$\()\s*(?:cat|sed|head|tail)\b[^|;&\n]*?(\S*\b(?:Rules|Processes|Systems|SystemPatterns|Skills)/\S*\.md)",
                              re.MULTILINE)
+# import_roots' self-hosting fallback (retro e0c50059 #1): top-level layer directories to treat as
+# roots when project_dir has no CLAUDE.md/AGENTS.md imports to derive them from. Same set as
+# SHELL_RULE_READ above.
+LAYER_TOP_DIRS = ("Rules", "Processes", "Systems", "SystemPatterns", "Skills")
 HEREDOC = re.compile(r"<<-?\s*(['\"]?)(\w+)\1[^\n]*\n.*?^\s*\2\s*$", re.MULTILINE | re.DOTALL)
 QUOTED = re.compile(r"'[^']*'|\"(?:[^\"\\]|\\.)*\"")
 # hook-bash (audit 2026-11-10): a grep for a C# type or member name, which codeindex/usages answer.
@@ -382,7 +386,11 @@ def main_model(transcript_path):
 
 
 def import_roots(project_dir):
-    """Directories imported by CLAUDE.md, plus their real paths (they are often symlinks)."""
+    """Directories imported by CLAUDE.md, plus their real paths (they are often symlinks). When
+    project_dir has neither (working on the core rules repo itself, not a host project that
+    mirrors it under GitIgnoreExternals/<layer>), its own layer directories are the roots instead
+    — otherwise every Rule/Process Read goes unmatched and silently drops out of the router trace
+    (retro e0c50059 #1)."""
     imports, roots = [], set()
     claude_md = os.path.join(project_dir, "CLAUDE.md")
     if os.path.isfile(claude_md):
@@ -402,6 +410,12 @@ def import_roots(project_dir):
         top = os.path.join(project_dir, *parts[:2]) if len(parts) > 2 else os.path.join(project_dir, parts[0])
         roots.add(os.path.abspath(top))
         roots.add(os.path.realpath(top))
+    if not roots:
+        for name in LAYER_TOP_DIRS:
+            top = os.path.join(project_dir, name)
+            if os.path.isdir(top):
+                roots.add(os.path.abspath(top))
+                roots.add(os.path.realpath(top))
     return imports, sorted(roots)
 
 
