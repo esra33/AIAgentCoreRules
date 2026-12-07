@@ -44,8 +44,8 @@ CONSISTENCY_STEP_KEY = "1c"
 PHASE_KEY_LINE = re.compile(r"^  (\d+)_(\w+):\s*$")
 PHASE_FIELD_LINE = re.compile(r"^    (file|gate):\s*(.+?)\s*$")
 STEP_HEADING = re.compile(r"^## (.+?)\s*$")
-STEP_EXECUTION = re.compile(r"^<!-- progress: (parallel|after-parallel) -->$")
-SECTION_HEADING = re.compile(r"^### Section:\s*(.+?)\s*$")
+STEP_EXECUTION = re.compile(r"^<!-- progress: (parallel|after-parallel|after-previous) -->$")
+SECTION_HEADING = re.compile(r"^(#{3,4}) Section:\s*(.+?)\s*$")
 MARKDOWN_HEADING = re.compile(r"^(#{1,6})\s+(.+?)\s*$")
 BRACKETED_TEXT = re.compile(r"\[[^\]]*\]|\([^)]*\)")
 PLACEHOLDER_TEXT = re.compile(r"\[[^\]]*\](?!\()")  # "[TBD]", but not a markdown link's "[text](url)"
@@ -72,6 +72,10 @@ QUOTED_ITEM = re.compile(r'"([^"]*)"|\'([^\']*)\'')
 STATUS_ENTRY_LINE = re.compile(r"^  ([^\s#][^:]*?):\s*([\w-]+)\s*(?:#.*)?$")
 STEP_STATE_BY_STATUS = {"done": "done", "in_progress": "partial"}
 SECTION_STATE_BY_STATUS = {"approved": "done", "drafting": "partial", "not_applicable": "skipped"}
+PREVIOUS_DESIGN_STEP_TITLES = {
+    "Step 1 — Review TDD sections": "Step 2 — Review TDD sections",
+    "Step 2 — Register the plan and obtain approval": "Step 3 — Register the plan and obtain approval",
+}
 
 
 def find_progress_file(doc_path: Path) -> Optional[Path]:
@@ -223,7 +227,7 @@ def build_model(progress_path: Path, process_dir: Path = CREATE_FEATURE_DIR,
         is_current = phase["key"] == current_key
         steps = _steps(process_dir / phase["file"])
         parallel_steps = []
-        for step in steps:
+        for index, step in enumerate(steps):
             # Recorded states win; without the block, fall back to the approximate checks. step_status
             # only applies to the current phase -- "Step 1" exists in more than one phase file.
             if completed:
@@ -233,6 +237,9 @@ def build_model(progress_path: Path, process_dir: Path = CREATE_FEATURE_DIR,
                 if step.get("execution"):
                     # These v3 steps changed meaning. Old numbered checkpoints cannot mark them done.
                     names = [step["title"]]
+                elif phase["key"] == "2_design_and_planning":
+                    # Match the previous title after renumbering. Bare numbers are ambiguous.
+                    names = [step["title"], names[-1], PREVIOUS_DESIGN_STEP_TITLES.get(step["title"], "")]
                 step["state"] = _recorded_state(step_statuses, names, STEP_STATE_BY_STATUS) if is_current else "todo"
             else:
                 step["state"] = "done" if is_current and _step_mentioned(step, done_items) else "todo"
@@ -240,9 +247,13 @@ def build_model(progress_path: Path, process_dir: Path = CREATE_FEATURE_DIR,
                 parallel_steps.append(step)
             elif step.get("execution") == "after-parallel" and any(not item["done"] for item in parallel_steps):
                 step["state"] = "blocked"
+            elif step.get("execution") == "after-previous" and index > 0 and not steps[index - 1]["done"]:
+                step["state"] = "blocked"
             step["done"] = step["state"] == "done"
             step["findings"] = consistency_findings if step["key"] == CONSISTENCY_STEP_KEY else []
-            for section in step["sections"]:
+            sections = [item for section in step["sections"]
+                        for item in (section, *section.get("subsections", []))]
+            for section in sections:
                 if section_statuses and section_statuses.get(_normalised(section["title"])) == "not_applicable":
                     section["state"] = "skipped"
                 elif completed:
@@ -331,7 +342,12 @@ def _steps(phase_path: Path) -> List[Dict]:
             continue
         section = SECTION_HEADING.match(line)
         if section and steps:
-            steps[-1]["sections"].append({"title": section.group(1)})
+            sections = steps[-1]["sections"]
+            item = {"title": section.group(2)}
+            if section.group(1) == "####" and sections:
+                sections[-1].setdefault("subsections", []).append(item)
+            else:
+                sections.append(item)
         execution = STEP_EXECUTION.match(line)
         if execution and steps:
             steps[-1]["execution"] = execution.group(1)

@@ -642,6 +642,20 @@ class PrNotesTests(unittest.TestCase):
 
 
 class WorkflowV3PreviewTests(unittest.TestCase):
+    def test_design_starts_with_tdd_review_and_preserves_named_checkpoint(self):
+        from feature_state import create_state, save_state
+        with tempfile.TemporaryDirectory() as temp:
+            directory = Path(temp) / "Feature"
+            state = create_state(directory)
+            state["current_phase"] = "2_design_and_planning"
+            state["step_status"] = {"Step 2 — Review TDD sections": "in_progress", "Step 2": "done"}
+            save_state(directory, state)
+            design = build_model(directory / "Feature_Progress.md")["phases"][1]
+            self.assertEqual([(step["title"], step["state"]) for step in design["steps"]], [
+                ("Step 1 — Review TDD sections", "partial"),
+                ("Step 2 — Register the plan and obtain approval", "todo"),
+            ])
+
     def test_reconciliation_waits_for_the_three_parallel_reviews(self):
         from feature_state import create_state, update_state
         with tempfile.TemporaryDirectory() as temp:
@@ -650,22 +664,28 @@ class WorkflowV3PreviewTests(unittest.TestCase):
             progress = directory / "Feature_Progress.md"
             intake, design = build_model(progress)["phases"][:2]
             parallel = intake["steps"][:3]
-            reconciliation = intake["steps"][-1]
+            reconciliation, use_cases = intake["steps"][3:]
             self.assertEqual([step["execution"] for step in parallel], ["parallel"] * 3)
             self.assertEqual(reconciliation["title"], "Step 4 — Reconcile discovery and design")
             self.assertFalse(any("Reconcile discovery and design" in step["title"] for step in design["steps"]))
             self.assertEqual(reconciliation["state"], "blocked")
+            self.assertEqual(use_cases["title"], "Step 5 — Build the feature use-case list")
 
             statuses = {step["title"]: "done" for step in parallel[:2]}
             statuses.update({"Step 3": "done", "Step 4": "done"})
             state = update_state(directory, "checkpoint", {"step_status": statuses}, state["revision"])
             steps = build_model(progress)["phases"][0]["steps"]
-            self.assertEqual([step["state"] for step in steps], ["done", "done", "todo", "blocked"])
+            self.assertEqual([step["state"] for step in steps], ["done", "done", "todo", "blocked", "blocked"])
 
             statuses[parallel[2]["title"]] = "done"
             state = update_state(directory, "checkpoint", {"step_status": statuses}, state["revision"])
-            self.assertEqual(build_model(progress)["phases"][0]["steps"][-1]["state"], "todo")
+            steps = build_model(progress)["phases"][0]["steps"]
+            self.assertEqual([step["state"] for step in steps[-2:]], ["todo", "blocked"])
             statuses[reconciliation["title"]] = "done"
+            state = update_state(directory, "checkpoint", {"step_status": statuses}, state["revision"])
+            steps = build_model(progress)["phases"][0]["steps"]
+            self.assertEqual([step["state"] for step in steps[-2:]], ["done", "todo"])
+            statuses[use_cases["title"]] = "done"
             update_state(directory, "checkpoint", {"step_status": statuses}, state["revision"])
             self.assertTrue(build_model(progress)["phases"][0]["steps"][-1]["done"])
 
@@ -687,9 +707,19 @@ class WorkflowV3PreviewTests(unittest.TestCase):
             self.assertEqual(design["title"], "Phase 2 — Design and Planning")
             self.assertIn("TDD, task list, use cases", design["gate"])
             update_state(directory, "checkpoint", {
-                "tdd_sections": {"CS Strategy": "not_applicable"},
-                "optional_section_reasons": {"CS Strategy": "No gifting"}}, state["revision"])
+                "tdd_sections": {"CS Strategy": "not_applicable", "Architecture": "approved",
+                                 "Architecture Diagrams": "not_applicable"},
+                "optional_section_reasons": {"CS Strategy": "No gifting",
+                                             "Architecture Diagrams": "No diagram needed"}}, state["revision"])
             design = build_model(progress)["phases"][1]
+            sections = design["steps"][0]["sections"]
+            self.assertNotIn("Architecture Diagrams", [section["title"] for section in sections])
+            architecture = next(section for section in sections if section["title"] == "Architecture")
+            self.assertEqual(architecture["state"], "done")
+            self.assertEqual(
+                [(item["title"], item["state"], item["skip_reason"]) for item in architecture["subsections"]],
+                [("Architecture Diagrams", "skipped", "No diagram needed")],
+            )
             cs = next(section for step in design["steps"] for section in step["sections"]
                       if section["title"] == "CS Strategy")
             self.assertEqual((cs["state"], cs["skip_reason"]), ("skipped", "No gifting"))

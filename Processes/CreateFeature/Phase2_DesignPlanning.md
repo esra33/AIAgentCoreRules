@@ -2,15 +2,14 @@
 
 # Phase 2 — Design and Planning
 
-## Step 1 — Prepare detailed design
+## Step 1 — Review TDD sections
 
-Read the confirmed GDD, reconciled Phase 1 discovery report, Gate 1 handoff, and applicable
+Read the confirmed GDD, reconciled Phase 1 discovery report, registered use-case list, Gate 1 handoff, and applicable
 rules. Resolve accepted follow-ups before finalizing the design decisions they affect.
 Use the TDD template and ChangeClassification to specify the detailed design. Choose
 diagram types that explain the design, register diagram sources under their existing roles,
-and record a reason when diagrams are inapplicable.
-
-## Step 2 — Review TDD sections
+and record a reason when diagrams are inapplicable. Use the full checklist heading as the
+`step_status` key for each step.
 
 Review each section with the engineer and record its decision in `tdd_sections`. The listed optional sections may be `not_applicable` with a specific `optional_section_reasons` entry. For `--ignoreOptional true`, propose skips for optional sections only. Explicit GDD or engineer requirements take precedence.
 
@@ -21,6 +20,10 @@ Confirm goals and boundaries from the GDD.
 ### Section: Architecture
 
 Specify components, contracts, dependencies, and the File Plan.
+
+#### Section: Architecture Diagrams
+
+Optional. Use diagrams where the design needs them.
 
 ### Section: Best Practices
 
@@ -50,10 +53,6 @@ Record material risks and mitigations.
 
 Record deferrals and their rationale.
 
-### Section: Architecture Diagrams
-
-Optional. Use diagrams where the design needs them.
-
 ### Section: Data Reconciliation Strategy
 
 Optional when persistent data is unaffected.
@@ -74,8 +73,8 @@ Optional for features without Airtable or OTA configuration.
 
 Optional. Record any remaining relevant decisions.
 
-## Step 3 — Register the plan and obtain approval
+## Step 2 — Register the plan and obtain approval
 
-Generate and register `<Feature>_TDD.md`, `<Feature>_TaskList.md`, and `<Feature>_UseCases.md` as `tdd`, `task_list`, and `use_cases`. Keep stable task IDs aligned with the Development Plan and state tasks. Include scenario IDs, inputs and preconditions, action, expected outcome, and unit or integration classification in UseCases. Mirror categories in the TDD and link relevant task rows. State owns task progress.
+Generate and register `<Feature>_TDD.md` and `<Feature>_TaskList.md` as `tdd` and `task_list`. Refine the registered `use_cases` document in place, preserving existing scenario IDs and finalizing each scenario's inputs and preconditions, action, expected outcome, and unit or integration classification. If resuming from a Gate 1 handoff that predates the use-case list, build and register it using Phase 1 Step 5. Mirror the categories in the TDD and link relevant scenario IDs from task rows. Keep stable task IDs aligned with the Development Plan and state tasks. State owns task progress.
 
 Write `<Feature>_DesignPlanning.md` with decisions tied to discovery evidence, implementation and test plans, and owned follow-ups. Register it for `2_design_and_planning`. Resolve blockers before presenting the TDD, TaskList, UseCases, and section decisions for Gate 2. Record explicit approval and hand off to `3_implementation`. External publication is optional and follows ExternalDocPass when requested.

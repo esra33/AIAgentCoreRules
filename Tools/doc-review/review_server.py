@@ -431,6 +431,17 @@ PAGE_TEMPLATE = """<!doctype html>
     return parts.join("");
   }}
 
+  function progressSectionsHtml(sections) {{
+    if (!sections.length) return '';
+    const items = sections.map((section) => {{
+      const state = section.state || (section.done ? "done" : "todo");
+      const reason = section.skip_reason ? ' — ' + escapeHtml(section.skip_reason) : '';
+      return '<li class="' + state + '">' + markHtml(state) + escapeHtml(section.title) + reason
+        + progressSectionsHtml(section.subsections || []) + '</li>';
+    }});
+    return '<ul class="findings">' + items.join("") + '</ul>';
+  }}
+
   function renderProgress(id, src) {{
     const target = document.getElementById(id);
     try {{
@@ -453,18 +464,10 @@ PAGE_TEMPLATE = """<!doctype html>
             parts.push(state === "blocked"
               ? ' <span class="pill">Waiting for Steps 1–3</span>'
               : ' <span class="pill">After Steps 1–3</span>');
+          }} else if (step.execution === "after-previous" && state === "blocked") {{
+            parts.push(' <span class="pill">Waiting for the previous step</span>');
           }}
-          // Sub-phase 1b's TDD sections: approved (✓) / drafting (~) from tdd_sections, else checked once the TDD fills them in.
-          const sections = step.sections || [];
-          if (sections.length) {{
-            parts.push('<ul class="findings">');
-            sections.forEach((section) => {{
-              const sectionState = section.state || (section.done ? "done" : "todo");
-              const reason = section.skip_reason ? ' — ' + escapeHtml(section.skip_reason) : '';
-              parts.push('<li class="' + sectionState + '">' + markHtml(sectionState) + escapeHtml(section.title) + reason + '</li>');
-            }});
-            parts.push('</ul>');
-          }}
+          parts.push(progressSectionsHtml(step.sections || []));
           const findings = step.findings || [];
           if (findings.length) {{
             parts.push('<ul class="findings">');

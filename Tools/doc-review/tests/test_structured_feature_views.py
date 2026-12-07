@@ -42,10 +42,10 @@ class StructuredFeatureViewsTest(unittest.TestCase):
             'next_phase': '2_design_and_planning', 'gdd_confirmed': True,
             'gdd_source': 'GDD'}, self.state['revision'])
         update_state(self.folder, 'checkpoint', {
-            'step_status': {'Step 2': 'in_progress'},
+            'step_status': {'Step 1 — Review TDD sections': 'in_progress'},
             'tdd_sections': {'Objective': 'approved', 'Related documentation': 'drafting'}}, self.state['revision'])
-        intake = progress_view.build_model(self.progress)['phases'][1]
-        step = next(step for step in intake['steps'] if step['key'] == 'Step 2')
+        design = progress_view.build_model(self.progress)['phases'][1]
+        step = next(step for step in design['steps'] if step['title'] == 'Step 1 — Review TDD sections')
         sections = {section['title']: section['state'] for section in step['sections']}
         self.assertEqual(step['state'], 'partial')
         self.assertEqual(sections['Objective'], 'done')
