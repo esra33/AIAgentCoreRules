@@ -1,0 +1,50 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://aiagentcorerules.invalid/project.schema.json",
+  "title": "AI Agent Core Project Contract",
+  "description": "Shape of a host project's ai-agent-core.json. Read by Tools/setup/project_config.py (schema_version, paths) and Tools/setup/validate_system_index.py (the optional systems section). An existing 2-key config (schema_version + paths only) validates unchanged -- systems is optional throughout.",
+  "type": "object",
+  "required": ["schema_version", "paths"],
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "paths": {
+      "type": "object",
+      "description": "Portable, project-relative documentation roots. See Tools/setup/project_config.py:DEFAULT_PATHS.",
+      "required": ["features", "design_documents"],
+      "properties": {
+        "features": {"type": "string", "minLength": 1},
+        "design_documents": {"type": "string", "minLength": 1}
+      },
+      "additionalProperties": true
+    },
+    "systems": {
+      "type": "object",
+      "description": "Optional. Controls Tools/setup/validate_system_index.py's session-start cross-check of system (.asmdef) boundaries against the host SystemIndex.md. Absent entirely means: enabled, conventional SystemIndex.md location, whole-project scan.",
+      "properties": {
+        "enabled": {
+          "type": "boolean",
+          "description": "false skips the cross-check entirely (e.g. a non-game host project with no system boundaries)."
+        },
+        "index": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Project-relative override for the SystemIndex.md path, when it isn't at one of the conventional host-layer locations."
+        },
+        "systems_dir": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Project-relative folder to scan for .asmdef files, instead of the whole project root."
+        },
+        "exclude": {
+          "type": "array",
+          "description": "Extra directory names to prune from the .asmdef scan, in addition to the built-in defaults (.git, Library, Temp, obj, bin, Logs, UserSettings, node_modules, PackageCache, the externals layer directories).",
+          "items": {"type": "string", "minLength": 1}
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  "additionalProperties": true
+}

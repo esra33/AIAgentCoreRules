@@ -5,7 +5,7 @@ import unittest
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from feature_state import WORKFLOWS, StateError, empty_state, load_state, save_state, update_state
+from feature_state import WORKFLOWS, StateError, empty_state, load_state, phase_name, save_state, update_state
 from migrate_workflow_v3 import BACKUP, PENDING, apply, plan, rollback
 
 
@@ -45,14 +45,22 @@ class WorkflowV3MigrationTests(unittest.TestCase):
                 self.assertEqual(new["tasks"], old["tasks"])
                 self.assertEqual(new["artifact_roles"], old["artifact_roles"])
                 self.assertEqual(new["tdd_sections"], old["tdd_sections"])
-                for prior, retained in zip(old["gates"], new["gates"], strict=True):
+                retained_gates = new["gates"][:len(old["gates"])]
+                for prior, retained in zip(old["gates"], retained_gates, strict=True):
                     self.assertEqual(retained["gate_confirmed_by"], prior["gate_confirmed_by"])
                     self.assertEqual(retained["workflow_version"], 2)
                     self.assertEqual(retained.get("legacy_history", False), number < 3)
+                backfilled_gates = new["gates"][len(old["gates"]):]
                 if number < 3:
                     self.assertEqual(new["workflow_v3_migration"]["previous_checkpoint"], old["checkpoint"])
+                    self.assertEqual(backfilled_gates, [])
                 else:
                     self.assertEqual(new["checkpoint"], old["checkpoint"])
+                    self.assertEqual([gate["phase_completed"] for gate in backfilled_gates],
+                                     [f"Phase {n} — {phase_name(key)}" for n, key in enumerate(WORKFLOWS[3][:2], start=1)])
+                    for gate in backfilled_gates:
+                        self.assertTrue(gate["backfilled_v3_gate"])
+                        self.assertEqual(gate["backfilled_from"], [prior["phase_completed"] for prior in old["gates"]])
                 self.assertEqual(apply(self.directory, preview["fingerprint"])["status"], "already migrated")
 
     def test_migrated_design_can_approve_v3_discovery(self):

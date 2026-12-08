@@ -1,0 +1,811 @@
+{
+  "schema_version": 1,
+  "description": "Capabilities registry for AIAgentCoreRules: one row per Skill, top-level Tool script, and top-level Process, each tagged with a kind and the specific human judgment it leaves unautomated. See Backlog/0002_capabilities-registry.md.",
+  "capabilities": [
+    {
+      "id": "bug-fix-process",
+      "type": "process",
+      "path": "Processes/BugFix.md",
+      "kind": "skill",
+      "human_judgment": "confirming the diagnosed root cause and approving the proposed fix and its regression test before it's applied."
+    },
+    {
+      "id": "create-feature-process",
+      "type": "process",
+      "path": "Processes/CreateFeature.md",
+      "kind": "skill",
+      "human_judgment": "approving the GDD/design at each phase gate (every gate requires explicit engineer confirmation) before implementation proceeds — this file is a superseded stub; the live workflow is Processes/CreateFeature/index-v3.md."
+    },
+    {
+      "id": "external-doc-pass-process",
+      "type": "process",
+      "path": "Processes/ExternalDocPass.md",
+      "kind": "explicit-write",
+      "human_judgment": "whether the locally-reviewed draft is ready to publish as the authoritative version of the external Confluence page or Miro board."
+    },
+    {
+      "id": "feature-state-protocol",
+      "type": "process",
+      "path": "Processes/FeatureState.md",
+      "kind": "advisory",
+      "human_judgment": "which workflow version governs a given existing feature, and whether a registered report file actually meets a gate's required sections before treating it as approved."
+    },
+    {
+      "id": "large-task-process",
+      "type": "process",
+      "path": "Processes/LargeTask.md",
+      "kind": "skill",
+      "human_judgment": "approving plan.md before any code is written, and confirming each step's departure from the plan before continuing."
+    },
+    {
+      "id": "meta-review-process",
+      "type": "process",
+      "path": "Processes/MetaReview.md",
+      "kind": "advisory",
+      "human_judgment": "which retrospective proposals/tickets are worth acting on, and in what priority order — no code is written during the review itself."
+    },
+    {
+      "id": "small-task-process",
+      "type": "process",
+      "path": "Processes/SmallTask.md",
+      "kind": "skill",
+      "human_judgment": "confirming the proposed approach at its one checkpoint before implementation, and recognizing when work has grown past SmallTask's bounds."
+    },
+    {
+      "id": "active-features",
+      "type": "skill",
+      "path": "Skills/active-features/SKILL.md",
+      "kind": "deterministic",
+      "human_judgment": "which feature to resume and when — this skill only lists phase/status/next from authoritative state and explicitly never opens progress files or resumes anything itself."
+    },
+    {
+      "id": "audit",
+      "type": "skill",
+      "path": "Skills/audit/SKILL.md",
+      "kind": "advisory",
+      "human_judgment": "whether and how to apply any fix for a reported violation — 'report only. Do not edit unless the engineer asks.'"
+    },
+    {
+      "id": "bug-fix",
+      "type": "skill",
+      "path": "Skills/bug-fix/SKILL.md",
+      "kind": "skill",
+      "human_judgment": "approving the diagnosed fix before any code is written — 'no code until the engineer approves the fix.'"
+    },
+    {
+      "id": "checkpoint",
+      "type": "skill",
+      "path": "Skills/checkpoint/SKILL.md",
+      "kind": "explicit-write",
+      "human_judgment": "which finished steps/files count as acknowledged 'done' for the phase versus still in_flight — 'record only what the engineer acknowledged as done.'"
+    },
+    {
+      "id": "close-feature",
+      "type": "skill",
+      "path": "Skills/close-feature/SKILL.md",
+      "kind": "explicit-write",
+      "human_judgment": "choosing the closing status (abandoned/superseded/on_hold/complete) and the reason — 'the engineer confirms the status through the picker every time, never close a feature without it.'"
+    },
+    {
+      "id": "deimagify",
+      "type": "skill",
+      "path": "Skills/deimagify/SKILL.md",
+      "kind": "deterministic",
+      "human_judgment": "validating that an auto-extracted Mermaid flow draft actually matches the real system — explicitly flagged as unverified ('a first-pass draft... state plainly that it has not been validated yet')."
+    },
+    {
+      "id": "end-session",
+      "type": "skill",
+      "path": "Skills/end-session/SKILL.md",
+      "kind": "skill",
+      "human_judgment": "which proposed rule/index changes to apply, and where (fresh session vs in place) — 'apply only the changes the engineer approves, one file at a time.'"
+    },
+    {
+      "id": "feature",
+      "type": "skill",
+      "path": "Skills/feature/SKILL.md",
+      "kind": "skill",
+      "human_judgment": "passing each phase gate — 'never pass a gate without explicit engineer confirmation.'"
+    },
+    {
+      "id": "feature-pr",
+      "type": "skill",
+      "path": "Skills/feature-pr/SKILL.md",
+      "kind": "skill",
+      "human_judgment": "which review notes to address, and whether to actually post replies to GitHub — 'this skill does not change code on its own' and posts only '--confirm only after the engineer approves that list.'"
+    },
+    {
+      "id": "find-tag-candidates",
+      "type": "skill",
+      "path": "Skills/find-tag-candidates/SKILL.md",
+      "kind": "advisory",
+      "human_judgment": "which flagged candidates are real duplicates worth extracting as a tag, and approving the actual extraction — 'report only — never edits CoreTags.md or any source rule file.'"
+    },
+    {
+      "id": "generate-meta-review",
+      "type": "skill",
+      "path": "Skills/generate-meta-review/SKILL.md",
+      "kind": "skill",
+      "human_judgment": "resolving an ambiguous time-frame phrase, and deciding what to do with the resulting ticket list — the skill only compiles the report, per Processes/MetaReview.md."
+    },
+    {
+      "id": "iteration",
+      "type": "skill",
+      "path": "Skills/iteration/SKILL.md",
+      "kind": "deterministic",
+      "human_judgment": "judging that this is a deliberate change of direction worth logging as an iteration, as opposed to an agent-caused correction (which the agent logs itself under a different kind)."
+    },
+    {
+      "id": "kill-server",
+      "type": "skill",
+      "path": "Skills/kill-server/SKILL.md",
+      "kind": "explicit-write",
+      "human_judgment": "which server/port/PID to stop when the target is ambiguous — 'an ambiguous target requires the engineer's choice.'"
+    },
+    {
+      "id": "land-worktree",
+      "type": "skill",
+      "path": "Skills/land-worktree/SKILL.md",
+      "kind": "explicit-write",
+      "human_judgment": "testing the merged work and deciding keep vs reject before the merge is committed — 'ask the engineer to test, and wait. Do not continue until they answer keep or reject,' plus explicit approval before any push to a remote."
+    },
+    {
+      "id": "large-task",
+      "type": "skill",
+      "path": "Skills/large-task/SKILL.md",
+      "kind": "skill",
+      "human_judgment": "approving plan.md before any implementation code is generated, and deciding to escalate to a full feature if the task outgrows LargeTask's limits."
+    },
+    {
+      "id": "migrate-feature-workflow",
+      "type": "skill",
+      "path": "Skills/migrate-feature-workflow/SKILL.md",
+      "kind": "explicit-write",
+      "human_judgment": "approving the migration plan (old vs new phases, which approvals carry forward) before 'apply' is run against the feature's state."
+    },
+    {
+      "id": "new-session",
+      "type": "skill",
+      "path": "Skills/new-session/SKILL.md",
+      "kind": "external-cli",
+      "human_judgment": "choosing Terminal vs Rider as the target ('never pick for the engineer') and confirming the new session actually opened — 'the script cannot see whether the keystrokes landed.'"
+    },
+    {
+      "id": "pr-review",
+      "type": "skill",
+      "path": "Skills/pr-review/SKILL.md",
+      "kind": "advisory",
+      "human_judgment": "whether to post findings to GitHub at all, and never requesting changes or approving a PR unless the engineer explicitly names that outcome — 'report only. Never post to GitHub unless --comment was passed or the engineer explicitly asks.'"
+    },
+    {
+      "id": "publish-batch",
+      "type": "skill",
+      "path": "Skills/publish-batch/SKILL.md",
+      "kind": "explicit-write",
+      "human_judgment": "approving the batch plan/table before publishing, and merging each PR — 'never push to base directly, never force-push, never merge a PR yourself — the engineer merges on GitHub.'"
+    },
+    {
+      "id": "publish-work",
+      "type": "skill",
+      "path": "Skills/publish-work/SKILL.md",
+      "kind": "explicit-write",
+      "human_judgment": "confirming publishing is authorized and already reviewed before invocation — 'the tool does not run tests or establish approval' and it 'never pushes to base, force-pushes, or merges PRs.'"
+    },
+    {
+      "id": "reopen-feature",
+      "type": "skill",
+      "path": "Skills/reopen-feature/SKILL.md",
+      "kind": "explicit-write",
+      "human_judgment": "which closed feature to reopen when none is named, and when to actually resume work — 'do not resume the work here. Resuming is the engineer's call.'"
+    },
+    {
+      "id": "resume-work",
+      "type": "skill",
+      "path": "Skills/resume-work/SKILL.md",
+      "kind": "skill",
+      "human_judgment": "confirming (or correcting) the restated resume summary before work continues, and choosing whether to switch to the phase's recommended model — 'do not continue until the engineer confirms.'"
+    },
+    {
+      "id": "run-investigation-mode",
+      "type": "skill",
+      "path": "Skills/run-investigation-mode/SKILL.md",
+      "kind": "skill",
+      "human_judgment": "deciding whether to act on the investigation's recommendation — 'if the answer is to build or fix something, offer the lane change... do not start writing code.'"
+    },
+    {
+      "id": "small-task",
+      "type": "skill",
+      "path": "Skills/small-task/SKILL.md",
+      "kind": "skill",
+      "human_judgment": "the proposal checkpoint approval before code is generated, and recognizing/agreeing when the task has outgrown SmallTask's limits."
+    },
+    {
+      "id": "start-dashboard",
+      "type": "skill",
+      "path": "Skills/start-dashboard/SKILL.md",
+      "kind": "explicit-write",
+      "human_judgment": "deciding what to do when an instance is already running — the skill 'refuses and prints that instance's URL and PID instead of reusing or restarting it silently,' leaving that call to the engineer."
+    },
+    {
+      "id": "start-preview-server",
+      "type": "skill",
+      "path": "Skills/start-preview-server/SKILL.md",
+      "kind": "explicit-write",
+      "human_judgment": "which feature's docs to preview when the name is ambiguous ('never guess'), and independently verifying any prepared diagram actually renders when no renderer tooling is available."
+    },
+    {
+      "id": "start-session",
+      "type": "skill",
+      "path": "Skills/start-session/SKILL.md",
+      "kind": "deterministic",
+      "human_judgment": "confirming or correcting the assumed lane/work-type classification only when the request is genuinely ambiguous — otherwise 'state the assumption in one line and continue.'"
+    },
+    {
+      "id": "stop-dashboard",
+      "type": "skill",
+      "path": "Skills/stop-dashboard/SKILL.md",
+      "kind": "explicit-write",
+      "human_judgment": "recognizing the dashboard is persistent across sessions and deciding it actually should be stopped now — 'never stop it merely because a session ends.'"
+    },
+    {
+      "id": "token-usage-reports",
+      "type": "skill",
+      "path": "Skills/token-usage-reports/SKILL.md",
+      "kind": "deterministic",
+      "human_judgment": "whether to include raw prompts/responses/commands/paths via --include-content — 'do not enable unless explicitly requested; it can expose source, paths, identifiers, commands, or secrets.'"
+    },
+    {
+      "id": "code-graph.code-graph",
+      "type": "tool-script",
+      "path": "Tools/code-graph/code-graph.sh",
+      "kind": "explicit-write",
+      "human_judgment": "whether starting, stopping, or restarting the code-graph server against this project/db is appropriate right now, since it binds a background HTTP process that outlives the session."
+    },
+    {
+      "id": "code-graph.graph_control",
+      "type": "tool-script",
+      "path": "Tools/code-graph/graph_control.py",
+      "kind": "explicit-write",
+      "human_judgment": "whether a server flagged 'stale' (tool code newer, or --db/--refresh-cmd changed) should actually be restarted now rather than left running."
+    },
+    {
+      "id": "code-graph.graph_db",
+      "type": "tool-script",
+      "path": "Tools/code-graph/graph_db.py",
+      "kind": "deterministic",
+      "human_judgment": "whether an 'ambiguous' (same simple name in multiple namespaces) or 'external' (unresolved) node in a result is the type actually intended."
+    },
+    {
+      "id": "code-graph.graph_server",
+      "type": "tool-script",
+      "path": "Tools/code-graph/graph_server.py",
+      "kind": "explicit-write",
+      "human_judgment": "whether triggering an index rebuild via POST /api/refresh right now is safe given other work in progress on the project."
+    },
+    {
+      "id": "code-graph.refresh_job",
+      "type": "tool-script",
+      "path": "Tools/code-graph/refresh_job.py",
+      "kind": "explicit-write",
+      "human_judgment": "whether the fixed refresh command configured at server start is trustworthy to execute, since a request can only trigger it, never change it."
+    },
+    {
+      "id": "dashboard.agent_launch",
+      "type": "tool-script",
+      "path": "Tools/dashboard/agent_launch.py",
+      "kind": "explicit-write",
+      "human_judgment": "whether launching a new terminal running the project's coding agent against this specific retro proposal (or all pending ones) is warranted right now."
+    },
+    {
+      "id": "dashboard.backlog_view",
+      "type": "tool-script",
+      "path": "Tools/dashboard/backlog_view.py",
+      "kind": "deterministic",
+      "human_judgment": "which backlog item's Priority/Status metadata to trust when the Markdown front-matter looks stale or inconsistent."
+    },
+    {
+      "id": "dashboard.dashboard-control",
+      "type": "tool-script",
+      "path": "Tools/dashboard/dashboard-control.sh",
+      "kind": "explicit-write",
+      "human_judgment": "whether it's safe to start a persistent, single-instance dashboard server that keeps running after the launching session ends."
+    },
+    {
+      "id": "dashboard.dashboard_control",
+      "type": "tool-script",
+      "path": "Tools/dashboard/dashboard_control.py",
+      "kind": "explicit-write",
+      "human_judgment": "whether a running dashboard instance reported as stale should be stopped and restarted versus left alone."
+    },
+    {
+      "id": "dashboard.dashboard_projects",
+      "type": "tool-script",
+      "path": "Tools/dashboard/dashboard_projects.py",
+      "kind": "deterministic",
+      "human_judgment": "whether a project root 'Refresh paths' would prune is genuinely gone versus just temporarily unmounted or offline."
+    },
+    {
+      "id": "dashboard.dashboard_server",
+      "type": "tool-script",
+      "path": "Tools/dashboard/dashboard_server.py",
+      "kind": "explicit-write",
+      "human_judgment": "whether the cross-project session/retro/backlog data this server aggregates and serves is appropriate for whoever is viewing this dashboard instance."
+    },
+    {
+      "id": "dashboard.governance_view",
+      "type": "tool-script",
+      "path": "Tools/dashboard/governance_view.py",
+      "kind": "deterministic",
+      "human_judgment": "whether a governance rule's replayed hit/miss examples still reflect the engineer's actual intent for that rule."
+    },
+    {
+      "id": "dashboard.graph_view",
+      "type": "tool-script",
+      "path": "Tools/dashboard/graph_view.py",
+      "kind": "deterministic",
+      "human_judgment": "whether the rendered routing+governance graph is a faithful simplification of the real decision logic or has dropped an important edge."
+    },
+    {
+      "id": "dashboard.processes_view",
+      "type": "tool-script",
+      "path": "Tools/dashboard/processes_view.py",
+      "kind": "deterministic",
+      "human_judgment": "whether a routing/process YAML block has grown beyond this file's line-based-parsing assumptions (real nesting, multi-line scalars) such that extraction is silently wrong."
+    },
+    {
+      "id": "dashboard.retros_view",
+      "type": "tool-script",
+      "path": "Tools/dashboard/retros_view.py",
+      "kind": "deterministic",
+      "human_judgment": "which pending retro proposal, if any, is actually worth implementing versus skipping."
+    },
+    {
+      "id": "dashboard.rules_view",
+      "type": "tool-script",
+      "path": "Tools/dashboard/rules_view.py",
+      "kind": "deterministic",
+      "human_judgment": "whether a rule file's '## apply:' classification (always vs on-demand) still matches how it is actually being loaded in practice."
+    },
+    {
+      "id": "dashboard.sessions_view",
+      "type": "tool-script",
+      "path": "Tools/dashboard/sessions_view.py",
+      "kind": "deterministic",
+      "human_judgment": "whether an active feature listed here is still genuinely being worked on or should be closed."
+    },
+    {
+      "id": "dashboard.skills_view",
+      "type": "tool-script",
+      "path": "Tools/dashboard/skills_view.py",
+      "kind": "deterministic",
+      "human_judgment": "whether a command flagged as missing from one of the three cross-referenced sources is a real documentation gap or just a naming mismatch."
+    },
+    {
+      "id": "dashboard.tools_view",
+      "type": "tool-script",
+      "path": "Tools/dashboard/tools_view.py",
+      "kind": "deterministic",
+      "human_judgment": "whether a tool missing from the by-domain README index should be added there or is intentionally internal-only."
+    },
+    {
+      "id": "deimagify.deimagify",
+      "type": "tool-script",
+      "path": "Tools/deimagify/deimagify.py",
+      "kind": "deterministic",
+      "human_judgment": "whether the agent-written description cached under a content hash still accurately represents the image/PDF's meaning, since the key is only byte-identity."
+    },
+    {
+      "id": "doc-review.anchor_resolver",
+      "type": "tool-script",
+      "path": "Tools/doc-review/anchor_resolver.py",
+      "kind": "deterministic",
+      "human_judgment": "whether a comment anchor reported as orphaned or ambiguous should still be treated as resolved against a specific line anyway."
+    },
+    {
+      "id": "doc-review.doc_review",
+      "type": "tool-script",
+      "path": "Tools/doc-review/doc_review.py",
+      "kind": "explicit-write",
+      "human_judgment": "whether a running live server named by `stop`/`servers` is safe to kill, given other reviewers who might currently be using it."
+    },
+    {
+      "id": "doc-review.perf_view",
+      "type": "tool-script",
+      "path": "Tools/doc-review/perf_view.py",
+      "kind": "deterministic",
+      "human_judgment": "whether a session missing a compiled token-usage breakdown should be investigated before trusting the overview statistics it's excluded from."
+    },
+    {
+      "id": "doc-review.persistent-preview",
+      "type": "tool-script",
+      "path": "Tools/doc-review/persistent-preview.sh",
+      "kind": "explicit-write",
+      "human_judgment": "whether starting a persistent preview server for this doc/project is appropriate versus reusing one already running."
+    },
+    {
+      "id": "doc-review.pr_notes",
+      "type": "tool-script",
+      "path": "Tools/doc-review/pr_notes.py",
+      "kind": "explicit-write",
+      "human_judgment": "whether a batch of drafted replies is actually ready to push to the PR, since push_replies is a dry run unless explicitly confirmed."
+    },
+    {
+      "id": "doc-review.preview-control",
+      "type": "tool-script",
+      "path": "Tools/doc-review/preview-control.sh",
+      "kind": "explicit-write",
+      "human_judgment": "whether starting or stopping this project's preview server (via its persistent-preview.sh target) is appropriate right now."
+    },
+    {
+      "id": "doc-review.preview_control",
+      "type": "tool-script",
+      "path": "Tools/doc-review/preview_control.py",
+      "kind": "explicit-write",
+      "human_judgment": "whether a found preview-server process is safe to kill, given who else might currently be viewing it."
+    },
+    {
+      "id": "doc-review.progress_view",
+      "type": "tool-script",
+      "path": "Tools/doc-review/progress_view.py",
+      "kind": "deterministic",
+      "human_judgment": "whether a step shown as done/in_progress from checkpoint, step_status, or TDD-heading heuristics actually reflects the feature's real state."
+    },
+    {
+      "id": "doc-review.project_server",
+      "type": "tool-script",
+      "path": "Tools/doc-review/project_server.py",
+      "kind": "explicit-write",
+      "human_judgment": "which project/feature's state this request-scoped preview should render, and whether an action triggered through it (comment reply, PR note, agent launch) is authorized."
+    },
+    {
+      "id": "doc-review.review_server",
+      "type": "tool-script",
+      "path": "Tools/doc-review/review_server.py",
+      "kind": "explicit-write",
+      "human_judgment": "whether to run in live mode (a server with a writable comment API) versus --static (read-only render to a file) for this review."
+    },
+    {
+      "id": "doc-review.sidecar_store",
+      "type": "tool-script",
+      "path": "Tools/doc-review/sidecar_store.py",
+      "kind": "explicit-write",
+      "human_judgment": "whether a status transition an actor is requesting (e.g. engineer marking 'resolved', agent marking 'addressed') is actually warranted by the thread's content."
+    },
+    {
+      "id": "doc-review.task_review",
+      "type": "tool-script",
+      "path": "Tools/doc-review/task_review.py",
+      "kind": "deterministic",
+      "human_judgment": "whether a batch's computed step state (plan vs PR vs actions_allowed) still matches the implementation's actual progress."
+    },
+    {
+      "id": "docs-export.export_confluence",
+      "type": "tool-script",
+      "path": "Tools/docs-export/export_confluence.py",
+      "kind": "explicit-write",
+      "human_judgment": "whether the exported Markdown should be reviewed before importing into Confluence, since wikilink targets become plain text rather than live links."
+    },
+    {
+      "id": "feature-state.backfill_diagram_progress",
+      "type": "tool-script",
+      "path": "Tools/feature-state/backfill_diagram_progress.py",
+      "kind": "explicit-write",
+      "human_judgment": "Whether the dry-run's matched TDD-task-to-diagram-class links are the correct ones before passing --apply to rewrite state.json (this is a compatibility alias that forwards straight into link_diagram_tasks.main)."
+    },
+    {
+      "id": "feature-state.backfill_diagram_progress-sh",
+      "type": "tool-script",
+      "path": "Tools/feature-state/backfill_diagram_progress.sh",
+      "kind": "explicit-write",
+      "human_judgment": "Same as the Python target it execs: whether the proposed task-to-diagram links are correct before re-running with --apply."
+    },
+    {
+      "id": "feature-state.feature_state",
+      "type": "tool-script",
+      "path": "Tools/feature-state/feature_state.py",
+      "kind": "explicit-write",
+      "human_judgment": "Whether the engineer's gate/phase confirmation has actually happened in chat before a `gate` command records it — the tool enforces the recorded shape (phase order, required payload fields) but cannot verify that real approval occurred."
+    },
+    {
+      "id": "feature-state.legacy_migration",
+      "type": "tool-script",
+      "path": "Tools/feature-state/legacy_migration.py",
+      "kind": "explicit-write",
+      "human_judgment": "Whether an existing legacy backup file that differs from the current source is a genuine conflict to resolve by hand, versus something safe to treat as stale, since the tool refuses rather than guesses when backup content disagrees."
+    },
+    {
+      "id": "feature-state.migrate_workflow_v2",
+      "type": "tool-script",
+      "path": "Tools/feature-state/migrate_workflow_v2.py",
+      "kind": "explicit-write",
+      "human_judgment": "Whether an unresolved document-conversion item is safe to push through with --force, since forcing keeps it only as a recorded `workflow_migration.unresolved_items` note rather than resolving the ambiguity."
+    },
+    {
+      "id": "feature-state.migrate_workflow_v2-sh",
+      "type": "tool-script",
+      "path": "Tools/feature-state/migrate-workflow-v2.sh",
+      "kind": "explicit-write",
+      "human_judgment": "Whether the reviewed plan's fingerprint still reflects the feature's current files before apply, and whether forcing past unresolved document items (--force) is actually warranted."
+    },
+    {
+      "id": "feature-state.migrate_workflow_v3",
+      "type": "tool-script",
+      "path": "Tools/feature-state/migrate_workflow_v3.py",
+      "kind": "explicit-write",
+      "human_judgment": "Whether the reviewed v2-to-v3 dry-run plan (phase mapping, preserved gates/approvals) still matches the feature's current state before approving the fingerprinted apply."
+    },
+    {
+      "id": "governance.audit",
+      "type": "tool-script",
+      "path": "Tools/governance/audit.py",
+      "kind": "deterministic",
+      "human_judgment": "whether the redacted audit log's retention is sufficient evidence for later review, since it deliberately excludes command text, working directory, and exception detail."
+    },
+    {
+      "id": "governance.policy_engine",
+      "type": "tool-script",
+      "path": "Tools/governance/policy_engine.py",
+      "kind": "deterministic",
+      "human_judgment": "whether policy.json's deny/ask rules and their hit/miss examples still match the engineer's intended risk tolerance."
+    },
+    {
+      "id": "governance.policy_hook",
+      "type": "tool-script",
+      "path": "Tools/governance/policy_hook.py",
+      "kind": "deterministic",
+      "human_judgment": "approving or rejecting an ask-tier command when prompted, and keeping policy.json's deny coverage from silently narrowing as new risky patterns emerge."
+    },
+    {
+      "id": "link-diagram-tasks.link_diagram_tasks",
+      "type": "tool-script",
+      "path": "Tools/link-diagram-tasks/link_diagram_tasks.py",
+      "kind": "explicit-write",
+      "human_judgment": "Whether the dry run's exact filename-to-class matches are the links actually intended, before --apply writes diagram_nodes into state.json (a task whose TDD row names no matching .cs file needs the separate feature-state task command instead)."
+    },
+    {
+      "id": "link-diagram-tasks.link_diagram_tasks-sh",
+      "type": "tool-script",
+      "path": "Tools/link-diagram-tasks/link-diagram-tasks.sh",
+      "kind": "explicit-write",
+      "human_judgment": "Same as the script it execs: confirm the dry-run matches before applying them to state.json."
+    },
+    {
+      "id": "mermaid-graph.diagram",
+      "type": "tool-script",
+      "path": "Tools/mermaid-graph/diagram.py",
+      "kind": "deterministic",
+      "human_judgment": "Which Mermaid constructs actually fall outside the documented editable subset (namespaces, directives, display aliases, generics) and therefore need hand-editing in the source pane rather than trusting a visual edit."
+    },
+    {
+      "id": "mermaid-graph.generator",
+      "type": "tool-script",
+      "path": "Tools/mermaid-graph/generator.py",
+      "kind": "explicit-write",
+      "human_judgment": "Whether the relationships it infers from C# declarations are semantically correct before treating the generated diagram as authoritative, since the parser does not evaluate imports or conditional compilation."
+    },
+    {
+      "id": "mermaid-graph.launcher",
+      "type": "tool-script",
+      "path": "Tools/mermaid-graph/launcher.py",
+      "kind": "explicit-write",
+      "human_judgment": "Whether starting another loopback editor server for this file is actually needed (vs. reusing a healthy running one), and which listed PID/URL is the right one to stop."
+    },
+    {
+      "id": "mermaid-graph.mermaid_graph",
+      "type": "tool-script",
+      "path": "Tools/mermaid-graph/mermaid-graph.sh",
+      "kind": "explicit-write",
+      "human_judgment": "Same per-subcommand judgment as launcher.py/scaffold.py: which running editor to start/stop, and whether a generated or scaffolded file is correct before relying on it."
+    },
+    {
+      "id": "mermaid-graph.scaffold",
+      "type": "tool-script",
+      "path": "Tools/mermaid-graph/scaffold.py",
+      "kind": "explicit-write",
+      "human_judgment": "Whether the previewed Unity C# scaffold (base lists, typed fields, stub bodies) matches the intended design before creating it with --apply, and how to resolve reported dependency-arrow or declaration gaps that need manual follow-up."
+    },
+    {
+      "id": "mermaid-graph.server",
+      "type": "tool-script",
+      "path": "Tools/mermaid-graph/server.py",
+      "kind": "explicit-write",
+      "human_judgment": "Whether to overwrite the on-disk file when a save conflicts with a concurrent external change, versus merging the draft by hand, since the editor keeps the draft in the pane rather than silently discarding either version."
+    },
+    {
+      "id": "mermaid-preview.mermaid_preview",
+      "type": "tool-script",
+      "path": "Tools/mermaid-preview/mermaid_preview.py",
+      "kind": "advisory",
+      "human_judgment": "Whether a static, non-interactive preview page is an acceptable substitute for live doc-review (no comments, no re-fetch) for the review at hand."
+    },
+    {
+      "id": "new-session.new_session",
+      "type": "tool-script",
+      "path": "Tools/new-session/new_session.py",
+      "kind": "explicit-write",
+      "human_judgment": "Whether the new session actually opened, since a clean exit only means the keystrokes were sent — the script cannot see whether they landed in Terminal/Rider, so the engineer must confirm it."
+    },
+    {
+      "id": "popup.popup",
+      "type": "tool-script",
+      "path": "Tools/popup/popup.py",
+      "kind": "explicit-write",
+      "human_judgment": "Whether an armed popup's message and blocking/non-blocking shape are still right for when the turn actually finishes, since only one popup can be armed per session and arming again silently overwrites the pending one."
+    },
+    {
+      "id": "publish.publish",
+      "type": "tool-script",
+      "path": "Tools/publish/publish.py",
+      "kind": "explicit-write",
+      "human_judgment": "which branch/PR to target and when to actually push."
+    },
+    {
+      "id": "session-analysis.session_meta_report",
+      "type": "tool-script",
+      "path": "Tools/session-analysis/session_meta_report.py",
+      "kind": "advisory",
+      "human_judgment": "Whether a proposal's 'likely applied' verdict (a later commit touched the named file) is actually caused by that proposal rather than an unrelated change to the same file."
+    },
+    {
+      "id": "session-lifecycle.codex_transcript",
+      "type": "tool-script",
+      "path": "Tools/session-lifecycle/codex_transcript.py",
+      "kind": "client-adapter",
+      "human_judgment": "Whether the selected Codex rollout is actually the thread that should be attached, since the adapter deliberately never falls back to the newest thread and an ambiguous or missing rollout must be resolved by the human, not guessed."
+    },
+    {
+      "id": "session-lifecycle.launch_config",
+      "type": "tool-script",
+      "path": "Tools/session-lifecycle/launch_config.py",
+      "kind": "deterministic",
+      "human_judgment": "Which agent/model preference is actually the right default for this machine — the module validates shape (known agent, well-formed model id) but has no opinion on whether that model exists or suits the work."
+    },
+    {
+      "id": "session-lifecycle.resume_launch",
+      "type": "tool-script",
+      "path": "Tools/session-lifecycle/resume_launch.py",
+      "kind": "explicit-write",
+      "human_judgment": "Whether the Rider keystroke-automation path (permissions, timing/--delay) is reliable enough on this machine, since a clean return only confirms the keystrokes were sent, not that the terminal tab actually opened."
+    },
+    {
+      "id": "session-lifecycle.retro_page",
+      "type": "tool-script",
+      "path": "Tools/session-lifecycle/retro_page.py",
+      "kind": "explicit-write",
+      "human_judgment": "Whether a proposal's claimed status and note (applied/skipped/pending) are actually accurate before marking it, since `mark()` only rewrites the retro.md line — it cannot verify the described fix really happened."
+    },
+    {
+      "id": "session-lifecycle.session_lifecycle",
+      "type": "tool-script",
+      "path": "Tools/session-lifecycle/session_lifecycle.py",
+      "kind": "explicit-write",
+      "human_judgment": "Whether the engineer's gate confirmation or lane/work-type change genuinely reflects what was agreed in chat, since the tool records and enforces state transitions but cannot itself verify that approval occurred."
+    },
+    {
+      "id": "session-lifecycle.token_breakdown",
+      "type": "tool-script",
+      "path": "Tools/session-lifecycle/token_breakdown.py",
+      "kind": "deterministic",
+      "human_judgment": "Whether the estimated savings/attribution (character/4 sizing, stated per-mechanism assumptions) is precise enough to support a specific conclusion, versus needing the session's exact per-call token report."
+    },
+    {
+      "id": "session-support.session_monitor",
+      "type": "tool-script",
+      "path": "Tools/session-support/session_monitor.py",
+      "kind": "explicit-write",
+      "human_judgment": "Whether starting a persistent live monitor server (vs. a one-shot report) is warranted here, and whether an `--include-content` sensitive report is safe to generate and share for this session."
+    },
+    {
+      "id": "session-support.session_workflow_support",
+      "type": "tool-script",
+      "path": "Tools/session-support/session_workflow_support.py",
+      "kind": "deterministic",
+      "human_judgment": "Whether a session's derived category/label (from path and config heuristics) actually reflects which project or agent produced it, especially for an unusual or relocated session folder."
+    },
+    {
+      "id": "setup.install",
+      "type": "tool-script",
+      "path": "Tools/setup/install.py",
+      "kind": "explicit-write",
+      "human_judgment": "Which metadata location (externals vs. project root) and which install options fit this project, and whether a reported settings/skill-link conflict should be resolved by hand rather than left as-is."
+    },
+    {
+      "id": "setup.install-sh",
+      "type": "tool-script",
+      "path": "Tools/setup/install.sh",
+      "kind": "explicit-write",
+      "human_judgment": "Same as install.py: which metadata location and options are right for this project, and whether a reported conflict needs manual resolution."
+    },
+    {
+      "id": "setup.project_config",
+      "type": "tool-script",
+      "path": "Tools/setup/project_config.py",
+      "kind": "deterministic",
+      "human_judgment": "Whether the resolved path (configured value vs. legacy default) is actually the project's intended document root, since the CLI only exposes a read (`get`) and cannot tell you that intent."
+    },
+    {
+      "id": "setup.project_root",
+      "type": "tool-script",
+      "path": "Tools/setup/project_root.py",
+      "kind": "deterministic",
+      "human_judgment": "Relevant only when a project has neither git nor a CLAUDE.md ancestor: confirming that no project root truly exists there rather than assuming the lookup failed in error."
+    },
+    {
+      "id": "setup.validate_capabilities",
+      "type": "tool-script",
+      "path": "Tools/setup/validate_capabilities.py",
+      "kind": "deterministic",
+      "human_judgment": "whether a flagged missing or stale row reflects a genuine new/removed capability versus a path this validator's own directory-exclusion rules misclassified."
+    },
+    {
+      "id": "setup.validate_system_index",
+      "type": "tool-script",
+      "path": "Tools/setup/validate_system_index.py",
+      "kind": "deterministic",
+      "human_judgment": "whether a flagged missing SystemIndex.md entry reflects a genuine new system versus a .asmdef this validator's own companion-suffix or exclusion rules misclassified, and whether the 'systems' section of ai-agent-core.json (enabled/index/systems_dir/exclude) still matches this project's actual layout."
+    },
+    {
+      "id": "tag-candidates.tag_candidates",
+      "type": "tool-script",
+      "path": "Tools/tag-candidates/tag_candidates.py",
+      "kind": "advisory",
+      "human_judgment": "Whether a flagged candidate's matched passages are actually semantically identical (not just syntactically similar) before extracting a new [TAG] or treating it as already covered by an existing one."
+    },
+    {
+      "id": "tools.command_catalog",
+      "type": "tool-script",
+      "path": "Tools/command_catalog.py",
+      "kind": "deterministic",
+      "human_judgment": "whether the curated catalog of engineer-facing commands is still complete and accurately described as new tools/subcommands are added."
+    },
+    {
+      "id": "tools.tools_sh",
+      "type": "tool-script",
+      "path": "Tools/tools.sh",
+      "kind": "deterministic",
+      "human_judgment": "whether the invoked subcommand's own side effects (e.g. publish, dashboard start) are appropriate to run now — the dispatcher itself only routes arguments."
+    },
+    {
+      "id": "unity-tools.codeindex",
+      "type": "tool-script",
+      "path": "Tools/unity-tools/codeindex.py",
+      "kind": "deterministic-optional-dependency",
+      "human_judgment": "Whether a declaration marked `in_csproj=0` is genuinely unshipped/platform-gated code or just a stale .csproj awaiting a Unity refresh, which the index records but cannot judge."
+    },
+    {
+      "id": "unity-tools.cslint",
+      "type": "tool-script",
+      "path": "Tools/unity-tools/cslint.py",
+      "kind": "deterministic",
+      "human_judgment": "Whether a flagged mechanical violation is a real problem or an accepted exception (e.g. a legitimate async-void override) — the deeper judgement tags ([SRP], [RES], method design) are explicitly left to /audit, not this linter."
+    },
+    {
+      "id": "unity-tools.typecheck",
+      "type": "tool-script",
+      "path": "Tools/unity-tools/typecheck.py",
+      "kind": "deterministic-optional-dependency",
+      "human_judgment": "Whether a reported `skip` (caused by a failed upstream dependency) or a stale-Library warning is actually relevant to the change under review, versus pre-existing unrelated breakage."
+    },
+    {
+      "id": "unity-tools.unity",
+      "type": "tool-script",
+      "path": "Tools/unity-tools/unity.py",
+      "kind": "deterministic-optional-dependency",
+      "human_judgment": "Which underlying engine (index, typecheck, or usages) actually answers the question at hand, since this entry point is a thin argument-forwarding dispatcher with no judgment of its own."
+    },
+    {
+      "id": "unity-tools.unitysource",
+      "type": "tool-script",
+      "path": "Tools/unity-tools/unitysource.py",
+      "kind": "external-cli",
+      "human_judgment": "Whether the decompiled managed-side behavior actually explains the runtime symptom, since native-side (C++) behavior is invisible to decompilation and must be confirmed on the real object in the Editor."
+    },
+    {
+      "id": "unity-tools.usages",
+      "type": "tool-script",
+      "path": "Tools/unity-tools/usages.py",
+      "kind": "deterministic-optional-dependency",
+      "human_judgment": "Whether a lexical CALLS/REFERENCES hit is a genuine use or a same-named local collision, and whether an apparent zero result for an event member was searched correctly (+=/-= rather than a call)."
+    }
+  ]
+}

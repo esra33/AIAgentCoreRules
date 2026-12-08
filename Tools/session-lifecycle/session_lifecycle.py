@@ -78,6 +78,7 @@ except ImportError:
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "setup"))
 import project_root  # noqa: E402  shared with install.py
 import project_config  # noqa: E402  shared documentation output paths
+import validate_system_index  # noqa: E402  Backlog 0003 session-start contract/system-index check
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "feature-state"))
 from feature_state import WORKFLOW_INDEXES, phase_name
 from feature_state import load_state as load_feature_state
@@ -786,7 +787,7 @@ def cmd_hook_start(args):
             "  python3 \"%s\" note --session-id %s --kind inaccuracy --source agent \"<what was wrong>\""
             % (SCRIPT_PATH, session_id),
             "Close the session with /end-session (metrics + retrospective).",
-        ] + feature_hint(current_project_dir(), state)))
+        ] + feature_hint(current_project_dir(), state) + system_index_hint(current_project_dir())))
         hook_log(args, "start", hook, ("resumed " + folder) if resumed else "folder deferred until there is something to record")
     except Exception as error:  # a hook must never block the session
         print("Session tracking failed to start: %s" % error)
@@ -949,6 +950,20 @@ def feature_hint(project_dir, state):
     lines += ["  - %s · %s · next: %s" % (f["feature"], f["phase_label"], (f["next"] or "see progress file")[:120])
               for f in features[:5]]
     lines.append("If the engineer's first message is not about something else, offer /resume-work <FeatureName>.")
+    return lines
+
+
+def system_index_hint(project_dir):
+    """Start-context lines for a Backlog-0003 SystemIndex.md gap or ai-agent-core.json schema
+    violation; silent when there is nothing to report (mirrors feature_hint's own precedent)."""
+    try:
+        result = validate_system_index.check(project_dir)
+    except Exception:
+        return []
+    if not (result["schema_errors"] or result["missing"]):
+        return []
+    lines = ["", "SystemIndex.md / ai-agent-core.json contract gap (python3 Tools/setup/validate_system_index.py for the full report):"]
+    lines += ["  - %s" % line for line in validate_system_index.format_report(result)]
     return lines
 
 

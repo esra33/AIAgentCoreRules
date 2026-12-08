@@ -7,6 +7,12 @@ help with the development of other projects.
 Requires Claude Code (or Codex), git and stock `python3`. Clone this repository outside the host
 project, then run the installer from inside the project:
 
+**Python 3.10+ required.** The tooling (and its tests) use `zip(..., strict=True)` and
+walrus-operator patterns that don't exist on older interpreters. Symptom on an older
+interpreter: `TypeError: zip() takes no keyword arguments`. If the system `python3` is older
+(e.g. macOS ships 3.9.6), use a newer interpreter instead — e.g. `python3.12` if installed
+under `~/.local/bin`.
+
 ```bash
 git clone git@github.com:aramirezJC/AIAgentCoreRules.git ~/Projects/AIAgentCoreRules
 cd <host project>

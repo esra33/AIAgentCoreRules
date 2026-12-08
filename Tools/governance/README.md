@@ -31,6 +31,12 @@ this one deliberately fails *closed*. It is standalone on purpose (no import fro
   `<main checkout>/GitIgnoreReports/Governance/audit.log`; override with
   `$GOVERNANCE_AUDIT_LOG_PATH` (tests always pass an explicit `path=` instead of touching that
   default).
+- `capabilities.json` (Backlog 0002) — one row per current `Skills/*/SKILL.md`, top-level
+  `Tools/*` script, and top-level `Processes/*.md`, each tagged with a `kind` (deterministic /
+  skill / explicit-write / advisory / client-adapter / external-cli /
+  deterministic-optional-dependency) and the specific human judgment it leaves unautomated. Kept
+  from drifting by `Tools/setup/validate_capabilities.py`, which `tests/test_capabilities_registry.py`
+  runs against the live repo.
 
 ## Running the tests
 

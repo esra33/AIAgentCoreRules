@@ -6,7 +6,7 @@ from pathlib import Path
 import re
 import sys
 
-from feature_state import CLOSED, WORKFLOWS, WORKFLOW_V3_PENDING, StateError, atomic_write, load_state, now, save_state, state_lock, validate_state
+from feature_state import CLOSED, WORKFLOWS, WORKFLOW_V3_PENDING, StateError, atomic_write, load_state, now, phase_name, save_state, state_lock, validate_state
 
 BACKUP = "workflow-v2-backup"
 PENDING = WORKFLOW_V3_PENDING
@@ -60,6 +60,28 @@ def prepare(directory):
         result["gate_history"].append({"phase_completed": gate["phase_completed"],
                                        "gate_confirmed_by": gate.get("gate_confirmed_by"),
                                        "historical": bool(gate.get("legacy_history"))})
+    if not early:
+        # v2 and v3 share "3_implementation"/"4_verification_learning" verbatim, so only phases
+        # 1-2 were renumbered/merged. Reaching v2's 3rd phase guarantees both are already
+        # confirmed; emit them under v3's own numbering so progress_view's legacy_history
+        # exclusion (needed to dodge a renumbering collision) doesn't leave them looking
+        # incomplete. See GameProgressSaveSlim's one-off manual backfill for the shape this mirrors.
+        backfilled_from = [gate["phase_completed"] for gate in state["gates"]]
+        backfill_at = now()
+        for number, workflow_key in enumerate(WORKFLOWS[3][:2], start=1):
+            gate = {"phase_completed": f"Phase {number} — {phase_name(workflow_key)}",
+                    "gate_confirmed_by": "workflow_v3_migration",
+                    "key_decisions": [], "carry_forward": [], "open_items": [],
+                    "backfilled_v3_gate": True, "backfilled_from": backfilled_from,
+                    "backfill_note": "Auto-backfilled at v2->v3 migration time: this feature had "
+                                      "already passed v2's phases 1-2 (confirmed by the legacy_history "
+                                      "gates above) when migrated, so this gate records that completion "
+                                      "under v3's own phase numbering instead of leaving only the "
+                                      "legacy-numbered originals.",
+                    "at": backfill_at}
+            state["gates"].append(gate)
+            result["gate_history"].append({"phase_completed": gate["phase_completed"],
+                                           "gate_confirmed_by": gate["gate_confirmed_by"], "historical": False})
     state.update(workflow_version=3, current_phase=result["new_phase"],
                  workflow_v3_migration=migration, updated_at=now(), revision=state["revision"] + 1)
     validate_state(state)

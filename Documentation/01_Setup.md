@@ -208,3 +208,40 @@ After editing feature paths or relocating feature folders, explicitly stop and s
 persistent preview with `preview-control.sh stop`, then `preview-control.sh start`. Calling
 `start` alone reuses a healthy server: automatic restart watches preview/feature-state Python
 files, not project configuration or the setup resolver.
+
+## System-index contract (Backlog 0003)
+
+`Tools/setup/project.schema.json` is the JSON Schema for `ai-agent-core.json`: `schema_version`
+and `paths` as above, plus an optional `systems` section that `Tools/setup/validate_system_index.py`
+reads. Absent entirely (the default for every existing install), the check is enabled, uses the
+host layer's `SystemIndex.md` at its conventional location, and scans the whole project:
+
+```json
+{
+  "schema_version": 1,
+  "paths": { "features": "Assets/GitIgnoreAssets/Features", "design_documents": "Assets/GitIgnoreAssets/DesignDocuments" },
+  "systems": {
+    "enabled": true,
+    "index": "AIMetaData/SystemIndex.md",
+    "systems_dir": "Assets/Scripts",
+    "exclude": ["ThirdPartyVendor"]
+  }
+}
+```
+
+- `enabled: false` turns the check off (e.g. a non-game host project with no `.asmdef` system
+  boundaries).
+- `index` overrides the `SystemIndex.md` path when it isn't at a conventional host-layer location.
+- `systems_dir` scopes the `.asmdef` scan to one project-relative folder instead of the whole
+  project — useful when several unrelated git repositories share one workspace root.
+- `exclude` adds extra directory names to prune, beyond the built-in defaults (`Library`, `Temp`,
+  `obj`, `bin`, `Logs`, `UserSettings`, `node_modules`, `PackageCache`, `Plugins`, and both
+  externals-layer directory names).
+
+A "system" is one `.asmdef` subassembly (`Rules/ArchitecturalPrinciples.md`'s own system-boundary
+rule); a `.Tests`/`.Editor`/`.EditorTests` companion assembly folds into its parent system's name.
+The check runs automatically at session start (`Tools/session-lifecycle/session_lifecycle.py`'s
+`cmd_hook_start`, via `system_index_hint`) and stays silent in the "Session tracking" block when
+there is nothing to report; a schema violation or a system with no `Systems/<Name>` or `[[Name]]`
+mention in `SystemIndex.md`'s text appears as an explicit line. Run it by hand with
+`python3 Tools/setup/validate_system_index.py [--project DIR]`.
