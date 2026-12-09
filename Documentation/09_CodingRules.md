@@ -27,6 +27,7 @@ Short labels used across all rule and process files. Beyond the non-negotiables 
 
 | Tag | Rule |
 |---|---|
+| BEHAV | What an engine, library, API or CLI does at runtime is a hypothesis until grounded in its source, `--help`, docs or a run. State it as a hypothesis, with how to check it. |
 | CTX | Every required dependency is confirmed in context before generating; if missing, look it up, and if it cannot be found, stop and ask. |
 | SIG | No signature guessing — every property, method and field is located in source before use. |
 | PRES | Existing comments, XML summaries, regions and TODOs are preserved unchanged. |

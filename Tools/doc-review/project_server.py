@@ -15,6 +15,9 @@ import pr_notes
 import task_review
 from sidecar_store import SidecarStore
 
+doc_drift_view = view.doc_drift_view
+check_drift = doc_drift_view.check_drift
+
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'feature-state'))
 import feature_state
 
@@ -68,7 +71,7 @@ def diagram_progress(state, tabs):
             if tab['kind'] == 'mmd' and tab.get('role') in by_role}
 
 
-def project_tabs(root, directory=None):
+def project_tabs(root, directory=None, project=None):
     entries = feature_state.list_features(root)
     labels = {}
     hidden = set()
@@ -163,6 +166,12 @@ def project_tabs(root, directory=None):
                 tab.update(kind='mmd' if path.suffix == '.mmd' else 'md', path=path, file=str(path.relative_to(directory.resolve())))
                 tab.pop('content')
         tabs.append(tab)
+
+    # A project-wide overview of Tools/doc-drift's registry -- only meaningful when this server
+    # is serving AIAgentCoreRules's own repo (its own Documentation/, not a host project's).
+    if project is not None and project.resolve() == check_drift.REPO_ROOT:
+        tabs.append({'title': 'Doc Drift', 'kind': 'project-drift', 'file': '#drift', 'path': project})
+
     for index, tab in enumerate(tabs):
         tab['id'] = 'd' + str(index)
     return tabs
@@ -184,7 +193,7 @@ class ProjectHandler(view.ReviewRequestHandler):
         self._store = SidecarStore(self.directory, feature=True) if self.directory else None
         self._original_query = parsed.query
         self.path = parsed.path
-        self.project_tabs = project_tabs(self.features_root, self.directory)
+        self.project_tabs = project_tabs(self.features_root, self.directory, self.project)
 
     def do_GET(self):
         try:
@@ -236,6 +245,12 @@ class ProjectHandler(view.ReviewRequestHandler):
         if path == '/api/complete-task':
             self._handle_complete_task()
             return
+        if path == '/api/resync-doc':
+            self._handle_resync_doc()
+            return
+        if path == '/api/resync-all-docs':
+            self._handle_resync_all_docs()
+            return
         try:
             self._context()
             if self.directory is None or not (self.directory / 'state.json').is_file():
@@ -267,6 +282,33 @@ class ProjectHandler(view.ReviewRequestHandler):
             result = resume_launch.resume_task(self.project, body.get('feature'), body.get('task_id'), body.get('task_title'))
             self._send_json({'result': result})
         except (ValueError, TypeError, RuntimeError, OSError) as error:
+            self._send_json({'error': str(error)}, status=400)
+
+    def _require_self_hosted_drift(self):
+        if self.project.resolve() != check_drift.REPO_ROOT:
+            raise ValueError('Doc drift is only tracked for this repo\'s own Documentation, not a host project\'s')
+
+    def _handle_resync_doc(self):
+        body = self._read_json_body()
+        if body is None:
+            return
+        try:
+            self._require_self_hosted_drift()
+            entry = check_drift.record_confirmation(body.get('doc'), '')
+            self._send_json({'result': entry})
+        except (ValueError, TypeError, KeyError, RuntimeError, OSError) as error:
+            self._send_json({'error': str(error)}, status=400)
+
+    def _handle_resync_all_docs(self):
+        try:
+            self._require_self_hosted_drift()
+            resynced = []
+            for entry in check_drift.check_all():
+                if entry['drifted']:
+                    check_drift.record_confirmation(entry['doc'], '')
+                    resynced.append(entry['doc'])
+            self._send_json({'resynced': resynced})
+        except (ValueError, TypeError, KeyError, RuntimeError, OSError) as error:
             self._send_json({'error': str(error)}, status=400)
 
     def _task_action_directory(self, *, expected_feature=None):

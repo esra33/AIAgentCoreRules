@@ -1,0 +1,35 @@
+{
+  "about": "Documentation/*.md pages confirmed to still match the source file(s) they mirror, pinned to the commit each was last read and found accurate against. Written by check_drift.py --confirm (or edited by hand when adding a new tracked page); read by check_drift.py and the doc-review preview's Doc Drift tab. A page with no entry here is simply untracked, not clean -- see check_drift.py --unregistered.",
+  "reviews": [
+    {
+      "doc": "Documentation/00_Overview.md",
+      "sources": [
+        "Rules/MetaRouter.md",
+        "README.md"
+      ],
+      "confirmed_sha": "1474763a7c1d855ae1a27881790bc5c770d82883",
+      "date": "2026-12-08",
+      "note": "Nav/contents page only (no phase or process prose of its own); matches MetaRouter's mode list and README's framing."
+    },
+    {
+      "doc": "Documentation/03_CreateFeature.md",
+      "sources": [
+        "Processes/CreateFeature/index-v3.md",
+        "Processes/CreateFeature/index.md",
+        "Processes/CreateFeature/legacy-index.md"
+      ],
+      "confirmed_sha": "1474763a7c1d855ae1a27881790bc5c770d82883",
+      "date": "2026-12-08",
+      "note": "Already resynced to the v3 four-phase workflow by 6423ddb ('Added rework for the feature process changes for V3'), before this entry was created -- re-verified accurate against index-v3.md/index.md/legacy-index.md as of this SHA."
+    },
+    {
+      "doc": "Documentation/09_CodingRules.md",
+      "sources": [
+        "Rules/CoreTags.md"
+      ],
+      "confirmed_sha": "1474763a7c1d855ae1a27881790bc5c770d82883",
+      "date": "2026-12-08",
+      "note": "Added the missing BEHAV row (CoreTags.md has had it since 2f0ba35); re-confirmed against CoreTags.md at this SHA."
+    }
+  ]
+}

@@ -10,6 +10,7 @@ documents|feature-tracker|python|doc-review/preview_control.py|<start|stop|statu
 documents|mermaid-graph|bash|mermaid-graph/mermaid-graph.sh|<create|generate|start|list|stop> ...|Edit class diagrams
 documents|deimagify|python|deimagify/deimagify.py|<check|store|forget|list> ...|Cache image descriptions
 documents|docs-export|python|docs-export/export_confluence.py|[options] SOURCE|Export docs for Confluence
+documents|doc-drift|python|doc-drift/check_drift.py|[--doc PATH] [--json] [--unregistered] [--confirm DOC --note TEXT]|Check Documentation/*.md pages for drift
 project|setup|bash|setup/install.sh|<command> ...|Manage project integration
 project|config|python|setup/project_config.py|[--project DIR] get KEY|Resolve project paths
 project|publish|python|publish/publish.py|<check|publish|status> ...|Manage Git publication

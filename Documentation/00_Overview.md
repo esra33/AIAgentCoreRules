@@ -74,6 +74,12 @@ documented in its own page tree.
   - [[12_DocReview#Commenting in the page|Commenting in the page]]
   - [[12_DocReview#Progress tab|Progress tab]]
   - [[12_DocReview#Tests|Tests]]
+- **[[13_FeatureState|Feature State]]** — the shared `feature_state.py` CLI: `state.json` schema, migration, integration checklist and class-diagram task links
+  - [[13_FeatureState#Schema version 1|Schema version 1]]
+  - [[13_FeatureState#Explicit migration|Explicit migration]]
+  - [[13_FeatureState#Tests|Tests]]
+  - [[13_FeatureState#Integration checklist|Integration checklist]]
+  - [[13_FeatureState#Task links for class diagrams|Task links for class diagrams]]
 - **[[15_CodeGraph|Code Graph Tool]]** — browsable inheritance graph and JSON API over the codeindex database, with a force-refresh button
   - [[15_CodeGraph#Commands|Commands]]
   - [[15_CodeGraph#The page|The page]]
@@ -81,6 +87,26 @@ documented in its own page tree.
 - **[[16_UnityTools|Unity Tools]]** — `typecheck.py`, `codeindex.py`, `usages.py`, `unitysource.py` and `cslint.py`, run against a Unity host project instead of reading files
   - [[16_UnityTools#Which one do I want?|Which one do I want?]]
   - [[16_UnityTools#Orphaned .csproj files|Orphaned .csproj files]]
+- **[[17_Publishing|Agent Publishing]]** — `/publish-work`, the shared Git/GitHub publishing entry point for all agent lanes
+- **[[18_TagCandidates|Tag Candidates Tool]]** — scans rule markdown for repeated passages and stages `[TAG]` extraction candidates
+  - [[18_TagCandidates#What it does|What it does]]
+  - [[18_TagCandidates#Commands|Commands]]
+  - [[18_TagCandidates#Review step (the skill's job, not the tool's)|Review step]]
+  - [[18_TagCandidates#Tests|Tests]]
+- **[[19_Deimagify|Deimagify]]** — strips embedded images from Markdown/Mermaid into a content-hash cache, keeping doc diffs text-only
+  - [[19_Deimagify#What it does|What it does]]
+  - [[19_Deimagify#Commands|Commands]]
+  - [[19_Deimagify#Why a global, content-hash-keyed cache|Why a global, content-hash-keyed cache]]
+  - [[19_Deimagify#Non-goals|Non-goals]]
+- **[[20_Dashboard|Dashboard]]** — internal dashboard: rules/tags graph, process routing, skills/commands, session metrics, tools manual
+  - [[20_Dashboard#Commands|Commands]]
+  - [[20_Dashboard#Cross-project registry|Cross-project registry]]
+  - [[20_Dashboard#Tabs|Tabs]]
+  - [[20_Dashboard#Tests|Tests]]
+- **[[21_DocDrift|Doc Drift Tool]]** — git-tied registry flagging a Documentation page as drifted once a source file it mirrors changes since its last confirmed SHA
+  - [[21_DocDrift#Commands|Commands]]
+  - [[21_DocDrift#Registry|Registry]]
+  - [[21_DocDrift#Preview integration|Preview integration]]
 
 ## Why this exists
 

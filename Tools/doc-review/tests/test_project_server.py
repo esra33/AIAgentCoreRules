@@ -3,6 +3,7 @@ import functools
 import json
 import os
 from pathlib import Path
+import subprocess
 import sys
 import tempfile
 import threading
@@ -14,6 +15,11 @@ from urllib.request import Request, urlopen
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import project_server
 from review_server import _bind_server
+
+
+def run(repo: Path, *args: str) -> str:
+    result = subprocess.run(["git", *args], cwd=repo, capture_output=True, text=True, check=True)
+    return result.stdout.strip()
 
 
 class ProjectPreviewTests(unittest.TestCase):
@@ -313,6 +319,95 @@ class ProjectPreviewTests(unittest.TestCase):
             self.assertEqual(threads[0]['replies'][0]['text'], name)
             self.assertEqual((self.root / name / 'Design.md').read_text(), '# Design\nFeature content')
         request = Request(url + '/api/comment', data=b'{}', headers={'Content-Type': 'application/json'})
+        with self.assertRaises(HTTPError) as caught:
+            urlopen(request)
+        self.assertEqual(caught.exception.code, 400)
+
+
+class ProjectDriftTests(unittest.TestCase):
+    """The project-wide Doc Drift tab and its resync routes: gated to the self-hosting case
+    (project root == check_drift.REPO_ROOT), reusing check_drift/doc_drift_view -- never
+    reimplementing drift detection here."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.project = Path(self.tmp.name).resolve()
+        self.root = self.project / 'Assets/GitIgnoreAssets/Features'
+        self.root.mkdir(parents=True)
+        run(self.project, 'init', '-q')
+        run(self.project, 'config', 'user.email', 'test@example.com')
+        run(self.project, 'config', 'user.name', 'Test')
+        (self.project / 'src.md').write_text('one\n')
+        run(self.project, 'add', '.')
+        run(self.project, 'commit', '-q', '-m', 'initial')
+        self.sha_before = run(self.project, 'rev-parse', 'HEAD')
+        (self.project / 'src.md').write_text('one\ntwo\n')
+        run(self.project, 'add', '.')
+        run(self.project, 'commit', '-q', '-m', 'change src')
+        self.sha_after = run(self.project, 'rev-parse', 'HEAD')
+        self.registry_path = self.project / 'doc_reviews.json'
+        self.patches = [
+            mock.patch.object(project_server.check_drift, 'REPO_ROOT', self.project),
+            mock.patch.object(project_server.check_drift, 'REVIEWS_FILE', self.registry_path),
+        ]
+        for patch in self.patches:
+            patch.start()
+            self.addCleanup(patch.stop)
+
+    def write_registry(self, reviews):
+        project_server.check_drift.save_registry({'about': 'test', 'reviews': reviews}, self.registry_path)
+
+    def test_doc_drift_tab_only_appears_when_project_root_matches_repo_root(self):
+        tabs = project_server.project_tabs(self.root, project=self.project)
+        self.assertEqual(tabs[-1]['title'], 'Doc Drift')
+        self.assertEqual(tabs[-1]['kind'], 'project-drift')
+        tabs = project_server.project_tabs(self.root, project=self.project / 'Assets')
+        self.assertNotIn('Doc Drift', [tab['title'] for tab in tabs])
+        tabs = project_server.project_tabs(self.root)
+        self.assertNotIn('Doc Drift', [tab['title'] for tab in tabs])
+
+    def test_resync_doc_route_pins_confirmed_sha_to_head(self):
+        self.write_registry([{'doc': 'Documentation/x.md', 'sources': ['src.md'], 'confirmed_sha': self.sha_before}])
+        server = _bind_server(functools.partial(project_server.ProjectHandler, features_root=self.root, project=self.project), None)
+        self.addCleanup(server.server_close)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        self.addCleanup(server.shutdown)
+        url = f'http://127.0.0.1:{server.server_address[1]}/api/resync-doc'
+        request = Request(url, data=json.dumps({'doc': 'Documentation/x.md'}).encode(),
+                           headers={'Content-Type': 'application/json'})
+        with urlopen(request) as response:
+            result = json.load(response)['result']
+        self.assertEqual(result['confirmed_sha'], self.sha_after)
+
+    def test_resync_all_docs_route_only_touches_drifted_entries(self):
+        self.write_registry([
+            {'doc': 'Documentation/x.md', 'sources': ['src.md'], 'confirmed_sha': self.sha_before},
+            {'doc': 'Documentation/y.md', 'sources': [], 'confirmed_sha': self.sha_after},
+        ])
+        server = _bind_server(functools.partial(project_server.ProjectHandler, features_root=self.root, project=self.project), None)
+        self.addCleanup(server.server_close)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        self.addCleanup(server.shutdown)
+        url = f'http://127.0.0.1:{server.server_address[1]}/api/resync-all-docs'
+        with urlopen(Request(url, data=b'')) as response:
+            result = json.load(response)
+        self.assertEqual(result['resynced'], ['Documentation/x.md'])
+        entries = {entry['doc']: entry for entry in project_server.check_drift.check_all()}
+        self.assertEqual(entries['Documentation/x.md']['confirmed_sha'], self.sha_after)
+        self.assertEqual(entries['Documentation/y.md']['confirmed_sha'], self.sha_after)
+
+    def test_resync_route_rejects_when_project_is_not_self_hosted(self):
+        other_project = self.project / 'HostProject'
+        other_project.mkdir()
+        self.write_registry([{'doc': 'Documentation/x.md', 'sources': ['src.md'], 'confirmed_sha': self.sha_before}])
+        server = _bind_server(functools.partial(project_server.ProjectHandler, features_root=self.root, project=other_project), None)
+        self.addCleanup(server.server_close)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        self.addCleanup(server.shutdown)
+        url = f'http://127.0.0.1:{server.server_address[1]}/api/resync-doc'
+        request = Request(url, data=json.dumps({'doc': 'Documentation/x.md'}).encode(),
+                           headers={'Content-Type': 'application/json'})
         with self.assertRaises(HTTPError) as caught:
             urlopen(request)
         self.assertEqual(caught.exception.code, 400)

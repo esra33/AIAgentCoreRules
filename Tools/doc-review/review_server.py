@@ -20,6 +20,9 @@ from anchor_resolver import resolve_thread
 from progress_view import build_model, find_progress_file, pr_refresh_stamp, watched_paths
 from sidecar_store import SidecarStore
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "doc-drift"))
+import doc_drift_view  # noqa: E402  owns the registry/drift check; this tool only renders its model
+
 MERMAID_CDN = "https://cdnjs.cloudflare.com/ajax/libs/mermaid/11.15.0/mermaid.min.js"
 MARKED_CDN = "https://cdnjs.cloudflare.com/ajax/libs/marked/18.1.1/lib/marked.umd.min.js"
 SVG_PAN_ZOOM_CDN = "https://cdn.jsdelivr.net/npm/svg-pan-zoom@3.6.1/dist/svg-pan-zoom.min.js"
@@ -131,6 +134,7 @@ PAGE_TEMPLATE = """<!doctype html>
   button.resume-feature:hover {{ border-color: #6cb6ff; }}
   .copied {{ font-size: 12px; color: #5fd394; }}
 {perf_css}
+{drift_css}
 </style>
 </head>
 <body>
@@ -507,6 +511,7 @@ PAGE_TEMPLATE = """<!doctype html>
     }}
   }}
 {perf_script}
+{drift_script}
   function renderTab(id) {{
     if (tabKinds[id] === "md") {{
       renderMarkdown(id, sources[id]);
@@ -514,6 +519,10 @@ PAGE_TEMPLATE = """<!doctype html>
       renderProgress(id, sources[id]);
     }} else if (tabKinds[id] === "perf") {{
       renderPerf(id, sources[id]);
+    }} else if (tabKinds[id] === "drift") {{
+      renderDrift(id, sources[id]);
+    }} else if (tabKinds[id] === "project-drift") {{
+      renderDriftOverview(id, sources[id]);
     }} else {{
       renderedSourceFor[id] = sources[id];
       renderDiagram(id, sources[id]);
@@ -712,6 +721,32 @@ PERF_CSS = """
                         line-height: 1.3; letter-spacing: 1px; color: #e4e6eb; }
   .perf-context-meta .model { color: #fff; font-weight: 600; }
   .perf-context-meta .tokens { font-variant-numeric: tabular-nums; }
+"""
+
+DRIFT_CSS = """
+  .drift-view { background: #20242e; color: #e4e6eb; max-width: 900px; margin: 0 auto; padding: 24px 32px;
+                border-radius: 8px; box-shadow: 0 1px 4px rgba(0,0,0,.4); box-sizing: border-box; line-height: 1.5; }
+  .drift-view h1 { margin: 0 0 4px; font-size: 20px; color: #fff; }
+  .drift-status { display: inline-block; font-size: 12px; font-weight: 600; padding: 2px 10px; border-radius: 10px; margin-bottom: 10px; }
+  .drift-status.clean { background: #5fd394; color: #10141c; }
+  .drift-status.drifted { background: #ff6b6b; color: #10141c; }
+  .drift-view .meta { color: #9aa3b5; font-size: 13px; margin-bottom: 12px; }
+  .drift-view ul { list-style: none; margin: 8px 0 0; padding: 0; font-size: 14px; }
+  .drift-view li { padding: 3px 0; }
+  .drift-view li.changed { color: #ff6b6b; }
+  .drift-view li.unchanged { color: #b7bcc7; }
+  .drift-overview-view { background: #20242e; color: #e4e6eb; max-width: 900px; margin: 0 auto; padding: 24px 32px;
+                border-radius: 8px; box-shadow: 0 1px 4px rgba(0,0,0,.4); box-sizing: border-box; line-height: 1.5; }
+  .drift-overview-view h1 { margin: 0 0 4px; font-size: 20px; color: #fff; }
+  .drift-resync-all { background: #333944; border: 1px solid #454c5c; color: #eee; padding: 6px 12px;
+                       border-radius: 4px; cursor: pointer; font-size: 13px; font-family: inherit; }
+  .drift-resync-all:disabled { opacity: .5; cursor: default; }
+  .drift-resync { background: none; border: 1px solid #454c5c; color: #9aa3b5; padding: 2px 8px;
+                   border-radius: 4px; cursor: pointer; font-size: 12px; font-family: inherit; margin-left: 8px; }
+  .drift-feedback { color: #9aa3b5; font-size: 12px; margin-left: 6px; }
+  .drift-rows { list-style: none; margin: 10px 0 0; padding: 0; }
+  .drift-row { padding: 6px 0; border-bottom: 1px solid #2a3040; display: flex; align-items: center; gap: 8px; }
+  .drift-doc { font-size: 14px; }
 """
 
 PERF_SCRIPT = """
@@ -998,6 +1033,103 @@ PERF_SCRIPT = """
   }
 """
 
+DRIFT_SCRIPT = """
+  function renderDrift(id, src) {
+    const target = document.getElementById(id);
+    try {
+      const model = JSON.parse(src);
+      const changed = new Set(model.changed_sources || []);
+      const parts = ['<h1>Doc Drift</h1>',
+        '<span class="drift-status ' + (model.drifted ? "drifted" : "clean") + '">'
+          + (model.drifted ? "drifted" : "clean") + '</span>',
+        '<div class="meta">' + escapeHtml(model.doc) + ' &middot; confirmed against '
+          + escapeHtml((model.confirmed_sha || "").slice(0, 12) || "(none)")
+          + (model.date ? ' on ' + escapeHtml(model.date) : '') + '</div>'];
+      if (model.stale_base) {
+        parts.push('<div class="meta">confirmed_sha no longer exists in history -- re-confirm this page.</div>');
+      }
+      if (model.note) {
+        parts.push('<div class="meta">' + escapeHtml(model.note) + '</div>');
+      }
+      parts.push('<ul>');
+      (model.sources || []).forEach((source) => {
+        const isChanged = changed.has(source);
+        parts.push('<li class="' + (isChanged ? "changed" : "unchanged") + '">'
+          + (isChanged ? "\\u26a0 " : "\\u2713 ") + escapeHtml(source)
+          + (isChanged ? ' -- changed since review' : '') + '</li>');
+      });
+      parts.push('</ul>');
+      target.innerHTML = parts.join("");
+    } catch (err) {
+      target.innerHTML = '<div class="error">' + escapeHtml(err && err.message ? err.message : err) + '</div>';
+    }
+  }
+
+  function renderDriftOverview(id, src) {
+    const target = document.getElementById(id);
+    try {
+      const model = JSON.parse(src);
+      const parts = ['<h1>Doc Drift</h1>'];
+      parts.push('<button type="button" class="drift-resync-all"'
+        + (model.drifted_count ? '' : ' disabled')
+        + ' onclick="resyncAllDocs(this)">Resync all</button> <span class="drift-feedback" aria-live="polite"></span>');
+      parts.push('<div class="meta">' + model.drifted_count + ' of ' + model.entries.length + ' tracked page(s) drifted.</div>');
+      parts.push('<ul class="drift-rows">');
+      model.entries.forEach((entry) => {
+        parts.push('<li class="drift-row">'
+          + '<span class="drift-status ' + (entry.drifted ? "drifted" : "clean") + '">' + (entry.drifted ? "drifted" : "clean") + '</span>'
+          + '<span class="drift-doc">' + escapeHtml(entry.doc) + '</span>'
+          + (entry.drifted
+              ? ' <button type="button" class="drift-resync" data-doc="' + escapeHtml(entry.doc) + '" onclick="resyncDoc(this)">Resync</button>'
+                + ' <span class="drift-feedback" aria-live="polite"></span>'
+              : '')
+          + '</li>');
+      });
+      parts.push('</ul>');
+      target.innerHTML = parts.join("");
+    } catch (err) {
+      target.innerHTML = '<div class="error">' + escapeHtml(err && err.message ? err.message : err) + '</div>';
+    }
+  }
+
+  async function resyncDoc(button) {
+    const feedback = button.nextElementSibling;
+    button.disabled = true;
+    feedback.textContent = "Resyncing…";
+    try {
+      const response = await fetch("/api/resync-doc", {
+        method: "POST", headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({doc: button.dataset.doc}),
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "Could not resync.");
+      feedback.textContent = "Resynced.";
+      await pollState();
+    } catch (err) {
+      feedback.textContent = err.message;
+      button.disabled = false;
+    }
+  }
+
+  async function resyncAllDocs(button) {
+    if (!confirm("Resync all drifted docs against the current commit?")) return;
+    const feedback = button.nextElementSibling;
+    button.disabled = true;
+    feedback.textContent = "Resyncing all…";
+    try {
+      const response = await fetch("/api/resync-all-docs", {method: "POST"});
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "Could not resync.");
+      feedback.textContent = "Resynced " + result.resynced.length + " doc(s).";
+      await pollState();
+    } catch (err) {
+      feedback.textContent = err.message;
+    } finally {
+      button.disabled = false;
+    }
+  }
+"""
+
 
 def serve_doc(paths: List[Path], port: Optional[int] = None, open_browser: bool = False) -> None:
     store = SidecarStore(paths[0])
@@ -1269,6 +1401,8 @@ def build_page(paths: List[Path], live: bool, tabs: Optional[List[Dict]] = None,
         task_sidebar_slot=task_sidebar_slot,
         perf_css=PERF_CSS,
         perf_script=PERF_SCRIPT,
+        drift_css=DRIFT_CSS,
+        drift_script=DRIFT_SCRIPT,
     )
 
 
@@ -1295,6 +1429,19 @@ def _tabs(paths: List[Path]) -> List[Dict]:
                 "kind": "progress",
                 "path": progress_path,
                 "file": _relative_to_doc_folder(progress_path, base_dir) + "#progress",
+            },
+        )
+    if doc_drift_view.find_entry(paths[0]) is not None:
+        # Auto-added right after Progress (else first): a tracked Documentation page of this
+        # repo's own doc-drift registry (Tools/doc-drift/doc_reviews.json). Absent for any other
+        # doc, including a host project's own docs served by this same portable tool.
+        tabs.insert(
+            1 if progress_path is not None else 0,
+            {
+                "title": "Doc Drift",
+                "kind": "drift",
+                "path": paths[0],
+                "file": "#drift",
             },
         )
     reports_root = perf_view.find_reports_root(paths[0])
@@ -1340,6 +1487,10 @@ def _tab_source(tab: Dict) -> str:
         return json.dumps(build_model(tab["path"]))
     if tab["kind"] == "perf":
         return json.dumps(perf_view.build_model(tab["path"], progress_path=tab.get("progress")))
+    if tab["kind"] == "drift":
+        return json.dumps(doc_drift_view.build_model(tab["path"]))
+    if tab["kind"] == "project-drift":
+        return json.dumps(doc_drift_view.build_project_model())
     return tab["path"].read_text()
 
 
@@ -1354,6 +1505,12 @@ def _tab_mtime(tab: Dict) -> float:
         if tab.get("progress") is not None and tab["progress"].is_file():
             watched.append(tab["progress"])   # its "sessions:" list changes which sessions are in the feature
         return max(path.stat().st_mtime for path in watched)
+    if tab["kind"] == "drift":
+        watched = doc_drift_view.watched_paths(tab["path"])
+        return max((path.stat().st_mtime for path in watched), default=0.0)
+    if tab["kind"] == "project-drift":
+        watched = doc_drift_view.watched_paths_all()
+        return max((path.stat().st_mtime for path in watched), default=0.0)
     return tab["path"].stat().st_mtime
 
 
@@ -1362,14 +1519,15 @@ def _mtime_key(tab: Dict) -> str:
         return tab["file"]
     # The Progress tab watches several files and may share its Progress.md path with a plain md tab,
     # so it gets its own key rather than colliding with that tab's.
-    if tab["kind"] in ("progress", "perf"):
+    if tab["kind"] in ("progress", "perf", "drift", "project-drift"):
         return str(tab["path"]) + "#" + tab["kind"]
     return str(tab["path"])
 
 
 def _panel_html(i: int, tab: Dict) -> str:
     active = " active" if i == 0 else ""
-    css_class = {"md": "markdown", "progress": "progress-view", "perf": "perf-view"}.get(tab["kind"], "diagram")
+    css_class = {"md": "markdown", "progress": "progress-view", "perf": "perf-view",
+                 "drift": "drift-view", "project-drift": "drift-overview-view"}.get(tab["kind"], "diagram")
     return f'<div class="panel{active}"><div class="{css_class}" id="d{i}"></div></div>'
 
 

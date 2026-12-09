@@ -35,6 +35,8 @@ IN_REPO_TOOL_MODULES = {
     "resume_launch": TOOL_DIR.parent / "session-lifecycle" / "resume_launch.py",
     "launch_config": TOOL_DIR.parent / "session-lifecycle" / "launch_config.py",
     "new_session": TOOL_DIR.parent / "new-session" / "new_session.py",
+    "doc_drift_view": TOOL_DIR.parent / "doc-drift" / "doc_drift_view.py",
+    "check_drift": TOOL_DIR.parent / "doc-drift" / "check_drift.py",
 }
 
 
