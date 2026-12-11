@@ -82,6 +82,13 @@ def dashboard_tabs(repo_root):
             'path': repo_root,
             'content': module.render_html(repo_root),
         })
+    # This repo's own Doc Drift registry (Tools/doc-drift) -- unlike every section above, reuses
+    # the generic kind: 'project-drift' renderer (JSON model + client-side JS) instead of a
+    # pre-rendered 'md' string, the same renderer project_server.py's feature-tracker uses for a
+    # served host project's own registry. drift_project omitted (None) resolves to this tool's
+    # own AIAgentCoreRules default, which is exactly what the dashboard always serves.
+    tabs.append({'title': 'Doc Drift', 'kind': 'project-drift', 'file': '#drift', 'path': repo_root,
+                 'drift_label': "AIAgentCoreRules's own Documentation/*.md pages"})
     for index, tab in enumerate(tabs):
         tab['id'] = 'd' + str(index)
     return tabs
@@ -200,7 +207,47 @@ class DashboardHandler(view.ReviewRequestHandler):
         if self.path == '/api/refresh-paths':
             self._handle_refresh_paths()
             return
+        if self.path == '/api/resync-doc':
+            self._handle_resync_doc()
+            return
+        if self.path == '/api/resync-all-docs':
+            self._handle_resync_all_docs()
+            return
+        if self.path == '/api/resolve-drift':
+            self._handle_resolve_drift()
+            return
         self.send_error(404)
+
+    def _handle_resync_doc(self):
+        body = self._read_json_body()
+        if body is None:
+            return
+        try:
+            entry = view.doc_drift_view.check_drift.record_confirmation(body.get('doc'), '')
+            self._send_json({'result': entry})
+        except (ValueError, TypeError, KeyError, RuntimeError, OSError) as error:
+            self._send_json({'error': str(error)}, status=400)
+
+    def _handle_resync_all_docs(self):
+        try:
+            resynced = []
+            for entry in view.doc_drift_view.check_drift.check_all():
+                if entry['drifted']:
+                    view.doc_drift_view.check_drift.record_confirmation(entry['doc'], '')
+                    resynced.append(entry['doc'])
+            self._send_json({'resynced': resynced})
+        except (ValueError, TypeError, KeyError, RuntimeError, OSError) as error:
+            self._send_json({'error': str(error)}, status=400)
+
+    def _handle_resolve_drift(self):
+        body = self._read_json_body()
+        if body is None:
+            return
+        try:
+            result = view.doc_drift_view.resolve_drift(self.repo_root, body.get('doc'))
+            self._send_json({'result': result})
+        except (ValueError, TypeError, KeyError, RuntimeError, OSError) as error:
+            self._send_json({'error': str(error)}, status=400)
 
     def _handle_refresh_paths(self):
         removed = dashboard_projects.prune_missing()

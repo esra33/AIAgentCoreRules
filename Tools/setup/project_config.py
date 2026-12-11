@@ -12,7 +12,9 @@ CONFIG_NAME = "ai-agent-core.json"
 DEFAULT_PATHS = {
     "features": "Assets/GitIgnoreAssets/Features",
     "design_documents": "Assets/GitIgnoreAssets/DesignDocuments",
+    "doc_drift": "Assets/GitIgnoreAssets/DocDrift",
 }
+DEFAULT_DOCUMENTATION_ROOTS = ["Documentation"]
 
 
 def validate_path(project, value):
@@ -39,7 +41,7 @@ def load_config(project):
     if not path.exists():
         if path.is_symlink():
             raise RuntimeError("configuration is a dangling symlink: " + str(path))
-        return {"schema_version": 1, "paths": dict(DEFAULT_PATHS)}
+        return {"schema_version": 1, "paths": dict(DEFAULT_PATHS, documentation_roots=list(DEFAULT_DOCUMENTATION_ROOTS))}
     try:
         value = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, ValueError) as error:
@@ -50,9 +52,16 @@ def load_config(project):
     if not isinstance(paths, dict):
         raise RuntimeError(str(path) + " requires a paths object")
     for key in DEFAULT_PATHS:
+        # A key added to DEFAULT_PATHS after this config was written is absent from its paths
+        # object through no fault of the config -- fall back to that key's own default instead of
+        # treating every already-installed project as broken.
         if key not in paths:
-            raise RuntimeError(str(path) + " is missing paths." + key)
+            paths[key] = DEFAULT_PATHS[key]
         validate_path(project, paths[key])
+    roots = paths.get("documentation_roots")
+    if not isinstance(roots, list) or not roots:
+        roots = list(DEFAULT_DOCUMENTATION_ROOTS)
+    paths["documentation_roots"] = [validate_path(project, root) for root in roots]
     return value
 
 
@@ -65,6 +74,14 @@ def resolve_path(project, key, override=None, environ=None):
         path = Path(selected)
         return (path if path.is_absolute() else Path(project) / path).resolve()
     return (Path(project) / load_config(project)["paths"][key]).resolve()
+
+
+def resolve_documentation_roots(project, overrides=None):
+    """Directories (not files) a drift/discovery tool should search for project documentation
+    pages -- plural, unlike resolve_path's single storage folder, since a project's docs are
+    often scattered (Documentation/, per-system README.md files, ...)."""
+    selected = overrides or load_config(project)["paths"]["documentation_roots"]
+    return [(Path(project) / Path(root)).resolve() for root in selected]
 
 
 def pick_directory(project, key):
@@ -108,20 +125,30 @@ def pick_directory(project, key):
 def prepare_install(args, project):
     """Select and validate before any installer writes. Return a pending config or None."""
     options = {"features": getattr(args, "features_dir", None),
-               "design_documents": getattr(args, "design_documents_dir", None)}
+               "design_documents": getattr(args, "design_documents_dir", None),
+               "doc_drift": getattr(args, "doc_drift_dir", None)}
+    documentation_roots = getattr(args, "documentation_root", None) or None
     path = Path(project) / CONFIG_NAME
     if path.exists() or path.is_symlink():
         config = load_config(project)
         for key, value in options.items():
             if value is not None and validate_path(project, value) != config["paths"][key]:
                 raise RuntimeError(CONFIG_NAME + " already defines paths." + key + "; edit the config and migrate files explicitly")
+        if documentation_roots is not None:
+            validated = [validate_path(project, root) for root in documentation_roots]
+            if validated != config["paths"]["documentation_roots"]:
+                raise RuntimeError(CONFIG_NAME + " already defines paths.documentation_roots; edit the config and migrate files explicitly")
         return None
     paths = dict(DEFAULT_PATHS)
     for key, value in options.items():
         if value is not None:
             paths[key] = validate_path(project, value)
+    paths["documentation_roots"] = [validate_path(project, root) for root in
+                                     (documentation_roots or DEFAULT_DOCUMENTATION_ROOTS)]
+    # documentation_roots is a list (plural search roots), not a single storage folder, so it has
+    # no directory-picker prompt here -- CLI override only, defaulting silently like the others.
     interactive = not args.dry_run and sys.stdin.isatty() and not getattr(args, "defaults", False)
-    for key in paths:
+    for key in options:
         if not interactive or options[key] is not None:
             continue
         print("Documentation target: " + key)
@@ -138,7 +165,9 @@ def prepare_install(args, project):
                 paths[key] = pick_directory(project, key)
                 break
             print("Enter 1 or 2.")
-    for value in paths.values():
+    for key, value in paths.items():
+        if key == "documentation_roots":
+            continue
         validate_path(project, value)
     return {"schema_version": 1, "paths": paths}
 

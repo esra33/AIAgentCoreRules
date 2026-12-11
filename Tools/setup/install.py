@@ -586,6 +586,9 @@ def main():
     for command in (install, check):
         command.add_argument("--features-dir", help="initial project-relative feature documentation folder")
         command.add_argument("--design-documents-dir", help="initial project-relative investigation documentation folder")
+        command.add_argument("--doc-drift-dir", help="initial project-relative doc-drift registry folder")
+        command.add_argument("--documentation-root", action="append",
+                             help="project-relative folder to search for documentation pages (repeatable; default: Documentation)")
         command.add_argument("--defaults", action="store_true", help="use GitIgnore documentation defaults without a picker")
     prepare = sub.add_parser("prepare-worktree", help="symlink worktree.symlinkDirectories into a worktree")
     prepare.add_argument("path")

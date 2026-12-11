@@ -71,7 +71,7 @@ def diagram_progress(state, tabs):
             if tab['kind'] == 'mmd' and tab.get('role') in by_role}
 
 
-def project_tabs(root, directory=None, project=None):
+def project_tabs(root, directory=None, drift_project=None, drift_label=None):
     entries = feature_state.list_features(root)
     labels = {}
     hidden = set()
@@ -167,10 +167,11 @@ def project_tabs(root, directory=None, project=None):
                 tab.pop('content')
         tabs.append(tab)
 
-    # A project-wide overview of Tools/doc-drift's registry -- only meaningful when this server
-    # is serving AIAgentCoreRules's own repo (its own Documentation/, not a host project's).
-    if project is not None and project.resolve() == check_drift.REPO_ROOT:
-        tabs.append({'title': 'Doc Drift', 'kind': 'project-drift', 'file': '#drift', 'path': project})
+    # A project-wide overview of the SERVED project's own doc-drift registry (resolved via
+    # Tools/setup/project_config.py's "doc_drift" path, independent of AIAgentCoreRules's own
+    # Documentation/ registry -- that one gets its own tab in Tools/dashboard instead).
+    tabs.append({'title': 'Doc Drift', 'kind': 'project-drift', 'file': '#drift', 'path': root,
+                 'drift_project': drift_project, 'drift_label': drift_label or ''})
 
     for index, tab in enumerate(tabs):
         tab['id'] = 'd' + str(index)
@@ -178,9 +179,10 @@ def project_tabs(root, directory=None, project=None):
 
 
 class ProjectHandler(view.ReviewRequestHandler):
-    def __init__(self, *args, features_root, project, **kwargs):
+    def __init__(self, *args, features_root, project, doc_drift_root, **kwargs):
         self.features_root = features_root
         self.project = project
+        self.doc_drift_project = check_drift.project_for(project, doc_drift_root)
         self.directory = None
         self.project_tabs = []
         super().__init__(*args, doc_paths=[project / '_project.md'], store=None, **kwargs)
@@ -193,7 +195,8 @@ class ProjectHandler(view.ReviewRequestHandler):
         self._store = SidecarStore(self.directory, feature=True) if self.directory else None
         self._original_query = parsed.query
         self.path = parsed.path
-        self.project_tabs = project_tabs(self.features_root, self.directory, self.project)
+        self.project_tabs = project_tabs(self.features_root, self.directory, self.doc_drift_project,
+                                          f"{self.project.name}'s own Documentation/*.md pages")
 
     def do_GET(self):
         try:
@@ -251,6 +254,9 @@ class ProjectHandler(view.ReviewRequestHandler):
         if path == '/api/resync-all-docs':
             self._handle_resync_all_docs()
             return
+        if path == '/api/resolve-drift':
+            self._handle_resolve_drift()
+            return
         try:
             self._context()
             if self.directory is None or not (self.directory / 'state.json').is_file():
@@ -284,30 +290,34 @@ class ProjectHandler(view.ReviewRequestHandler):
         except (ValueError, TypeError, RuntimeError, OSError) as error:
             self._send_json({'error': str(error)}, status=400)
 
-    def _require_self_hosted_drift(self):
-        if self.project.resolve() != check_drift.REPO_ROOT:
-            raise ValueError('Doc drift is only tracked for this repo\'s own Documentation, not a host project\'s')
-
     def _handle_resync_doc(self):
         body = self._read_json_body()
         if body is None:
             return
         try:
-            self._require_self_hosted_drift()
-            entry = check_drift.record_confirmation(body.get('doc'), '')
+            entry = check_drift.record_confirmation(body.get('doc'), '', self.doc_drift_project)
             self._send_json({'result': entry})
         except (ValueError, TypeError, KeyError, RuntimeError, OSError) as error:
             self._send_json({'error': str(error)}, status=400)
 
     def _handle_resync_all_docs(self):
         try:
-            self._require_self_hosted_drift()
             resynced = []
-            for entry in check_drift.check_all():
+            for entry in check_drift.check_all(self.doc_drift_project):
                 if entry['drifted']:
-                    check_drift.record_confirmation(entry['doc'], '')
+                    check_drift.record_confirmation(entry['doc'], '', self.doc_drift_project)
                     resynced.append(entry['doc'])
             self._send_json({'resynced': resynced})
+        except (ValueError, TypeError, KeyError, RuntimeError, OSError) as error:
+            self._send_json({'error': str(error)}, status=400)
+
+    def _handle_resolve_drift(self):
+        body = self._read_json_body()
+        if body is None:
+            return
+        try:
+            result = doc_drift_view.resolve_drift(self.project, body.get('doc'), self.doc_drift_project)
+            self._send_json({'result': result})
         except (ValueError, TypeError, KeyError, RuntimeError, OSError) as error:
             self._send_json({'error': str(error)}, status=400)
 
@@ -401,7 +411,8 @@ class ProjectHandler(view.ReviewRequestHandler):
 def serve_project(project, features_root=None, port=None, open_browser=False):
     project = project.resolve()
     root = project_config.resolve_path(project, 'features', override=features_root)
-    factory = functools.partial(ProjectHandler, features_root=root, project=project)
+    doc_drift_root = project_config.resolve_path(project, 'doc_drift')
+    factory = functools.partial(ProjectHandler, features_root=root, project=project, doc_drift_root=doc_drift_root)
     server = view._bind_server(factory, port)
     url = f'http://127.0.0.1:{server.server_address[1]}/'
     print(url, flush=True)

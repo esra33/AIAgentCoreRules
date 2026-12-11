@@ -206,6 +206,13 @@
       "human_judgment": "confirming (or correcting) the restated resume summary before work continues, and choosing whether to switch to the phase's recommended model — 'do not continue until the engineer confirms.'"
     },
     {
+      "id": "review-correction-candidates",
+      "type": "skill",
+      "path": "Skills/review-correction-candidates/SKILL.md",
+      "kind": "advisory",
+      "human_judgment": "which classification-subagent verdicts (true-positive/false-positive/red-herring) to trust, and approving each confirmed candidate before it's actually logged — 'never log a candidate yourself without the verdict' and the keyword list is 'a starting set of common rejection/retraction/pivot phrasings, not an exhaustive detector.'"
+    },
+    {
       "id": "run-investigation-mode",
       "type": "skill",
       "path": "Skills/run-investigation-mode/SKILL.md",
@@ -288,6 +295,13 @@
       "path": "Tools/code-graph/refresh_job.py",
       "kind": "explicit-write",
       "human_judgment": "whether the fixed refresh command configured at server start is trustworthy to execute, since a request can only trigger it, never change it."
+    },
+    {
+      "id": "correction-candidates.correction_candidates",
+      "type": "tool-script",
+      "path": "Tools/correction-candidates/correction_candidates.py",
+      "kind": "advisory",
+      "human_judgment": "whether a flagged candidate's matched language is actually a real correction/retraction/pivot in context, not a false positive (e.g. 'wrong' used about a bug, not about the agent's own claim) or a red herring already covered elsewhere, before logging it."
     },
     {
       "id": "dashboard.agent_launch",
@@ -679,7 +693,7 @@
       "type": "tool-script",
       "path": "Tools/session-lifecycle/session_lifecycle.py",
       "kind": "explicit-write",
-      "human_judgment": "Whether the engineer's gate confirmation or lane/work-type change genuinely reflects what was agreed in chat, since the tool records and enforces state transitions but cannot itself verify that approval occurred."
+      "human_judgment": "Whether the engineer's gate confirmation or lane/work-type change genuinely reflects what was agreed in chat, since the tool records and enforces state transitions but cannot itself verify that approval occurred; and whether a correction actually gets self-logged live (`note --kind inaccuracy --source agent`) when one should -- the tool only records a call it receives, nothing in this repo detects or enforces that the agent makes that call instead of letting it go unlogged until /end-session backfills it as source: retro."
     },
     {
       "id": "session-lifecycle.token_breakdown",

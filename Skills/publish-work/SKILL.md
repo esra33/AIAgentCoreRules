@@ -16,6 +16,12 @@ Do not split these operations into agent turns or switch to browser/connector fa
 1. Confirm publishing is authorized by the task and complete the lane's required review and
    validation. Preserve all audit, batch-plan approval and engineer merge gates. The tool
    does not run tests or establish approval. Do not ask again for already-authorized publishing.
+   Before the FIRST push that opens a new PR (not a follow-up commit onto one already open and
+   reviewed), run `/pr-review` over the branch's diff yourself — don't rely on GitHub's bot or a
+   human reviewer to be the first adversarial pass. (Precedent: GameProgressSaveSlim PR #10230 —
+   a race condition Copilot caught and the author then dismissed as a false positive would have
+   been caught by this project's own ArchitecturalPrinciples.md/MultyStepOperationsRules.md
+   checks, run before the push rather than after.)
 2. Determine the exact repository/worktree, working branch, current HEAD, remote base and
    reviewed file list from task context and Git. Include required metadata. Retain unrelated
    dirty files; never select `.` or all changes. For batches, follow `publish-batch` first.

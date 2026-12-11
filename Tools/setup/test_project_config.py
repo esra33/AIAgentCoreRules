@@ -18,7 +18,8 @@ class ProjectConfigTests(unittest.TestCase):
         self.addCleanup(self.tmp.cleanup)
         self.root = Path(self.tmp.name).resolve()
         self.file = self.root / config.CONFIG_NAME
-        self.args = argparse.Namespace(dry_run=False, defaults=False, features_dir=None, design_documents_dir=None)
+        self.args = argparse.Namespace(dry_run=False, defaults=False, features_dir=None, design_documents_dir=None,
+                                       doc_drift_dir=None, documentation_root=None)
 
     def save(self, **paths):
         value = {'schema_version': 1, 'paths': dict(config.DEFAULT_PATHS, **paths), 'custom': {'keep': True}}
@@ -30,13 +31,40 @@ class ProjectConfigTests(unittest.TestCase):
         with mock.patch.object(config.sys.stdin, 'isatty', return_value=False):
             value = config.prepare_install(self.args, self.root)
         config.write_install(value, self.root, False, [])
-        self.assertEqual(json.loads(self.file.read_text()), {'schema_version': 1, 'paths': config.DEFAULT_PATHS})
+        self.assertEqual(json.loads(self.file.read_text()), {'schema_version': 1, 'paths': dict(
+            config.DEFAULT_PATHS, documentation_roots=config.DEFAULT_DOCUMENTATION_ROOTS)})
 
     def test_config_precedence_and_relative_overrides(self):
         self.save(features='Assets/Documentation/Features')
         self.assertEqual(config.resolve_path(self.root, 'features', environ={}), self.root / 'Assets/Documentation/Features')
         self.assertEqual(config.resolve_path(self.root, 'features', environ={'SESSION_FEATURES_ROOT': 'Env'}), self.root / 'Env')
         self.assertEqual(config.resolve_path(self.root, 'features', override='Cli', environ={'SESSION_FEATURES_ROOT': 'Env'}), self.root / 'Cli')
+
+    def test_config_predating_a_newer_path_key_falls_back_to_its_default(self):
+        # A real project's ai-agent-core.json written before "doc_drift" existed in
+        # DEFAULT_PATHS must keep working -- the missing key defaults rather than erroring.
+        self.file.write_text(json.dumps({'schema_version': 1, 'paths': {
+            'features': 'Assets/Features', 'design_documents': 'Assets/DesignDocuments',
+        }}))
+        self.assertEqual(config.resolve_path(self.root, 'doc_drift', environ={}),
+                          self.root / config.DEFAULT_PATHS['doc_drift'])
+
+    def test_documentation_roots_default_override_and_resolve(self):
+        self.assertEqual(config.resolve_documentation_roots(self.root),
+                          [self.root / 'Documentation'])
+        self.save(documentation_roots=['Documentation', 'Assets/Scripts'])
+        self.assertEqual(config.resolve_documentation_roots(self.root),
+                          [self.root / 'Documentation', self.root / 'Assets/Scripts'])
+        self.assertEqual(config.resolve_documentation_roots(self.root, overrides=['Elsewhere']),
+                          [self.root / 'Elsewhere'])
+
+    def test_config_predating_documentation_roots_falls_back_to_its_default(self):
+        self.file.write_text(json.dumps({'schema_version': 1, 'paths': {
+            'features': 'Assets/Features', 'design_documents': 'Assets/DesignDocuments',
+            'doc_drift': 'Assets/DocDrift',
+        }}))
+        self.assertEqual(config.resolve_documentation_roots(self.root),
+                          [self.root / root for root in config.DEFAULT_DOCUMENTATION_ROOTS])
 
     def test_invalid_json_version_and_paths_fail_clearly(self):
         self.file.write_text('{')
@@ -87,10 +115,11 @@ class ProjectConfigTests(unittest.TestCase):
         result = subprocess.CompletedProcess([], 0, str(chosen) + '\n', '')
         with mock.patch.object(config.sys, 'platform', 'darwin'), mock.patch.object(config.subprocess, 'run', return_value=result):
             self.assertEqual(config.pick_directory(self.root, 'features'), 'Assets/Documentation')
-        with mock.patch.object(config.sys.stdin, 'isatty', return_value=True), mock.patch('builtins.input', side_effect=['2', '1']), mock.patch.object(config, 'pick_directory', return_value='Assets/Documentation'):
+        with mock.patch.object(config.sys.stdin, 'isatty', return_value=True), mock.patch('builtins.input', side_effect=['2', '1', '1']), mock.patch.object(config, 'pick_directory', return_value='Assets/Documentation'):
             value = config.prepare_install(self.args, self.root)
         self.assertEqual(value['paths']['features'], 'Assets/Documentation')
         self.assertEqual(value['paths']['design_documents'], config.DEFAULT_PATHS['design_documents'])
+        self.assertEqual(value['paths']['doc_drift'], config.DEFAULT_PATHS['doc_drift'])
         with mock.patch.object(config.sys, 'platform', 'darwin'), mock.patch.object(config.subprocess, 'run', return_value=subprocess.CompletedProcess([], 0, '', '')):
             with self.assertRaisesRegex(RuntimeError, 'cancelled'):
                 config.pick_directory(self.root, 'features')

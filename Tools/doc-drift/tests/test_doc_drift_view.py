@@ -56,7 +56,7 @@ class ProjectModelTests(unittest.TestCase):
             self.addCleanup(patch.stop)
 
     def write_registry(self, reviews):
-        check_drift.save_registry({"about": "test", "reviews": reviews}, self.registry_path)
+        check_drift.save_registry({"about": "test", "reviews": reviews})
 
     def test_build_project_model_counts_drifted_entries(self):
         self.write_registry([
@@ -79,6 +79,24 @@ class ProjectModelTests(unittest.TestCase):
         watched = doc_drift_view.watched_paths_all()
         self.assertIn(self.registry_path, watched)
         self.assertIn(self.repo / "src.md", watched)
+
+    def test_resolve_drift_builds_a_prompt_naming_the_doc_and_changed_sources(self):
+        self.write_registry([
+            {"doc": "Documentation/doc.md", "sources": ["src.md"], "confirmed_sha": self.sha_before},
+        ])
+        with mock.patch.object(doc_drift_view.resume_launch, "spawn_terminal") as spawn:
+            spawn.return_value = "bash /tmp/launcher"
+            result = doc_drift_view.resolve_drift(self.repo, "Documentation/doc.md")
+        self.assertEqual(result["run"], "bash /tmp/launcher")
+        prompt = spawn.call_args.args[1][-1]
+        self.assertIn("Documentation/doc.md", prompt)
+        self.assertIn("src.md", prompt)
+        self.assertIn("check_drift.py", prompt)
+
+    def test_resolve_drift_unknown_doc_raises(self):
+        self.write_registry([])
+        with self.assertRaises(ValueError):
+            doc_drift_view.resolve_drift(self.repo, "Documentation/missing.md")
 
 
 if __name__ == "__main__":

@@ -1069,7 +1069,8 @@ DRIFT_SCRIPT = """
     const target = document.getElementById(id);
     try {
       const model = JSON.parse(src);
-      const parts = ['<h1>Doc Drift</h1>'];
+      const parts = ['<h1>Doc Drift</h1>',
+        '<div class="meta">' + escapeHtml(model.scope_label || '') + '</div>'];
       parts.push('<button type="button" class="drift-resync-all"'
         + (model.drifted_count ? '' : ' disabled')
         + ' onclick="resyncAllDocs(this)">Resync all</button> <span class="drift-feedback" aria-live="polite"></span>');
@@ -1081,6 +1082,8 @@ DRIFT_SCRIPT = """
           + '<span class="drift-doc">' + escapeHtml(entry.doc) + '</span>'
           + (entry.drifted
               ? ' <button type="button" class="drift-resync" data-doc="' + escapeHtml(entry.doc) + '" onclick="resyncDoc(this)">Resync</button>'
+                + ' <span class="drift-feedback" aria-live="polite"></span>'
+                + ' <button type="button" class="drift-resolve" data-doc="' + escapeHtml(entry.doc) + '" onclick="resolveDrift(this)">Resolve Drift</button>'
                 + ' <span class="drift-feedback" aria-live="polite"></span>'
               : '')
           + '</li>');
@@ -1124,6 +1127,30 @@ DRIFT_SCRIPT = """
       await pollState();
     } catch (err) {
       feedback.textContent = err.message;
+    } finally {
+      button.disabled = false;
+    }
+  }
+
+  async function resolveDrift(button) {
+    const feedback = button.nextElementSibling;
+    button.disabled = true;
+    feedback.textContent = "Starting…";
+    try {
+      const response = await fetch("/api/resolve-drift", {
+        method: "POST", headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({doc: button.dataset.doc}),
+      });
+      let result;
+      try {
+        result = await response.json();
+      } catch (parseErr) {
+        feedback.textContent = "Unexpected response (status " + response.status + "). Is the server up to date?";
+        return;
+      }
+      feedback.textContent = response.ok ? "Opened a new terminal." : "Failed: " + (result.error || "unknown error");
+    } catch (err) {
+      feedback.textContent = "Server not reachable at this origin.";
     } finally {
       button.disabled = false;
     }
@@ -1490,7 +1517,9 @@ def _tab_source(tab: Dict) -> str:
     if tab["kind"] == "drift":
         return json.dumps(doc_drift_view.build_model(tab["path"]))
     if tab["kind"] == "project-drift":
-        return json.dumps(doc_drift_view.build_project_model())
+        data = doc_drift_view.build_project_model(tab.get("drift_project"))
+        data["scope_label"] = tab.get("drift_label", "")
+        return json.dumps(data)
     return tab["path"].read_text()
 
 
@@ -1509,7 +1538,7 @@ def _tab_mtime(tab: Dict) -> float:
         watched = doc_drift_view.watched_paths(tab["path"])
         return max((path.stat().st_mtime for path in watched), default=0.0)
     if tab["kind"] == "project-drift":
-        watched = doc_drift_view.watched_paths_all()
+        watched = doc_drift_view.watched_paths_all(tab.get("drift_project"))
         return max((path.stat().st_mtime for path in watched), default=0.0)
     return tab["path"].stat().st_mtime
 
