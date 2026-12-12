@@ -107,6 +107,11 @@ documented in its own page tree.
   - [[21_DocDrift#Commands|Commands]]
   - [[21_DocDrift#Registry|Registry]]
   - [[21_DocDrift#Preview integration|Preview integration]]
+- **[[22_SemanticSearch|Semantic Search]]** — local, Ollama-backed meaning-match fallback for a concept query that an exact codeindex.py/usages.py/grep query comes up empty for
+  - [[22_SemanticSearch#Requirements|Requirements]]
+  - [[22_SemanticSearch#Building an index|Building an index]]
+  - [[22_SemanticSearch#Querying|Querying]]
+  - [[22_SemanticSearch#Current verification status|Current verification status]]
 
 ## Why this exists
 

@@ -77,6 +77,18 @@ registered or pruned project surfaces on the next poll with no extra plumbing.
   prefers handing off to an already-running dashboard instead of opening that bare file in the
   first place (`?tab=Retros&folder=<name>`, preselecting the row), falling back to the file only
   when no dashboard is running.
+- **Backlog** — master-detail list of `Backlog/*.md` items (same row-click-into-iframe pattern as
+  Retros), with a priority column and a status pill (green once closed). A "+ New backlog item"
+  button opens a dialog (title, description, Priority/Effort/Lane) with two submit actions:
+  **Submit** writes a minimal `Backlog/NNNN_slug.md` with `Status: Open`, and **Compliment Using
+  AI** does the same, then also opens a terminal running the configured coding agent to research
+  the idea and flesh out Build/Acceptance-criteria sections. Each open item's detail panel has
+  **Implement** (same terminal-spawn pattern as Retros' proposals) and **Disregard**, which
+  rewrites only the `Status:` line to `Skipped` — non-destructive, the file and its history stay.
+  A skipped item's detail panel instead shows **Remove**, which permanently deletes the file; it
+  only ever appears once an item is already skipped, so a single click can't destroy an item that
+  was never reviewed first. `POST /api/create-backlog-item`, `/api/disregard-backlog` and
+  `/api/remove-backlog` all guard on the same Host/Origin/Content-Type check as `/api/config`.
 - **Tools manual** — every `Tools/by-domain/*/README.md` entry plus `command_catalog.py`'s
   routed tools, each with a lazy, click-triggered `--help` fetch.
 - **Governance** — `Tools/governance/policy.json`'s deny/ask rules, replayed live through

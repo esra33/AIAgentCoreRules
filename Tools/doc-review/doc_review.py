@@ -149,7 +149,8 @@ def cmd_pr_notes(args: argparse.Namespace) -> None:
     print(f"#{pr['number']} {pr['title']} [{pr['state']}] {pr['url']}")
     for note in pr["notes"]:
         where = note["location"] or note["kind"] + (f" {note['state'].lower()}" if note["state"] else "")
-        print(f"- {note['author']} {note['created_at'][:10]} {where}: {_truncate(' '.join(note['body'].split()), 200)}")
+        print(f"- [{note['bucket']}] {note['author']} {note['created_at'][:10]} {where}: "
+              f"{_truncate(' '.join(note['body'].split()), 200)}")
 
 
 def cmd_pr_pull(args: argparse.Namespace) -> None:

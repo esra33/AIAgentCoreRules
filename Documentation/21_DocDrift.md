@@ -45,4 +45,4 @@ python3 -m unittest discover -s Tools/doc-drift/tests -p 'test_*.py'
 
 ---
 
-← [[20_Dashboard|Dashboard]] · [[00_Overview|Overview]]
+← [[20_Dashboard|Dashboard]] · [[00_Overview|Overview]] · [[22_SemanticSearch|Semantic Search]] →

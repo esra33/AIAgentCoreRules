@@ -35,9 +35,12 @@
 .backlog-detail main { max-width: 75ch; margin: auto; padding: 20px; overflow-wrap: anywhere; }
 .backlog-detail a { color: #91c8ff; }
 .backlog-detail pre { padding: 12px; background: #10141c; overflow-x: auto; }
-#implement-backlog { padding: 6px 14px; border: 1px solid #91c8ff; border-radius: 5px; background: #91c8ff; color: #10141c; font: inherit; cursor: pointer; }
-#implement-backlog:disabled { opacity: .65; cursor: default; }
-#backlog-launch-status { white-space: pre-wrap; }
+#implement-backlog, #disregard-backlog, #remove-backlog { padding: 6px 14px; border-radius: 5px; font: inherit; cursor: pointer; margin: 0 8px 0 0; }
+#implement-backlog { border: 1px solid #91c8ff; background: #91c8ff; color: #10141c; }
+#disregard-backlog { border: 1px solid #9aa0ab; background: transparent; color: #e4e6eb; }
+#remove-backlog { border: 1px solid #c0392b; background: #c0392b; color: #fff; }
+#implement-backlog:disabled, #disregard-backlog:disabled, #remove-backlog:disabled { opacity: .65; cursor: default; }
+#backlog-launch-status, #backlog-action-status { white-space: pre-wrap; }
 @media (max-width: 760px) {
   .dash-section:has(#backlog-frame) .retro-cols { flex-direction: column; }
   .dash-section:has(#backlog-frame) .retro-panel { height: auto; }
@@ -109,3 +112,17 @@
 #launch-config label { display: block; margin: 0.75rem 0; }
 #launch-config label[hidden] { display: none; }
 #launch-config select, #launch-config input { display: block; width: 100%; box-sizing: border-box; }
+
+#open-backlog-add { margin: 0 0 10px; }
+#backlog-add {
+  color: CanvasText;
+  background: Canvas;
+  border: 1px solid GrayText;
+  border-radius: 8px;
+  width: min(28rem, 85vw);
+}
+#backlog-add::backdrop { background: rgb(0 0 0 / 45%); }
+#backlog-add label { display: block; margin: 0.75rem 0; }
+#backlog-add select, #backlog-add input, #backlog-add textarea { display: block; width: 100%; box-sizing: border-box; }
+#backlog-add form { display: flex; flex-direction: column; }
+#backlog-add form > button { margin-top: 0.5rem; }

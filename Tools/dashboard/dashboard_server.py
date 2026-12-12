@@ -201,6 +201,15 @@ class DashboardHandler(view.ReviewRequestHandler):
         if self.path == '/api/implement-backlog':
             self._handle_implement_backlog()
             return
+        if self.path == '/api/create-backlog-item':
+            self._handle_create_backlog_item()
+            return
+        if self.path == '/api/disregard-backlog':
+            self._handle_disregard_backlog()
+            return
+        if self.path == '/api/remove-backlog':
+            self._handle_remove_backlog()
+            return
         if self.path == '/api/resume-feature':
             self._handle_resume_feature()
             return
@@ -295,6 +304,66 @@ class DashboardHandler(view.ReviewRequestHandler):
                 raise ValueError("This backlog item is closed.")
             self._send_json({'result': agent_launch.implement_backlog(self.repo_root, item)})
         except (ValueError, RuntimeError, OSError) as error:
+            self._send_json({'error': str(error)}, status=400)
+
+    def _handle_create_backlog_item(self):
+        host = f"127.0.0.1:{self.server.server_address[1]}"
+        if (self.headers.get("Host") != host or self.headers.get("Origin") != f"http://{host}"
+                or self.headers.get_content_type() != "application/json"):
+            self._send_json({"error": "Create from the dashboard page."}, status=403)
+            return
+        try:
+            length = int(self.headers.get("Content-Length", 0))
+            if not 0 < length <= 8192:
+                raise ValueError("Invalid backlog request size.")
+            body = json.loads(self.rfile.read(length))
+            if not isinstance(body, dict):
+                raise ValueError("Expected a backlog item.")
+            item = backlog_view.create_item(
+                self.repo_root, body.get('title'), body.get('description'),
+                body.get('priority'), body.get('effort'), body.get('lane'),
+            )
+            result = {'filename': item['filename'], 'url': backlog_view.item_url(item['filename'])}
+            if body.get('compliment'):
+                result['agent'] = agent_launch.compliment_backlog(self.repo_root, item)
+            self._send_json({'result': result})
+        except (ValueError, RuntimeError, OSError) as error:
+            self._send_json({'error': str(error)}, status=400)
+
+    def _handle_disregard_backlog(self):
+        host = f"127.0.0.1:{self.server.server_address[1]}"
+        if (self.headers.get("Host") != host or self.headers.get("Origin") != f"http://{host}"
+                or self.headers.get_content_type() != "application/json"):
+            self._send_json({"error": "Disregard from the dashboard page."}, status=403)
+            return
+        try:
+            length = int(self.headers.get("Content-Length", 0))
+            if not 0 < length <= 4096:
+                raise ValueError("Invalid backlog request size.")
+            body = json.loads(self.rfile.read(length))
+            if not isinstance(body, dict):
+                raise ValueError("Expected a backlog item.")
+            item = backlog_view.disregard_item(self.repo_root, body.get('item'))
+            self._send_json({'result': {'filename': item['filename'], 'status': item['status']}})
+        except (ValueError, OSError) as error:
+            self._send_json({'error': str(error)}, status=400)
+
+    def _handle_remove_backlog(self):
+        host = f"127.0.0.1:{self.server.server_address[1]}"
+        if (self.headers.get("Host") != host or self.headers.get("Origin") != f"http://{host}"
+                or self.headers.get_content_type() != "application/json"):
+            self._send_json({"error": "Remove from the dashboard page."}, status=403)
+            return
+        try:
+            length = int(self.headers.get("Content-Length", 0))
+            if not 0 < length <= 4096:
+                raise ValueError("Invalid backlog request size.")
+            body = json.loads(self.rfile.read(length))
+            if not isinstance(body, dict):
+                raise ValueError("Expected a backlog item.")
+            result = backlog_view.remove_item(self.repo_root, body.get('item'))
+            self._send_json({'result': result})
+        except (ValueError, OSError) as error:
             self._send_json({'error': str(error)}, status=400)
 
 

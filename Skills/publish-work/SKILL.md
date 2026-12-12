@@ -50,6 +50,22 @@ For a feature batch, add `feature` with `directory`, `task_id`, `batch` (one-bas
 root with `Tools/setup/project_config.py`; `directory` may be absolute or relative to the
 request file. Use the existing approved batch plan; never silently migrate legacy features.
 
+4. Run the branch/merge hygiene preflight and resolve or explain every finding before
+   proceeding. The checker lives in the engineer's `bash_scripts` toolkit, not this repo —
+   it has no LLM/agent-specific logic, and is shared with that toolkit's own `CommitAndPush`
+   and `LandWorktree` git commands:
+
+```bash
+python3 "$HOME/Documents/Projects/bash_scripts/branch_hygiene.py" --cwd <repo> --ref <branch> \
+  --base <base> --scope-file <request.json>
+```
+
+It is report-only — merge markers left in the branch's tree, branch-name convention, and
+diff-scope findings (any changed file outside the request's `files`) are surfaced for review;
+it never blocks, fixes, or deletes anything itself. Add `--prefix agent/` when `branch` is an
+agent worktree branch. Missing `bash_scripts` at that path (another machine, a different
+engineer) → say so and skip this step rather than block on it.
+
 ## Execute and recover
 
 Run `publish` directly after preparation; it includes preflight. Optional `check` performs

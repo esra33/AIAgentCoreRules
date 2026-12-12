@@ -112,3 +112,19 @@ def implement_backlog(repo_root, item):
     command = build_command(agent, model, prompt)
     spawn_terminal(str(repo_root), command)
     return {"agent": agent, "model": model}
+
+
+def compliment_backlog(repo_root, item):
+    """Launch the configured agent to flesh out a backlog item just created from the dashboard's
+    New backlog item form (title + raw description only, under Problem)."""
+    agent, model = resolve_launch(repo_root, {})
+    prompt = (
+        f"Flesh out the AIAgentCoreRules backlog item Backlog/{item['filename']}. It was just "
+        "created from a quick-add form with only a title and a raw description under '## Problem' "
+        "-- research the idea against this repo, then rewrite the file: confirm or correct its "
+        "Priority/Effort/Lane metadata lines, and add Build and Acceptance criteria sections "
+        "(keeping Problem), matching the format of the other items in Backlog/. Leave Status as Open."
+    )
+    command = build_command(agent, model, prompt)
+    spawn_terminal(str(repo_root), command)
+    return {"agent": agent, "model": model}

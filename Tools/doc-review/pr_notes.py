@@ -6,6 +6,11 @@ remote. Results are cached per refresh window, so the 1s live poll never shells 
 is also what makes the Progress tab's mtime move (progress_view.pr_refresh_stamp), and the
 re-render that follows is the one call that refetches.
 
+Every note and thread also carries a `bucket` (code-fix / doc-update / reply-only), classified
+from the file path an inline comment is attached to -- see classify_bucket. This REST shape has
+no isResolved field (that is GraphQL-only), so the bucket cannot say whether a thread is settled,
+only what kind of follow-up it needs.
+
 Batch replies (feature PRs only): pull_threads writes the PR's threads to a draft file in the
 feature folder, the reply fields are filled in, and push_replies posts them -- a dry run unless
 confirmed. Threads are never resolved here; reviewers resolve their own.
@@ -26,6 +31,7 @@ from feature_state import atomic_write, load_state
 REFRESH_SECONDS = 300
 GH_TIMEOUT_SECONDS = 20
 QUOTE_LENGTH = 120
+DOC_SUFFIXES = {".md", ".mdx"}
 
 _cache: Dict[Tuple[str, int], Tuple[int, Dict]] = {}
 _cache_lock = threading.Lock()
@@ -48,6 +54,15 @@ def fetch_pr_notes(number: int, repo_dir: Path, *, fresh: bool = False) -> Dict:
     with _cache_lock:
         _cache[key] = (window, pr)
     return pr
+
+
+def classify_bucket(location: str) -> str:
+    """code-fix (an inline comment on a non-Markdown file), doc-update (an inline comment on a
+    Markdown file), or reply-only (a conversation comment or review body -- no file attached)."""
+    path = location.split(":", 1)[0] if location else ""
+    if not path:
+        return "reply-only"
+    return "doc-update" if Path(path).suffix.lower() in DOC_SUFFIXES else "code-fix"
 
 
 def pr_url(number: int, repo_dir: Path) -> str:
@@ -138,7 +153,7 @@ def _build_threads(view: Dict, inline: List[Dict]) -> List[Dict]:
 
 def _thread(thread_id: str, kind: str, location: str, url: str, state: str, comments: List[Dict]) -> Dict:
     return {"id": thread_id, "kind": kind, "location": location, "url": url, "state": state,
-            "comments": comments, "reply": "", "posted": None}
+            "bucket": classify_bucket(location), "comments": comments, "reply": "", "posted": None}
 
 
 def _thread_comment(author, created_at, body) -> Dict:
@@ -205,7 +220,7 @@ def _fetch(number: int, repo_dir: Path) -> Dict:
 def _note(kind: str, author, created_at, body, url: str, location: str = "", state: str = "") -> Dict:
     login = (author or {}).get("login", "") if isinstance(author, dict) else ""
     return {"kind": kind, "author": login, "created_at": created_at or "", "body": body or "", "url": url,
-            "location": location, "state": state}
+            "location": location, "state": state, "bucket": classify_bucket(location)}
 
 
 def _gh_json(args: List[str], repo_dir: Path):

@@ -15,6 +15,10 @@ DEFAULT_PATHS = {
     "doc_drift": "Assets/GitIgnoreAssets/DocDrift",
 }
 DEFAULT_DOCUMENTATION_ROOTS = ["Documentation"]
+# Matches project_root.py's EXTERNALS convention: <project>/GitIgnoredExternals/<layer> (or the
+# legacy GitIgnoreExternals spelling) is by design a symlink to another repo checkout entirely,
+# so its resolved target intentionally lives outside the project root.
+EXTERNAL_LAYER_NAMES = ("GitIgnoredExternals", "GitIgnoreExternals")
 
 
 def validate_path(project, value):
@@ -26,10 +30,12 @@ def validate_path(project, value):
         raise RuntimeError("documentation paths must be relative folders inside the project: " + value)
     root = Path(project).resolve()
     resolved = (root / path).resolve()
-    if resolved == root or not resolved.is_relative_to(root):
+    layer_root = (root / path.parts[0]).resolve() if path.parts[0] in EXTERNAL_LAYER_NAMES else None
+    if layer_root is None and (resolved == root or not resolved.is_relative_to(root)):
         raise RuntimeError("documentation path escapes the project: " + value)
+    stop_at = layer_root if layer_root is not None else root
     for ancestor in (resolved, *resolved.parents):
-        if ancestor == root:
+        if ancestor == stop_at:
             break
         if ancestor.exists() and not ancestor.is_dir():
             raise RuntimeError("documentation path is not a directory: " + value)

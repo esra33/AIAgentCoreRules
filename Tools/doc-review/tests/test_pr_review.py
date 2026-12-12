@@ -66,9 +66,16 @@ class PrReviewTests(unittest.TestCase):
         next(thread for thread in draft["threads"] if thread["id"] == thread_id)["reply"] = reply
         path.write_text(json.dumps(draft))
 
+    def test_classify_bucket_buckets_by_file_extension(self):
+        self.assertEqual(pr_notes.classify_bucket("Scripts/Foo.cs:10"), "code-fix")
+        self.assertEqual(pr_notes.classify_bucket("Docs/Design.MD:3"), "doc-update")
+        self.assertEqual(pr_notes.classify_bucket(""), "reply-only")
+
     def test_iterate_fetches_fresh_notes_and_aggregate_approval(self):
         first = pr_notes.fetch_pr_notes(7, self.feature)
         self.assertEqual({note["kind"] for note in first["notes"]}, {"comment", "review", "inline"})
+        self.assertEqual({note["kind"]: note["bucket"] for note in first["notes"]},
+                          {"comment": "reply-only", "review": "reply-only", "inline": "code-fix"})
         self.inline.append({"id": 13, "body": "New inline feedback"})
         self.assertEqual(pr_notes.fetch_pr_notes(7, self.feature), first)
         fresh = pr_notes.fetch_pr_notes(7, self.feature, fresh=True)
@@ -82,6 +89,7 @@ class PrReviewTests(unittest.TestCase):
         self.assertEqual([thread["id"] for thread in threads], ["review:PRR_1", "inline:11", "comment:IC_1"])
         self.assertEqual([c["author"] for c in threads[1]["comments"]], ["cy", "dee"])
         self.assertEqual(threads[1]["location"], "A.cs:12")
+        self.assertEqual(threads[1]["bucket"], "code-fix")
         self.assertEqual(counts, {"threads": 3, "new": 3, "awaiting": 3, "gone": 0})
 
     def test_pull_refuses_a_pr_not_recorded_on_the_feature(self):

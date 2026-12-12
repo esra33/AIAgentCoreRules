@@ -514,6 +514,59 @@ def register_dashboard_project(root, dry_run, log):
         dashboard_projects.write_roots(registered + [root])
 
 
+def _ollama_setup_script():
+    return os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "semantic-search", "ollama_setup.py")
+
+
+def _ollama_check():
+    result = subprocess.run([sys.executable, _ollama_setup_script(), "check", "--json"],
+                            capture_output=True, text=True, timeout=30)
+    try:
+        return json.loads(result.stdout) if result.stdout else {"ok": False, "error": "check produced no output"}
+    except json.JSONDecodeError:
+        return {"ok": False, "error": "check produced invalid output"}
+
+
+def setup_semantic_search(args, dry_run, log):
+    """Optional: offers to install and set up Ollama (the local embeddings backend for
+    Tools/semantic-search) only when it is not already ready. Ollama readiness is external
+    runtime state install.py does not otherwise track (like a Unity SDK install), so by
+    default -- dry-run, or a real run with no --semantic-search flag and no interactive tty --
+    this is entirely silent and inert, the same as `install --dry-run`/`check` reporting
+    "up to date" once everything install.py *does* manage is in place. It only speaks, and
+    only then installs anything, when the engineer opts in: --semantic-search yes|no, or an
+    interactive prompt answered at a real terminal."""
+    if dry_run:
+        return
+    if args.semantic_search == "no":
+        log.append("semantic search: skipped (--semantic-search no)")
+        return
+    if args.semantic_search != "yes":
+        if not sys.stdin.isatty():
+            return
+        status = _ollama_check()
+        if status.get("ok"):
+            return
+        print(f"Ollama (local embeddings for Tools/semantic-search) is not set up: {status.get('error', 'not ready')}.")
+        try:
+            answer = input("Install it now via Homebrew and pull the embedding model? [y/N]: ").strip().lower()
+        except (EOFError, KeyboardInterrupt):
+            log.append("semantic search: skipped (selection cancelled)")
+            return
+        if answer not in ("y", "yes"):
+            log.append("semantic search: skipped (declined)")
+            return
+    else:
+        status = _ollama_check()
+        if status.get("ok"):
+            log.append(f"semantic search: Ollama already set up ({status.get('model')})")
+            return
+    result = subprocess.run([sys.executable, _ollama_setup_script(), "install", "--yes"],
+                            capture_output=True, text=True, timeout=2500)
+    outcome = result.stdout.strip() or result.stderr.strip() or ("installed" if result.returncode == 0 else "install failed")
+    log.append(f"semantic search: {outcome}")
+
+
 # ---------------------------------------------------------------------------------------------
 
 def cmd_install(args, root):
@@ -537,6 +590,7 @@ def cmd_install(args, root):
             install_agents_md(root, layers, args.dry_run, log)
         install_skills(root, layers, args.dry_run, log, agent)
     register_dashboard_project(root, args.dry_run, log)
+    setup_semantic_search(args, args.dry_run, log)
     header = "would change" if args.dry_run else "changed"
     print(f"project {root}  layers: {', '.join(name for name, _ in layers)}")
     print(f"{header}:" if log else "up to date — nothing to change")
@@ -584,6 +638,8 @@ def main():
                        help="preview a new host metadata location")
     check.set_defaults(func=cmd_install, dry_run=True)
     for command in (install, check):
+        command.add_argument("--semantic-search", choices=("yes", "no"), default=None,
+                             help="install/decline the optional local Ollama embeddings backend for Tools/semantic-search non-interactively; omit to prompt on a real terminal or skip silently otherwise")
         command.add_argument("--features-dir", help="initial project-relative feature documentation folder")
         command.add_argument("--design-documents-dir", help="initial project-relative investigation documentation folder")
         command.add_argument("--doc-drift-dir", help="initial project-relative doc-drift registry folder")

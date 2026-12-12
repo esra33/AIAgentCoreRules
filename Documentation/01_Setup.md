@@ -86,6 +86,12 @@ It only adds or updates what the fragments define, backs `settings.json` up to
 `settings.json.bak` before changing it, and is safe to re-run — run it again after pulling
 AIAgentCoreRules or the host layer. Details: [[Tools/setup/README|setup README]].
 
+On a real terminal, if the optional local embeddings backend for `Tools/semantic-search/` (see
+[[22_SemanticSearch|Semantic Search]]) isn't already set up, the installer offers once to
+install and configure it. Decline, or run non-interactively with neither `--semantic-search
+yes` nor `--semantic-search no`, and it is skipped for this project with no other effect —
+`install --semantic-search no` / `install --semantic-search yes` decide it without a prompt.
+
 The session hooks never block a session — if tracking fails, Claude Code carries on. The one
 deliberate exception is the synchronous `Stop` check: after a `.cs` edit with no later
 `typecheck.py` run it blocks the stop once and tells the agent to run it. Session
