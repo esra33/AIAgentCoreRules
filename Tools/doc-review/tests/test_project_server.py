@@ -3,6 +3,7 @@ import functools
 import json
 import os
 from pathlib import Path
+import subprocess
 import sys
 import tempfile
 import threading
@@ -16,12 +17,18 @@ import project_server
 from review_server import _bind_server
 
 
+def run(repo: Path, *args: str) -> str:
+    result = subprocess.run(["git", *args], cwd=repo, capture_output=True, text=True, check=True)
+    return result.stdout.strip()
+
+
 class ProjectPreviewTests(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         self.project = Path(self.tmp.name).resolve()
         self.root = self.project / 'Assets/GitIgnoreAssets/Features'
+        self.doc_drift_root = self.project / 'Assets/GitIgnoreAssets/DocDrift'
         for name in ('Alpha', 'Beta'):
             directory = self.root / name
             directory.mkdir(parents=True)
@@ -34,7 +41,7 @@ class ProjectPreviewTests(unittest.TestCase):
 
     def test_fixedTabsAndMissingPlaceholders(self):
         tabs = project_server.project_tabs(self.root, self.root / 'Alpha')
-        self.assertEqual([tab['title'] for tab in tabs], list(project_server.TITLES))
+        self.assertEqual([tab['title'] for tab in tabs], list(project_server.TITLES) + ['Doc Drift'])
         self.assertIn('Beta', tabs[0]['content'])
         self.assertEqual(tabs[2]['file'], 'Design.md')
         self.assertIn('Pending generation', tabs[3]['content'])
@@ -84,7 +91,7 @@ class ProjectPreviewTests(unittest.TestCase):
         (directory / 'state.json').write_text(json.dumps(state))
         tabs = project_server.project_tabs(self.root, directory)
         titles = [tab['title'] for tab in tabs]
-        self.assertEqual(titles, ['Home', 'Plan', 'V0 Summary'] + list(project_server.TITLES[2:]))
+        self.assertEqual(titles, ['Home', 'Plan', 'V0 Summary'] + list(project_server.TITLES[2:]) + ['Doc Drift'])
         self.assertEqual(tabs[2]['file'], 'V0Summary.md')
 
     def test_phase8_report_tab_survives_state_reload(self):
@@ -178,7 +185,7 @@ class ProjectPreviewTests(unittest.TestCase):
         self.assertIn('onclick="resumeFeature(this)"', content)
 
     def test_resume_feature_route_delegates_to_resume_launch(self):
-        server = _bind_server(functools.partial(project_server.ProjectHandler, features_root=self.root, project=self.project), None)
+        server = _bind_server(functools.partial(project_server.ProjectHandler, features_root=self.root, project=self.project, doc_drift_root=self.doc_drift_root), None)
         self.addCleanup(server.server_close)
         threading.Thread(target=server.serve_forever, daemon=True).start()
         self.addCleanup(server.shutdown)
@@ -194,7 +201,7 @@ class ProjectPreviewTests(unittest.TestCase):
     def test_resume_feature_route_matches_with_selected_feature_query_string(self):
         # The page's own fetch() override appends "?feature=<selected>" to every /api/ call once
         # a feature is selected -- the route must still match, not fall through to a 404.
-        server = _bind_server(functools.partial(project_server.ProjectHandler, features_root=self.root, project=self.project), None)
+        server = _bind_server(functools.partial(project_server.ProjectHandler, features_root=self.root, project=self.project, doc_drift_root=self.doc_drift_root), None)
         self.addCleanup(server.server_close)
         threading.Thread(target=server.serve_forever, daemon=True).start()
         self.addCleanup(server.shutdown)
@@ -208,7 +215,7 @@ class ProjectPreviewTests(unittest.TestCase):
         resume.assert_called_once_with(self.project, 'Beta')
 
     def test_resume_feature_route_reports_unknown_feature_as_400(self):
-        server = _bind_server(functools.partial(project_server.ProjectHandler, features_root=self.root, project=self.project), None)
+        server = _bind_server(functools.partial(project_server.ProjectHandler, features_root=self.root, project=self.project, doc_drift_root=self.doc_drift_root), None)
         self.addCleanup(server.server_close)
         threading.Thread(target=server.serve_forever, daemon=True).start()
         self.addCleanup(server.shutdown)
@@ -227,7 +234,7 @@ class ProjectPreviewTests(unittest.TestCase):
                      tasks=[{'id': 'T1', 'status': 'todo', 'title': 'Test'}],
                      batches={'T1': {'plan': ['First', 'Second'], 'merged': 0, 'open_pr': 7}})
         project_server.feature_state.save_state(directory, state)
-        server = _bind_server(functools.partial(project_server.ProjectHandler, features_root=self.root, project=self.project), None)
+        server = _bind_server(functools.partial(project_server.ProjectHandler, features_root=self.root, project=self.project, doc_drift_root=self.doc_drift_root), None)
         self.addCleanup(server.server_close)
         threading.Thread(target=server.serve_forever, daemon=True).start()
         self.addCleanup(server.shutdown)
@@ -274,7 +281,7 @@ class ProjectPreviewTests(unittest.TestCase):
         ]
         (directory / 'state.json').write_text(json.dumps(state))
         roles = {tab.get('role'): tab['id'] for tab in project_server.project_tabs(self.root, directory)}
-        server = _bind_server(functools.partial(project_server.ProjectHandler, features_root=self.root, project=self.project), None)
+        server = _bind_server(functools.partial(project_server.ProjectHandler, features_root=self.root, project=self.project, doc_drift_root=self.doc_drift_root), None)
         self.addCleanup(server.server_close)
         threading.Thread(target=server.serve_forever, daemon=True).start()
         self.addCleanup(server.shutdown)
@@ -295,7 +302,7 @@ class ProjectPreviewTests(unittest.TestCase):
                          {'done': 1, 'total': 2, 'active': False})
 
     def test_commentsAreRequestScopedAndSourceFilesRemainUnchanged(self):
-        server = _bind_server(functools.partial(project_server.ProjectHandler, features_root=self.root, project=self.project), None)
+        server = _bind_server(functools.partial(project_server.ProjectHandler, features_root=self.root, project=self.project, doc_drift_root=self.doc_drift_root), None)
         self.addCleanup(server.server_close)
         thread = threading.Thread(target=server.serve_forever, daemon=True)
         thread.start()
@@ -318,6 +325,106 @@ class ProjectPreviewTests(unittest.TestCase):
         self.assertEqual(caught.exception.code, 400)
 
 
+class ProjectDriftTests(unittest.TestCase):
+    """The project-wide Doc Drift tab and its resync routes against the SERVED project's own
+    doc-drift registry (Assets/GitIgnoreAssets/DocDrift/doc_reviews.json), reusing
+    check_drift/doc_drift_view -- never reimplementing drift detection here, and never touching
+    AIAgentCoreRules's own registry."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.project = Path(self.tmp.name).resolve()
+        self.root = self.project / 'Assets/GitIgnoreAssets/Features'
+        self.root.mkdir(parents=True)
+        self.doc_drift_root = self.project / 'Assets/GitIgnoreAssets/DocDrift'
+        run(self.project, 'init', '-q')
+        run(self.project, 'config', 'user.email', 'test@example.com')
+        run(self.project, 'config', 'user.name', 'Test')
+        (self.project / 'src.md').write_text('one\n')
+        run(self.project, 'add', '.')
+        run(self.project, 'commit', '-q', '-m', 'initial')
+        self.sha_before = run(self.project, 'rev-parse', 'HEAD')
+        (self.project / 'src.md').write_text('one\ntwo\n')
+        run(self.project, 'add', '.')
+        run(self.project, 'commit', '-q', '-m', 'change src')
+        self.sha_after = run(self.project, 'rev-parse', 'HEAD')
+        self.drift_project = project_server.check_drift.project_for(self.project, self.doc_drift_root)
+
+    def write_registry(self, reviews):
+        project_server.check_drift.save_registry({'about': 'test', 'reviews': reviews}, self.drift_project)
+
+    def test_doc_drift_tab_shows_the_served_projects_own_label(self):
+        tabs = project_server.project_tabs(self.root, drift_project=self.drift_project,
+                                            drift_label=f"{self.project.name}'s own Documentation/*.md pages")
+        self.assertEqual(tabs[-1]['title'], 'Doc Drift')
+        self.assertEqual(tabs[-1]['kind'], 'project-drift')
+        self.assertIn(self.project.name, tabs[-1]['drift_label'])
+
+    def test_resync_doc_route_pins_confirmed_sha_to_head(self):
+        self.write_registry([{'doc': 'Documentation/x.md', 'sources': ['src.md'], 'confirmed_sha': self.sha_before}])
+        server = _bind_server(functools.partial(project_server.ProjectHandler, features_root=self.root, project=self.project, doc_drift_root=self.doc_drift_root), None)
+        self.addCleanup(server.server_close)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        self.addCleanup(server.shutdown)
+        url = f'http://127.0.0.1:{server.server_address[1]}/api/resync-doc'
+        request = Request(url, data=json.dumps({'doc': 'Documentation/x.md'}).encode(),
+                           headers={'Content-Type': 'application/json'})
+        with urlopen(request) as response:
+            result = json.load(response)['result']
+        self.assertEqual(result['confirmed_sha'], self.sha_after)
+
+    def test_resync_all_docs_route_only_touches_drifted_entries(self):
+        self.write_registry([
+            {'doc': 'Documentation/x.md', 'sources': ['src.md'], 'confirmed_sha': self.sha_before},
+            {'doc': 'Documentation/y.md', 'sources': [], 'confirmed_sha': self.sha_after},
+        ])
+        server = _bind_server(functools.partial(project_server.ProjectHandler, features_root=self.root, project=self.project, doc_drift_root=self.doc_drift_root), None)
+        self.addCleanup(server.server_close)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        self.addCleanup(server.shutdown)
+        url = f'http://127.0.0.1:{server.server_address[1]}/api/resync-all-docs'
+        with urlopen(Request(url, data=b'')) as response:
+            result = json.load(response)
+        self.assertEqual(result['resynced'], ['Documentation/x.md'])
+        entries = {entry['doc']: entry for entry in project_server.check_drift.check_all(self.drift_project)}
+        self.assertEqual(entries['Documentation/x.md']['confirmed_sha'], self.sha_after)
+        self.assertEqual(entries['Documentation/y.md']['confirmed_sha'], self.sha_after)
+
+    def test_resync_is_isolated_from_aiagentcorerules_own_registry(self):
+        # A resync against this project's own registry must never touch AIAgentCoreRules's own
+        # doc_reviews.json (the default Project when no project= is passed).
+        self.write_registry([{'doc': 'Documentation/x.md', 'sources': ['src.md'], 'confirmed_sha': self.sha_before}])
+        own_registry_before = project_server.check_drift.REVIEWS_FILE.read_text()
+        server = _bind_server(functools.partial(project_server.ProjectHandler, features_root=self.root, project=self.project, doc_drift_root=self.doc_drift_root), None)
+        self.addCleanup(server.server_close)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        self.addCleanup(server.shutdown)
+        url = f'http://127.0.0.1:{server.server_address[1]}/api/resync-doc'
+        request = Request(url, data=json.dumps({'doc': 'Documentation/x.md'}).encode(),
+                           headers={'Content-Type': 'application/json'})
+        with urlopen(request):
+            pass
+        self.assertEqual(project_server.check_drift.REVIEWS_FILE.read_text(), own_registry_before)
+
+    def test_resolve_drift_route_spawns_a_terminal_with_a_project_scoped_confirm_command(self):
+        self.write_registry([{'doc': 'Documentation/x.md', 'sources': ['src.md'], 'confirmed_sha': self.sha_before}])
+        server = _bind_server(functools.partial(project_server.ProjectHandler, features_root=self.root, project=self.project, doc_drift_root=self.doc_drift_root), None)
+        self.addCleanup(server.server_close)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        self.addCleanup(server.shutdown)
+        url = f'http://127.0.0.1:{server.server_address[1]}/api/resolve-drift'
+        request = Request(url, data=json.dumps({'doc': 'Documentation/x.md'}).encode(),
+                           headers={'Content-Type': 'application/json'})
+        with mock.patch.object(project_server.resume_launch, 'spawn_terminal', return_value='bash x') as spawn:
+            with urlopen(request) as response:
+                result = json.load(response)['result']
+        self.assertEqual(result['run'], 'bash x')
+        prompt = spawn.call_args.args[1][-1]
+        self.assertIn('Documentation/x.md', prompt)
+        self.assertIn(str(self.project), prompt)
+
+
 class ProjectPreviewRootTests(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
@@ -335,7 +442,8 @@ class ProjectPreviewRootTests(unittest.TestCase):
 
     def test_configured_feature_directory_and_override_precedence(self):
         (self.project / 'ai-agent-core.json').write_text(json.dumps({
-            'schema_version': 1, 'paths': {'features': 'Assets/Documentation/Features', 'design_documents': 'Assets/Documentation/DesignDocuments'}
+            'schema_version': 1, 'paths': {'features': 'Assets/Documentation/Features', 'design_documents': 'Assets/Documentation/DesignDocuments',
+                                            'doc_drift': 'Assets/Documentation/DocDrift'}
         }))
         self.assertEqual(self.served_root(), self.project / 'Assets/Documentation/Features')
         environment = {'SESSION_FEATURES_ROOT': str(self.project / 'EnvironmentFeatures')}

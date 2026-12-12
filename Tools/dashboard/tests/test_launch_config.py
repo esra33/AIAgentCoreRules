@@ -33,7 +33,7 @@ class LaunchConfigTests(unittest.TestCase):
                 dashboard = self.start_server(functools.partial(
                     dashboard_server.DashboardHandler, repo_root=root))
                 review = self.start_server(functools.partial(
-                    project_server.ProjectHandler, project=root, features_root=root))
+                    project_server.ProjectHandler, project=root, features_root=root, doc_drift_root=root))
 
                 def request(origin, path, body=None):
                     payload = None if body is None else json.dumps(body).encode()

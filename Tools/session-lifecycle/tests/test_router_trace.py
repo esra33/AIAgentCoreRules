@@ -91,6 +91,30 @@ class RouterTraceTests(unittest.TestCase):
         self.assertEqual(token_breakdown.classify("Read", {"file_path": os.path.join(self.rules, "BugFix.md")}, roots),
                          "Rule & process loads")
 
+    def test_self_hosting_project_without_claude_md_still_counts_rule_reads(self):
+        """Retro e0c50059 #1: working on AIAgentCoreRules itself has no CLAUDE.md to import from
+        (it IS the rules layer, not a host project mirroring it under GitIgnoreExternals/<layer>),
+        so import_roots() found no roots and every Rule/Process Read silently dropped out of the
+        trace. Its own Rules/ and Processes/ directories must stand in as roots."""
+        tmp = os.path.realpath(tempfile.mkdtemp(prefix="self-hosting-"))
+        self.addCleanup(shutil.rmtree, tmp, True)
+        processes = os.path.join(tmp, "Processes")
+        rules = os.path.join(tmp, "Rules")
+        os.makedirs(processes)
+        os.makedirs(rules)
+        open(os.path.join(processes, "LargeTask.md"), "w").close()
+        open(os.path.join(rules, "ChangeClassification.md"), "w").close()
+        transcript = os.path.join(tmp, SESSION_ID + ".jsonl")
+        with open(transcript, "w") as handle:
+            for i, path in enumerate((os.path.join(processes, "LargeTask.md"),
+                                      os.path.join(rules, "ChangeClassification.md"))):
+                handle.write(json.dumps({"type": "assistant", "timestamp": "2026-10-13T18:42:0%dZ" % i, "message": {
+                    "content": [{"type": "tool_use", "name": "Read", "input": {"file_path": path}}]}}) + "\n")
+        state = {"session_id": SESSION_ID, "transcript_path": transcript}
+        loads = session_lifecycle.router_trace(state, tmp)[1]
+        self.assertEqual([load["file"] for load in loads],
+                         ["Processes/LargeTask.md", "Rules/ChangeClassification.md"])
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -16,6 +16,12 @@ Do not split these operations into agent turns or switch to browser/connector fa
 1. Confirm publishing is authorized by the task and complete the lane's required review and
    validation. Preserve all audit, batch-plan approval and engineer merge gates. The tool
    does not run tests or establish approval. Do not ask again for already-authorized publishing.
+   Before the FIRST push that opens a new PR (not a follow-up commit onto one already open and
+   reviewed), run `/pr-review` over the branch's diff yourself — don't rely on GitHub's bot or a
+   human reviewer to be the first adversarial pass. (Precedent: GameProgressSaveSlim PR #10230 —
+   a race condition Copilot caught and the author then dismissed as a false positive would have
+   been caught by this project's own ArchitecturalPrinciples.md/MultyStepOperationsRules.md
+   checks, run before the push rather than after.)
 2. Determine the exact repository/worktree, working branch, current HEAD, remote base and
    reviewed file list from task context and Git. Include required metadata. Retain unrelated
    dirty files; never select `.` or all changes. For batches, follow `publish-batch` first.
@@ -43,6 +49,22 @@ For a feature batch, add `feature` with `directory`, `task_id`, `batch` (one-bas
 `phase` (for example `V1`), and `session` (the recorded session folder). Resolve the feature
 root with `Tools/setup/project_config.py`; `directory` may be absolute or relative to the
 request file. Use the existing approved batch plan; never silently migrate legacy features.
+
+4. Run the branch/merge hygiene preflight and resolve or explain every finding before
+   proceeding. The checker lives in the engineer's `bash_scripts` toolkit, not this repo —
+   it has no LLM/agent-specific logic, and is shared with that toolkit's own `CommitAndPush`
+   and `LandWorktree` git commands:
+
+```bash
+python3 "$HOME/Documents/Projects/bash_scripts/branch_hygiene.py" --cwd <repo> --ref <branch> \
+  --base <base> --scope-file <request.json>
+```
+
+It is report-only — merge markers left in the branch's tree, branch-name convention, and
+diff-scope findings (any changed file outside the request's `files`) are surfaced for review;
+it never blocks, fixes, or deletes anything itself. Add `--prefix agent/` when `branch` is an
+agent worktree branch. Missing `bash_scripts` at that path (another machine, a different
+engineer) → say so and skip this step rather than block on it.
 
 ## Execute and recover
 

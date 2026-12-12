@@ -162,3 +162,19 @@ After editing feature paths or relocating feature folders, explicitly stop and s
 persistent preview with `tools.sh feature-tracker stop`, then `tools.sh feature-tracker start`. Calling
 `start` alone reuses a healthy server: automatic restart watches preview/feature-state Python
 files, not project configuration or the setup resolver.
+
+## System-index contract (Backlog 0003)
+
+`project.schema.json` is the JSON Schema for `ai-agent-core.json` (`schema_version`, `paths`, and
+an optional `systems` section). `validate_system_index.py` reads it, cross-checks one name per
+`.asmdef` subassembly against the host `SystemIndex.md`'s text, and reports any gap explicitly:
+
+```bash
+python3 <core>/Tools/setup/validate_system_index.py [--project <project-root>]
+```
+
+`Tools/session-lifecycle/session_lifecycle.py`'s `cmd_hook_start` calls it automatically
+(`system_index_hint`, mirroring `feature_hint`'s own precedent) and surfaces any gap in the
+Session tracking block — silent when there's nothing to report. See
+[[../../Documentation/01_Setup#System-index contract (Backlog 0003)|Setup]] for the `systems`
+config shape.

@@ -20,6 +20,11 @@ records the engineer's approval of the evidence.
 Section decisions remain visible after gates. The integration checklist is updated during
 `3_implementation` in v2 and v3 and during `6_integration` in v1.
 
+`feature_state.py`'s `WORKFLOWS[2]` and `WORKFLOWS[3]` entries are identical for phases 3-4
+(`3_implementation`, `4_verification_learning`); only phases 1-2 are renumbered/merged between
+the two workflow versions. Any future v2<->v3 migration-adjacent fix only needs to reason about
+phases 1-2.
+
 ## Authoritative feature state
 
 `<feature-directory>/state.json` is authoritative. `<Name>_Progress.md` is a generated

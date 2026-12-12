@@ -81,6 +81,107 @@ if (implementBacklog) {
   });
 }
 
+// Backlog detail's Disregard/Remove buttons (backlog_view.py's render_detail). Disregard marks
+// an open item Skipped in place (reversible by hand); Remove only ever appears once an item is
+// already Skipped, and permanently deletes the file -- confirmed first since it can't be undone.
+const disregardBacklog = document.getElementById('disregard-backlog');
+if (disregardBacklog) {
+  disregardBacklog.addEventListener('click', async () => {
+    const status = document.getElementById('backlog-action-status');
+    disregardBacklog.disabled = true;
+    status.textContent = 'Marking as skipped…';
+    try {
+      const response = await fetch('/api/disregard-backlog', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({item: disregardBacklog.dataset.item}),
+      });
+      const data = await response.json();
+      if (!response.ok) {
+        throw new Error(data.error || 'Could not disregard this item.');
+      }
+      location.reload();
+    } catch (error) {
+      status.textContent = error.message;
+      disregardBacklog.disabled = false;
+    }
+  });
+}
+
+const removeBacklog = document.getElementById('remove-backlog');
+if (removeBacklog) {
+  removeBacklog.addEventListener('click', async () => {
+    if (!confirm('Permanently delete this backlog item? This cannot be undone.')) {
+      return;
+    }
+    const status = document.getElementById('backlog-action-status');
+    removeBacklog.disabled = true;
+    status.textContent = 'Deleting…';
+    try {
+      const response = await fetch('/api/remove-backlog', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({item: removeBacklog.dataset.item}),
+      });
+      const data = await response.json();
+      if (!response.ok) {
+        throw new Error(data.error || 'Could not delete this item.');
+      }
+      status.textContent = 'Deleted.';
+    } catch (error) {
+      status.textContent = error.message;
+      removeBacklog.disabled = false;
+    }
+  });
+}
+
+// Backlog tab's "+ New backlog item" dialog (backlog_view.py's ADD_DIALOG). Two type="submit"
+// buttons share one <form>; event.submitter tells which one the engineer actually clicked.
+const openBacklogAdd = document.getElementById('open-backlog-add');
+if (openBacklogAdd) {
+  const dialog = document.getElementById('backlog-add');
+  const form = dialog.querySelector('form');
+  const status = dialog.querySelector('[role="status"]');
+  const submitButtons = form.querySelectorAll('[type="submit"]');
+
+  openBacklogAdd.addEventListener('click', () => {
+    form.reset();
+    status.textContent = '';
+    dialog.showModal();
+  });
+  dialog.querySelector('[data-close]').addEventListener('click', () => dialog.close());
+
+  form.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const compliment = event.submitter ? event.submitter.dataset.action === 'compliment' : false;
+    submitButtons.forEach((button) => { button.disabled = true; });
+    status.textContent = compliment ? 'Creating item and opening a terminal…' : 'Creating item…';
+    try {
+      const response = await fetch('/api/create-backlog-item', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({
+          title: form.elements.title.value,
+          description: form.elements.description.value,
+          priority: form.elements.priority.value,
+          effort: form.elements.effort.value,
+          lane: form.elements.lane.value,
+          compliment,
+        }),
+      });
+      const data = await response.json();
+      if (!response.ok) {
+        throw new Error(data.error || 'Could not create the item.');
+      }
+      dialog.close();
+    } catch (error) {
+      status.textContent = error.message;
+    } finally {
+      submitButtons.forEach((button) => { button.disabled = false; });
+    }
+  });
+}
+
 // /end-session hands off to an already-running dashboard via ?tab=Retros&folder=<name>
 // (session_lifecycle.py's retro_open_target()) -- preselect that folder's row once it exists.
 const dashboardDeepLinkFolder = new URLSearchParams(location.search).get('folder');

@@ -15,7 +15,7 @@ underlying tools through stable direct paths.
 | Category | Tool directories | Primary use |
 | --- | --- | --- |
 | [code](by-domain/code/) | `code-graph` | Graph browser and index refresh |
-| [documents](by-domain/documents/) | `feature-tracker` (in `doc-review`), `mermaid-graph`, `deimagify`, `docs-export` | Feature server, diagrams, image descriptions, export |
+| [documents](by-domain/documents/) | `feature-tracker` (in `doc-review`), `mermaid-graph`, `deimagify`, `docs-export`, `doc-drift` | Feature server, diagrams, image descriptions, export, doc drift check |
 | [project](by-domain/project/) | `setup`, `publish`, `dashboard` | Project integration, publishing, and the repo's internal dashboard |
 
 Examples:
@@ -55,6 +55,7 @@ deimagify <check|store|forget|list> ... — Cache image descriptions
   forget FILE — Remove cache entry
   list — List cache entries
 docs-export [options] SOURCE — Export docs for Confluence
+doc-drift [--doc PATH] [--json] [--unregistered] [--confirm DOC --note TEXT] — Check Documentation/*.md pages for drift
 setup <command> ... — Manage project integration
   install [--agent AGENT] — Install integration
   check [--agent AGENT] — Preview install

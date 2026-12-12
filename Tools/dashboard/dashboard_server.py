@@ -82,6 +82,13 @@ def dashboard_tabs(repo_root):
             'path': repo_root,
             'content': module.render_html(repo_root),
         })
+    # This repo's own Doc Drift registry (Tools/doc-drift) -- unlike every section above, reuses
+    # the generic kind: 'project-drift' renderer (JSON model + client-side JS) instead of a
+    # pre-rendered 'md' string, the same renderer project_server.py's feature-tracker uses for a
+    # served host project's own registry. drift_project omitted (None) resolves to this tool's
+    # own AIAgentCoreRules default, which is exactly what the dashboard always serves.
+    tabs.append({'title': 'Doc Drift', 'kind': 'project-drift', 'file': '#drift', 'path': repo_root,
+                 'drift_label': "AIAgentCoreRules's own Documentation/*.md pages"})
     for index, tab in enumerate(tabs):
         tab['id'] = 'd' + str(index)
     return tabs
@@ -194,13 +201,62 @@ class DashboardHandler(view.ReviewRequestHandler):
         if self.path == '/api/implement-backlog':
             self._handle_implement_backlog()
             return
+        if self.path == '/api/create-backlog-item':
+            self._handle_create_backlog_item()
+            return
+        if self.path == '/api/disregard-backlog':
+            self._handle_disregard_backlog()
+            return
+        if self.path == '/api/remove-backlog':
+            self._handle_remove_backlog()
+            return
         if self.path == '/api/resume-feature':
             self._handle_resume_feature()
             return
         if self.path == '/api/refresh-paths':
             self._handle_refresh_paths()
             return
+        if self.path == '/api/resync-doc':
+            self._handle_resync_doc()
+            return
+        if self.path == '/api/resync-all-docs':
+            self._handle_resync_all_docs()
+            return
+        if self.path == '/api/resolve-drift':
+            self._handle_resolve_drift()
+            return
         self.send_error(404)
+
+    def _handle_resync_doc(self):
+        body = self._read_json_body()
+        if body is None:
+            return
+        try:
+            entry = view.doc_drift_view.check_drift.record_confirmation(body.get('doc'), '')
+            self._send_json({'result': entry})
+        except (ValueError, TypeError, KeyError, RuntimeError, OSError) as error:
+            self._send_json({'error': str(error)}, status=400)
+
+    def _handle_resync_all_docs(self):
+        try:
+            resynced = []
+            for entry in view.doc_drift_view.check_drift.check_all():
+                if entry['drifted']:
+                    view.doc_drift_view.check_drift.record_confirmation(entry['doc'], '')
+                    resynced.append(entry['doc'])
+            self._send_json({'resynced': resynced})
+        except (ValueError, TypeError, KeyError, RuntimeError, OSError) as error:
+            self._send_json({'error': str(error)}, status=400)
+
+    def _handle_resolve_drift(self):
+        body = self._read_json_body()
+        if body is None:
+            return
+        try:
+            result = view.doc_drift_view.resolve_drift(self.repo_root, body.get('doc'))
+            self._send_json({'result': result})
+        except (ValueError, TypeError, KeyError, RuntimeError, OSError) as error:
+            self._send_json({'error': str(error)}, status=400)
 
     def _handle_refresh_paths(self):
         removed = dashboard_projects.prune_missing()
@@ -248,6 +304,66 @@ class DashboardHandler(view.ReviewRequestHandler):
                 raise ValueError("This backlog item is closed.")
             self._send_json({'result': agent_launch.implement_backlog(self.repo_root, item)})
         except (ValueError, RuntimeError, OSError) as error:
+            self._send_json({'error': str(error)}, status=400)
+
+    def _handle_create_backlog_item(self):
+        host = f"127.0.0.1:{self.server.server_address[1]}"
+        if (self.headers.get("Host") != host or self.headers.get("Origin") != f"http://{host}"
+                or self.headers.get_content_type() != "application/json"):
+            self._send_json({"error": "Create from the dashboard page."}, status=403)
+            return
+        try:
+            length = int(self.headers.get("Content-Length", 0))
+            if not 0 < length <= 8192:
+                raise ValueError("Invalid backlog request size.")
+            body = json.loads(self.rfile.read(length))
+            if not isinstance(body, dict):
+                raise ValueError("Expected a backlog item.")
+            item = backlog_view.create_item(
+                self.repo_root, body.get('title'), body.get('description'),
+                body.get('priority'), body.get('effort'), body.get('lane'),
+            )
+            result = {'filename': item['filename'], 'url': backlog_view.item_url(item['filename'])}
+            if body.get('compliment'):
+                result['agent'] = agent_launch.compliment_backlog(self.repo_root, item)
+            self._send_json({'result': result})
+        except (ValueError, RuntimeError, OSError) as error:
+            self._send_json({'error': str(error)}, status=400)
+
+    def _handle_disregard_backlog(self):
+        host = f"127.0.0.1:{self.server.server_address[1]}"
+        if (self.headers.get("Host") != host or self.headers.get("Origin") != f"http://{host}"
+                or self.headers.get_content_type() != "application/json"):
+            self._send_json({"error": "Disregard from the dashboard page."}, status=403)
+            return
+        try:
+            length = int(self.headers.get("Content-Length", 0))
+            if not 0 < length <= 4096:
+                raise ValueError("Invalid backlog request size.")
+            body = json.loads(self.rfile.read(length))
+            if not isinstance(body, dict):
+                raise ValueError("Expected a backlog item.")
+            item = backlog_view.disregard_item(self.repo_root, body.get('item'))
+            self._send_json({'result': {'filename': item['filename'], 'status': item['status']}})
+        except (ValueError, OSError) as error:
+            self._send_json({'error': str(error)}, status=400)
+
+    def _handle_remove_backlog(self):
+        host = f"127.0.0.1:{self.server.server_address[1]}"
+        if (self.headers.get("Host") != host or self.headers.get("Origin") != f"http://{host}"
+                or self.headers.get_content_type() != "application/json"):
+            self._send_json({"error": "Remove from the dashboard page."}, status=403)
+            return
+        try:
+            length = int(self.headers.get("Content-Length", 0))
+            if not 0 < length <= 4096:
+                raise ValueError("Invalid backlog request size.")
+            body = json.loads(self.rfile.read(length))
+            if not isinstance(body, dict):
+                raise ValueError("Expected a backlog item.")
+            result = backlog_view.remove_item(self.repo_root, body.get('item'))
+            self._send_json({'result': result})
+        except (ValueError, OSError) as error:
             self._send_json({'error': str(error)}, status=400)
 
 

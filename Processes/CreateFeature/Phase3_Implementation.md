@@ -16,6 +16,8 @@ For each task, show the full-file proposal with **Related Use Case** IDs, implem
 
 Register the proposal as a Markdown artifact with role `task_Tn_plan`. Include the associated use-case IDs, the task-wide file table, and numbered batch tables as described in the publish-batch skill.
 
+**Task state sync:** When adding or reopening a task via `feature_state.py task`, also reflect the change in `<Name>_TaskList.md` (stage placement) and, if the TDD's own Development Plan table duplicates task rows, in that table too — both can drift silently.
+
 ## Step 3 — Complete integration checklist
 
 Use `integration-checklist` during this phase. Complete registration, generators, manifests, and other wiring in the relevant tasks. Record evidence for each checklist item; use `not_applicable` only with a reason. Manual Editor checks remain incomplete until observed or supplied by the engineer.

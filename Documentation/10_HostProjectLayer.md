@@ -55,6 +55,13 @@ with no entry, the agent offers to save the map as a new Systems doc. Retrospect
 corrections with the root cause `missing-index-entry` to a concrete Systems or SystemPatterns
 change.
 
+A missing entry no longer has to wait for a retrospective to surface: `Tools/setup/validate_system_index.py`
+cross-checks every `.asmdef` subassembly (a system, by `Rules/ArchitecturalPrinciples.md`'s own
+convention) against `SystemIndex.md`'s text, runs automatically at session start, and names any
+gap in the Session tracking block (silent when there's nothing to report). See
+[[01_Setup#System-index contract (Backlog 0003)|Setup]] for the optional `systems` config section
+and [[Tools/setup/README|setup README]] for the script itself.
+
 **Source files:** [[CreateFeature/index]] · [[InvestigationMode]] · [[MetaRouter]]
 
 ---

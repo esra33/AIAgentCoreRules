@@ -119,6 +119,10 @@ keep_inline:
 The failure mode is not over-delegating; it is filling the main context with file listings and
 leaving no budget for the analysis they were gathered for.
 
+Before deciding whether a Skill or Tool is safe to run unattended, check its row in
+`Tools/governance/capabilities.json` — the `kind` tag and `human_judgment` field are the single
+source of truth for this, kept from drifting by `Tools/setup/validate_capabilities.py`.
+
 ---
 
 ## Routing Table

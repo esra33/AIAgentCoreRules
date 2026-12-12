@@ -78,6 +78,7 @@ except ImportError:
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "setup"))
 import project_root  # noqa: E402  shared with install.py
 import project_config  # noqa: E402  shared documentation output paths
+import validate_system_index  # noqa: E402  Backlog 0003 session-start contract/system-index check
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "feature-state"))
 from feature_state import WORKFLOW_INDEXES, phase_name
 from feature_state import load_state as load_feature_state
@@ -123,6 +124,10 @@ CONTEXT_ACTIVE_WINDOW_SECONDS = 60 * 60   # = perf_view.ACTIVE_WINDOW_SECONDS, s
 # Only at a command position (start, or after ; && || |), so a quoted or heredoc mention is silent.
 SHELL_RULE_READ = re.compile(r"(?:^|[;&|]|\$\()\s*(?:cat|sed|head|tail)\b[^|;&\n]*?(\S*\b(?:Rules|Processes|Systems|SystemPatterns|Skills)/\S*\.md)",
                              re.MULTILINE)
+# import_roots' self-hosting fallback (retro e0c50059 #1): top-level layer directories to treat as
+# roots when project_dir has no CLAUDE.md/AGENTS.md imports to derive them from. Same set as
+# SHELL_RULE_READ above.
+LAYER_TOP_DIRS = ("Rules", "Processes", "Systems", "SystemPatterns", "Skills")
 HEREDOC = re.compile(r"<<-?\s*(['\"]?)(\w+)\1[^\n]*\n.*?^\s*\2\s*$", re.MULTILINE | re.DOTALL)
 QUOTED = re.compile(r"'[^']*'|\"(?:[^\"\\]|\\.)*\"")
 # hook-bash (audit 2026-11-10): a grep for a C# type or member name, which codeindex/usages answer.
@@ -382,7 +387,11 @@ def main_model(transcript_path):
 
 
 def import_roots(project_dir):
-    """Directories imported by CLAUDE.md, plus their real paths (they are often symlinks)."""
+    """Directories imported by CLAUDE.md, plus their real paths (they are often symlinks). When
+    project_dir has neither (working on the core rules repo itself, not a host project that
+    mirrors it under GitIgnoreExternals/<layer>), its own layer directories are the roots instead
+    — otherwise every Rule/Process Read goes unmatched and silently drops out of the router trace
+    (retro e0c50059 #1)."""
     imports, roots = [], set()
     claude_md = os.path.join(project_dir, "CLAUDE.md")
     if os.path.isfile(claude_md):
@@ -402,6 +411,12 @@ def import_roots(project_dir):
         top = os.path.join(project_dir, *parts[:2]) if len(parts) > 2 else os.path.join(project_dir, parts[0])
         roots.add(os.path.abspath(top))
         roots.add(os.path.realpath(top))
+    if not roots:
+        for name in LAYER_TOP_DIRS:
+            top = os.path.join(project_dir, name)
+            if os.path.isdir(top):
+                roots.add(os.path.abspath(top))
+                roots.add(os.path.realpath(top))
     return imports, sorted(roots)
 
 
@@ -772,7 +787,7 @@ def cmd_hook_start(args):
             "  python3 \"%s\" note --session-id %s --kind inaccuracy --source agent \"<what was wrong>\""
             % (SCRIPT_PATH, session_id),
             "Close the session with /end-session (metrics + retrospective).",
-        ] + feature_hint(current_project_dir(), state)))
+        ] + feature_hint(current_project_dir(), state) + system_index_hint(current_project_dir())))
         hook_log(args, "start", hook, ("resumed " + folder) if resumed else "folder deferred until there is something to record")
     except Exception as error:  # a hook must never block the session
         print("Session tracking failed to start: %s" % error)
@@ -935,6 +950,20 @@ def feature_hint(project_dir, state):
     lines += ["  - %s · %s · next: %s" % (f["feature"], f["phase_label"], (f["next"] or "see progress file")[:120])
               for f in features[:5]]
     lines.append("If the engineer's first message is not about something else, offer /resume-work <FeatureName>.")
+    return lines
+
+
+def system_index_hint(project_dir):
+    """Start-context lines for a Backlog-0003 SystemIndex.md gap or ai-agent-core.json schema
+    violation; silent when there is nothing to report (mirrors feature_hint's own precedent)."""
+    try:
+        result = validate_system_index.check(project_dir)
+    except Exception:
+        return []
+    if not (result["schema_errors"] or result["missing"]):
+        return []
+    lines = ["", "SystemIndex.md / ai-agent-core.json contract gap (python3 Tools/setup/validate_system_index.py for the full report):"]
+    lines += ["  - %s" % line for line in validate_system_index.format_report(result)]
     return lines
 
 

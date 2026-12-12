@@ -305,4 +305,5 @@ hard_rules:
   - Split any interface mixing read-state and mutation into readonly + functional contracts.
   - Avoid concrete inheritance chains deeper than one level — compose instead.
   - "Multi-step/multi-frame sequences use an async loop, not a callback pump. → [[MultyStepOperationsRules]]"
+  - "A synchronous local store paired with an async-synced remote copy, reconciled through one audited gate (e.g. an account-conflict resolution path), has exactly one place the remote copy is allowed to flow back in. Any new code path that reads the remote copy directly — even one added to prove an unrelated task works, e.g. 'does the sync round-trip' — is a SECOND gate. Re-verify the reconciliation design's stated invariants against it in the same change; do not add it as a side effect and just update the task table. (Precedent: GameProgressSaveSlim Edge Case #9 — a boot-time StateV3 catch-up path added to validate T26's persistence test bypassed the feature's one documented reconciliation gate and reopened a race that gate existed to close.)"
 ```

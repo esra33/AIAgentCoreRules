@@ -155,12 +155,17 @@ folder and renders retro.html. Step 3's `open` then works unchanged.
 Keep it evidence-based: every claim points at a trace row, a logged note, or `file:line`.
 Write "none" for an empty section rather than padding it.
 
-**Back-fill.** For each Corrections row that metrics.md does not already list, record it so
-the metrics match the retro:
+**Back-fill.** Before writing the Corrections section by memory alone, run the
+`review-correction-candidates` skill (`../review-correction-candidates/SKILL.md`) against this
+session's transcript — it scans for correction/iteration-shaped language, fans candidates out to
+classification subagents, and returns a verdict per candidate so nothing gets missed just
+because nobody happened to recall it. For each confirmed candidate, and for any other Corrections
+row that metrics.md does not already list, record it so the metrics match the retro:
 `python3 <script> note --kind inaccuracy --source retro "<what went wrong> → <root cause>"`.
 Never back-fill a row that is already logged. The `retro` source keeps back-filled entries
 apart from ones logged live, so reports can still tell whether corrections are logged during
-the session.
+the session. If the skill can't run (no transcript, tool unavailable), fall back to reading the
+transcript by eye for missed corrections before writing the section.
 
 ## Step 3 — Open and hand off
 

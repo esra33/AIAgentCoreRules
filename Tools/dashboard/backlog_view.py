@@ -7,6 +7,14 @@ import retro_page
 
 ITEM_NAME = re.compile(r'\d+_[\w-]+\.md', re.ASCII)
 METADATA = re.compile(r'^- \*\*(Priority|Effort|Lane|Status):\*\* (.+)$', re.MULTILINE)
+STATUS_LINE = re.compile(r'^- \*\*Status:\*\* .+$', re.MULTILINE)
+SKIPPED = re.compile(r'^skipped\b', re.I)
+SLUG_INVALID = re.compile(r'[^a-z0-9]+')
+NUMBER_PREFIX = re.compile(r'(\d+)_')
+
+PRIORITIES = ('High', 'Medium', 'Low')
+EFFORTS = ('Small', 'Medium', 'Large')
+LANES = ('small_task', 'large_task', 'bug_fix', 'investigation', 'feature', 'other')
 
 
 def read_item(repo_root, filename):
@@ -35,6 +43,117 @@ def item_url(filename):
     return '/backlog?' + urlencode({'item': filename})
 
 
+def _slugify(title):
+    slug = SLUG_INVALID.sub('-', title.lower()).strip('-')[:50].strip('-')
+    return slug or 'item'
+
+
+def _next_number(repo_root):
+    directory = repo_root / 'Backlog'
+    numbers = [int(match.group(1)) for path in directory.glob('*.md')
+               if (match := NUMBER_PREFIX.match(path.name))]
+    return max(numbers, default=0) + 1
+
+
+def create_item(repo_root, title, description, priority, effort, lane):
+    """Writes a new minimal Backlog/NNNN_slug.md (Status: Open, raw description under Problem)
+    and returns it via read_item(). Mirrors the hand-written items' metadata-line format so the
+    list/detail views need no special-casing for one created through the dashboard."""
+    title = title.strip() if isinstance(title, str) else ''
+    description = description.strip() if isinstance(description, str) else ''
+    if not title:
+        raise ValueError("A title is required.")
+    if not description:
+        raise ValueError("A description is required.")
+    if priority not in PRIORITIES:
+        raise ValueError("Unknown priority.")
+    if effort not in EFFORTS:
+        raise ValueError("Unknown effort.")
+    if lane not in LANES:
+        raise ValueError("Unknown lane.")
+    directory = repo_root / 'Backlog'
+    filename = f"{_next_number(repo_root):04d}_{_slugify(title)}.md"
+    path = directory / filename
+    if path.exists():
+        raise ValueError("A backlog item with that name already exists.")
+    path.write_text(
+        f"# {title}\n\n"
+        f"- **Priority:** {priority}\n"
+        f"- **Effort:** {effort}\n"
+        f"- **Lane:** {lane}\n"
+        f"- **Status:** Open\n\n"
+        f"## Problem\n{description}\n",
+        encoding='utf-8',
+    )
+    return read_item(repo_root, filename)
+
+
+def _rewrite_status(source, new_status):
+    header, sep, body = source.partition('\n## ')
+    if STATUS_LINE.search(header):
+        header = STATUS_LINE.sub(f'- **Status:** {new_status}', header, count=1)
+    else:
+        header = header.rstrip('\n') + f'\n- **Status:** {new_status}\n'
+    return header + (sep + body if sep else '')
+
+
+def disregard_item(repo_root, filename):
+    """Marks an open item Skipped in place -- non-destructive, reusing the 'skipped' closed
+    status this module already recognizes, so the item shows as closed instead of disappearing."""
+    item = read_item(repo_root, filename)
+    if item['closed']:
+        raise ValueError("This item is already closed.")
+    path = repo_root / 'Backlog' / filename
+    path.write_text(_rewrite_status(item['source'], 'Skipped'), encoding='utf-8')
+    return read_item(repo_root, filename)
+
+
+def remove_item(repo_root, filename):
+    """Permanently deletes a backlog file -- only once it has already been disregarded (Skipped),
+    so a single click can't destroy an item that was never reviewed first."""
+    item = read_item(repo_root, filename)
+    if not SKIPPED.match(item['status']):
+        raise ValueError("Only a disregarded (skipped) item can be removed.")
+    (repo_root / 'Backlog' / filename).unlink()
+    return {'filename': filename}
+
+
+ADD_DIALOG = """
+<button type="button" id="open-backlog-add">+ New backlog item</button>
+<dialog id="backlog-add" aria-labelledby="backlog-add-title">
+  <h2 id="backlog-add-title">New backlog item</h2>
+  <form>
+    <label>Title <input name="title" maxlength="120" required></label>
+    <label>Description <textarea name="description" rows="4" maxlength="4000" required></textarea></label>
+    <label>Priority
+      <select name="priority">
+        <option>High</option><option selected>Medium</option><option>Low</option>
+      </select>
+    </label>
+    <label>Effort
+      <select name="effort">
+        <option>Small</option><option selected>Medium</option><option>Large</option>
+      </select>
+    </label>
+    <label>Lane
+      <select name="lane">
+        <option value="small_task">small_task</option>
+        <option value="large_task">large_task</option>
+        <option value="bug_fix">bug_fix</option>
+        <option value="investigation">investigation</option>
+        <option value="feature">feature</option>
+        <option value="other">other</option>
+      </select>
+    </label>
+    <p role="status"></p>
+    <button type="button" data-close>Cancel</button>
+    <button type="submit" data-action="submit">Submit</button>
+    <button type="submit" data-action="compliment">Compliment Using AI</button>
+  </form>
+</dialog>
+"""
+
+
 def render_html(repo_root):
     rows = []
     first_url = None
@@ -58,9 +177,9 @@ def render_html(repo_root):
             f'<td><a href="{url}" target="_blank" rel="noopener" aria-label="Open {title} in a new tab">Open</a></td></tr>'
         )
     if not rows:
-        return '<div class="dash-section"><h2>Backlog</h2><p>No backlog items found.</p></div>'
+        return f'<div class="dash-section"><h2>Backlog</h2>{ADD_DIALOG}<p>No backlog items found.</p></div>'
     return (
-        f'<div class="dash-section"><h2>Backlog ({len(rows)})</h2>'
+        f'<div class="dash-section"><h2>Backlog ({len(rows)})</h2>{ADD_DIALOG}'
         '<div class="retro-cols"><div class="retro-list-wrap">'
         '<table class="dash-table"><thead><tr><th>Item</th><th>Priority</th><th>Status</th>'
         '<th>New tab</th></tr></thead><tbody>' + ''.join(rows) + '</tbody></table></div>'
@@ -72,10 +191,21 @@ def render_html(repo_root):
 def render_detail(item):
     title = html.escape(item['title'])
     filename = html.escape(item['filename'], quote=True)
-    action = '<p>This item is closed.</p>' if item['closed'] else (
-        f'<button type="button" id="implement-backlog" data-item="{filename}">Implement</button>'
-        '<p id="backlog-launch-status" role="status"></p>'
-    )
+    if SKIPPED.match(item['status']):
+        action = (
+            '<p>This item was disregarded.</p>'
+            f'<button type="button" id="remove-backlog" data-item="{filename}">Remove</button>'
+            '<p id="backlog-action-status" role="status"></p>'
+        )
+    elif item['closed']:
+        action = '<p>This item is closed.</p>'
+    else:
+        action = (
+            f'<button type="button" id="implement-backlog" data-item="{filename}">Implement</button>'
+            f'<button type="button" id="disregard-backlog" data-item="{filename}">Disregard</button>'
+            '<p id="backlog-launch-status" role="status"></p>'
+            '<p id="backlog-action-status" role="status"></p>'
+        )
     body = retro_page.blocks(item['source'], heading_ids=True)
     return f"""<!doctype html>
 <html lang="en">
