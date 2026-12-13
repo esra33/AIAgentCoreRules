@@ -4,7 +4,7 @@
 - **Effort:** Large
 - **Lane:** large_task
 - **Depends on:** none
-- **Status:** Open
+- **Status:** Resolved
 
 ## Problem
 
@@ -100,3 +100,24 @@ uniformly bad:
   free-form prose, verified against a real or sample PR with mixed-severity findings.
 - `Tools/dashboard/tests/test_dashboard_views.py` and the session-lifecycle test suite still pass
   after the formatting changes.
+
+## Resolution · 2026-12-13
+
+CoreTags now requires Rules/Reporting.md. Tools/reporting supplies offline HTML components.
+Session metrics retain the Markdown tables and open HTML first. Dashboard sessions and features
+use the existing pills. Meta Review and PR review specify ordered summaries and linked detail.
+
+- Local evidence under GitIgnoreReports/MetaReviews/ (private and untracked). The Nov 26–Dec 12
+  review covered six retros and 20,655,919 compiled tokens. All three 2026-12-12_Tickets.md
+  summary rows matched their blocks. Checked local report links and proposal dispositions.
+- 0018/metrics.* replays the C# grep in StoryEngine 01a24d04 against the missed-opportunity
+  estimator. Its 290 estimated result tokens fall below the 800-token index allowance, so the
+  single opportunity costs zero estimated tokens. The ranking test separately checks 1,100
+  against 42. 0018/router/ verifies the Bash-only Phase1_IntakeDiscovery reference in 01a26c11.
+  No router token measurements exist. Only unconfirmed references are flagged.
+- 0018/pr.md reviews a mixed sample with a reproduced empty-input exception and a file lifetime
+  issue. Checked collapsed blocker visibility in pr.html. The first screen names the verdict,
+  problem and action in all three examples. Five seconds is a design target, not a timed study.
+- Chromium offline at 360px with scripts on and off passed native keyboard disclosure and
+  return navigation. Checked expand/collapse all with scripts, print foreground and overflow.
+  Passed 94 dashboard, 145 lifecycle and 3 renderer tests with isolated dashboard settings.

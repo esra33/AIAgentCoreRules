@@ -360,3 +360,7 @@ Home and active-feature listings share per-feature JSON state; no central regist
 
 
 For legacy features, Phase 8 publishes its seven-step investigation to `<FeatureName>_Retrospective.md` and registers the preview report tab. Version-2 features publish a single Verification and Learning report in Phase 4. Session `retro.md` links to the feature report; the final gate still requires engineer approval.
+
+## Report presentation
+
+Session metrics open as offline metrics.html with metrics.md fallback. Both highlight the largest estimated missed index category and unconfirmed Bash references. Meta Review tickets start with a priority table.

@@ -61,3 +61,7 @@ release-build guards, config loading and similar. See the host project's documen
 ---
 
 ← [[08_Commands|Command Reference]] · [[00_Overview|Overview]] · [[10_HostProjectLayer|Host Project Layer]] →
+
+## Report presentation
+
+[REPORT] in CoreTags requires Rules/Reporting.md before producing reports. Lead with outcome and action, then comparisons and expandable evidence.

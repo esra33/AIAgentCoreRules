@@ -122,3 +122,7 @@ python3 -m unittest discover -s Tools/dashboard/tests -p 'test_*.py'
 ---
 
 ← [[19_Deimagify|Deimagify]] · [[00_Overview|Overview]] · [[21_DocDrift|Doc Drift Tool]] →
+
+## Report presentation
+
+The Sessions tab labels work type and session state with pills. Active feature status uses the same palette. In progress means no end time was recorded.

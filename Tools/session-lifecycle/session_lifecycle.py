@@ -6,7 +6,7 @@ One folder per session under the reports root (default: <project>/GitIgnoreRepor
 
     <YYYY-MM-DD_HHMM>_<lane>_<name>_<id8>/   (lane and name only once set)
         session.json   state (source of truth)
-        metrics.md     rendered from session.json + token report + router trace
+        metrics.md and metrics.html rendered from session.json + token report + router trace
         retro.md       written by /end-session; its "## Applied" section tracks each proposal
         retro.html     rendered from retro.md (retro_page.py) — progress, per-proposal status, token charts
         tokens/        session-support per-session Markdown report
@@ -30,8 +30,8 @@ Subcommands:
                  (Performance tab, current usage) and prints e.g. "Opus · 5h 23% · 7d 41%".
     set          Record name, lane, work type and title.
     note         Log an inaccuracy or iteration.
-    compile      Refresh token report, router trace and metrics.md.
-    open         Open metrics.md in the default viewer, and retro.html (rendered from retro.md) --
+    compile      Refresh token report, router trace and both metrics reports.
+    open         Open metrics.html (fallback metrics.md) in the default viewer, and retro.html (rendered from retro.md) --
                  through an already-running dashboard's Retros tab if there is one, else as a
                  bare file.
     retro        Render retro.html, list proposal statuses, or mark one proposal applied/skipped/pending.
@@ -63,6 +63,12 @@ from pathlib import Path
 from urllib.parse import quote
 
 import retro_page
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "reporting"))
+try:
+    import report
+except ModuleNotFoundError:  # Minimal host installs only include lifecycle modules.
+    report = None
 import token_breakdown
 import codex_transcript
 
@@ -575,12 +581,37 @@ def count_by_source(items):
     return "%d (%s)" % (len(items), " · ".join("%s %d" % (s, n) for s, n in counts.items() if n))
 
 
+def highlights(state, loads):
+    tokens = state.get("tokens") or {}
+    total = "{:,} tokens".format(tokens["total_tokens"] or 0) if tokens.get("available") else "Tokens unavailable"
+    outcome = "Ended" if state.get("ended_at") else "In progress"
+    lines = [f"> {outcome} · {total} · {len(state['inaccuracies'])} inaccuracies"]
+    breakdown = state.get("breakdown") or {}
+    missed = breakdown.get("missed") or {}
+    ranked = [(item["tokens"], kind) for kind, item in missed.items() if item["count"]]
+    if ranked:
+        cost, kind = max(ranked)
+        lines.append(f"> Highest missed index cost (estimated) · {kind} · {cost:,} tokens lost. Review the missed index breakdown.")
+    confirmed = {item["file"] for item in loads if item["via"].endswith("Read")}
+    uncertain = [item["file"] for item in loads if item["via"].endswith("Bash") and item["file"] not in confirmed]
+    if uncertain:
+        lines.append(f"> Router trace · Bash-only references (heuristic) · {len(uncertain)}. Verify {uncertain[0]}.")
+    if tokens.get("warning") and tokens["warning"] != "healthy":
+        lines.append(f"> Token health · {tokens['warning']}. Review session details.")
+    if not breakdown.get("total"):
+        lines.append("> Session-wide token attribution unavailable. Check the breakdown for coverage.")
+    elif len(lines) == 1:
+        lines.append("> Review the token breakdown for cost drivers.")
+    return lines
+
+
 def render(folder, state, project_dir):
     imports, loads, tools = router_trace(state, project_dir)
     tokens = state.get("tokens") or {}
     lines = [
         "# Session Metrics — %s" % (state.get("name") or state.get("title") or "untitled"),
         "",
+        *highlights(state, loads), "",
         "| Field | Value |",
         "| --- | --- |",
         "| Session | `%s` |" % state["session_id"],
@@ -631,6 +662,9 @@ def render(folder, state, project_dir):
     lines += ["- `%s` × %d" % (tool, count) for tool, count in sorted(tools.items())] or ["- none run"]
     lines += typecheck_lines(state)
     lines += breakdown_lines(state)
+    if report:
+        with open(os.path.join(folder, "metrics.html"), "w", encoding="utf-8") as handle:
+            handle.write(report.metrics(lines))
     with open(os.path.join(folder, "metrics.md"), "w") as handle:
         handle.write("\n".join(lines) + "\n")
 
@@ -657,8 +691,9 @@ def breakdown_lines(state):
     """metrics.md section: where the tokens went and what saved tokens (estimates)."""
     breakdown = state.get("breakdown") or {}
     if not breakdown.get("total"):
-        return ["", "## Token breakdown (estimated)", "",
-                "- unavailable (%s)" % (breakdown.get("error") or "not compiled yet")]
+        lines = ["", "## Token breakdown (estimated)", "",
+                 "- unavailable (%s)" % (breakdown.get("error") or "not compiled yet")]
+        return lines + missed_lines(breakdown["missed"]) if breakdown.get("missed") else lines
     total = breakdown["total"]
     lines = ["", "## Token breakdown (estimated)", "",
              "Shares of the total tokens above, across %d model calls. A tool result costs its size × every "
@@ -1734,7 +1769,9 @@ def cmd_open(args):
     if os.path.isfile(os.path.join(folder, "retro.md")):
         retro_html = retro_page.render(os.path.join(folder, "retro.md"), SCRIPT_PATH)
     opener = "open" if sys.platform == "darwin" else "xdg-open"
-    metrics_path = os.path.join(folder, "metrics.md")
+    metrics_path = os.path.join(folder, "metrics.html")
+    if not os.path.isfile(metrics_path):
+        metrics_path = os.path.join(folder, "metrics.md")
     if os.path.isfile(metrics_path):
         subprocess.run([opener, metrics_path])
         print(metrics_path)

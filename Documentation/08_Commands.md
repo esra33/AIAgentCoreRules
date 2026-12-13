@@ -79,3 +79,7 @@ and explicit migration for legacy features. Preserve engineer approval gates.
 
 Lifecycle skills retain engineer approvals while using these validated operations.
 Home and active-feature listings share per-feature JSON state; no central registry is authoritative.
+
+## Report presentation
+
+/pr-review leads with a verdict, scorecard and severity tables. /generate-meta-review produces interactive HTML and a Markdown ticket summary above the detail blocks.

@@ -168,6 +168,13 @@ class SessionsViewTests(FixtureTestCase):
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(json.dumps(base))
 
+    def test_session_badges_escape_labels(self):
+        self.write_session('first', work_type='<tool>', ended_at='today')
+        self.write_session('second', work_type=None)
+        html = sessions_view.render_html(self.root)
+        for label in ('&lt;tool&gt;', '—', 'Ended', 'In progress'):
+            self.assertRegex(html, r'class="dash-pill[^"]*">' + label + '</span>')
+
     def test_lists_sessions_newest_first(self):
         self.write_session('2026-01-01_0900_small_task_aaa', title='First session')
         self.write_session('2026-02-01_0900_small_task_bbb', title='Second session')
@@ -190,6 +197,7 @@ class SessionsViewTests(FixtureTestCase):
                                 return_value=[{'feature': 'FooBar', 'status': 'paused',
                                                'phase_label': 'Implementation', 'next': 'write tests'}]):
             html = sessions_view.render_html(self.root)
+        self.assertIn('class="dash-pill ask">paused</span>', html)
         self.assertIn('data-feature="FooBar"', html)
         self.assertIn('onclick="resumeFeature(this)"', html)
 

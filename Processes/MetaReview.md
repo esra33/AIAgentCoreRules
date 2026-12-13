@@ -70,6 +70,7 @@ steps:
     - "Re-check just before writing the report: the engineer may have committed during the review."
 
   8_report:
+    - "Apply [REPORT]. Use Tools/reporting/report.py page, badge, section and table for the offline report. Link local evidence and SessionAnalysis. Keep P1 problems and next actions in the overview. Expand each figure into contributions, each bar into its session record and each finding into evidence, impact and fix."
     - "Write the report page in the layout below, then publish it."
     - "Every number on the page traces to a file or a command run this session."
 
@@ -93,12 +94,19 @@ sections:
   figures:       "Exactly 4: real sessions (and stubs), total tokens (compiled + est.), retros written, logged vs observed corrections"
   tokens_chart:  "One bar per real session, one scale. Compiled bars solid, estimated bars hatched. Lane and outcome on hover."
   findings:      "From step 5, most costly or most frequent first, each with its kind chip and its evidence line"
-  follow_through:"Table: proposal · source session · status"
+  follow_through: "Table: proposal · source session · status"
   risks_next:    "Uncommitted work and missing retros · the next 3–5 actions"
   sessions:      "Table of every real session: date, title, id8, lane, tokens, turns, retro yes/no"
 ```
 
 ## Ticket format
+
+Start with the verdict and next action, then this priority-ordered table before the existing
+detail blocks. Generate both from the same records and update both on status changes.
+
+| Ticket ID | Priority | One-line title | Status |
+| --- | --- | --- | --- |
+| MR-<YYYYMMDD>-<NN> | **P1** | <short title> | open |
 
 ```markdown
 ### MR-<YYYYMMDD>-<NN> · P<1|2|3> · <short title>

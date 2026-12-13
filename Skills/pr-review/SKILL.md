@@ -102,7 +102,17 @@ calibration:
 
 ## Report
 
-Each finding, grouped by file, ordered by severity:
+Apply [REPORT]. Lead with the verdict and next action, then one compact scorecard
+(**Blocking** N · **Should-fix** N · **Style** N · Clean areas). Order files by worst
+severity and rows within each file by blocking, should-fix, style. Keep blocking issues
+visible. Render one table per file with these columns.
+
+| Severity | File and line | Tag | Issue |
+| --- | --- | --- | --- |
+| **Blocking** | path:line | [RES] | Brief failure |
+
+Follow each table with a native details/summary per location where supported, or a labeled
+list in plain chat. Include evidence, why and ideal_fix. Preserve this finding schema:
 
 ```yaml
 finding:

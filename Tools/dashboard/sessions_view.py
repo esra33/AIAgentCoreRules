@@ -23,7 +23,15 @@ from resume_launch import active_features  # noqa: E402
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import dashboard_projects  # noqa: E402
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'reporting'))
+from report import badge  # noqa: E402
+
 MAX_SESSIONS = 50
+
+
+def status_badge(status):
+    tones = {'paused': 'ask', 'blocked': 'deny', 'active': 'ok', 'ended': 'ok'}
+    return badge(status, tones.get(str(status).lower(), ''))
 
 
 def session_dirs(repo_root):
@@ -68,13 +76,14 @@ def render_html(repo_root):
         rows.append(
             '<tr><td>' + html.escape(session.get('title') or session['folder']) + '</td><td>'
             + html.escape(project_label(session)) + '</td><td>'
-            + html.escape(session.get('lane') or '') + '</td><td>' + html.escape(session.get('work_type') or '')
+            + html.escape(session.get('lane') or '') + '</td><td>' + badge(session.get('work_type'))
+            + '</td><td>' + status_badge('Ended' if session.get('ended_at') else 'In progress')
             + '</td><td>' + html.escape((session.get('started_at') or '')[:16]) + '</td><td>'
             + str(inaccuracies) + '</td><td>' + str(iterations) + '</td></tr>'
         )
     shown_note = f' (showing {len(sessions)} most recent of {len(all_dirs)})' if len(all_dirs) > len(sessions) else ''
     sessions_table = (
-        '<table class="dash-table"><tr><th>Title / folder</th><th>Project</th><th>Lane</th><th>Work type</th>'
+        '<table class="dash-table"><tr><th>Title / folder</th><th>Project</th><th>Lane</th><th>Work type</th><th>Status</th>'
         '<th>Started</th><th>Inaccuracies</th><th>Iterations</th></tr>' + ''.join(rows) + '</table>'
         if rows else '<p>No sessions recorded yet.</p>'
     )
@@ -89,7 +98,7 @@ def render_html(repo_root):
         name = str(feature.get('feature', ''))
         feature_rows.append(
             '<tr><td>' + html.escape(name) + '</td><td>'
-            + html.escape(str(feature.get('status', ''))) + '</td><td>'
+            + status_badge(feature.get('status')) + '</td><td>'
             + html.escape(str(feature.get('phase_label', ''))) + '</td><td>'
             + html.escape(str(feature.get('next', ''))) + '</td><td>'
             + '<button type="button" class="resume-feature" data-feature="' + html.escape(name, quote=True)
