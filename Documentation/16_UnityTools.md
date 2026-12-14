@@ -200,11 +200,15 @@ python3 cslint.py --base develop        # changed lines vs another ref
 
 It flags `var` [EXPLICIT], a `{` at the end of a code line [ALLMAN], a type or member with no
 access modifier [ACCESS], a public non-const field [FIELD], `ServiceLocator.Instance` [DI],
-`Debug.Log*` [LOG], and an `async void` that is not an override or event handler [ASYNC]. It is
-deliberately quiet on initialisers, interface and enum members, static constructors and partial
-methods, and skips auto-generated files. The judgement tags ([SRP] [IFACE] [RES] [SYM], method
-design, host rules) are `/audit`'s. Output is `path:line: [TAG] message`; exit 1 on violations.
-The session's PostToolUse hook runs it on every edited `.cs` file.
+`Debug.Log*` [LOG], an `async void` that is not an override or event handler [ASYNC], and a
+`[Test]`/`[UnityTest]` method building a live `GameObject`/`.AddComponent<` or driving a
+`StartCoroutine(` directly in its own body [LIVETEST]. It is deliberately quiet on initialisers,
+interface and enum members, static constructors and partial methods, and skips auto-generated
+files. [LIVETEST] is deliberately the opposite — a coarse, over-inclusive heuristic that also
+fires on an accepted synchronous-fixture pattern, because it cannot see engine-driven behaviour
+hidden further down the call chain; judge each hit like any other tag. The judgement tags ([SRP]
+[IFACE] [RES] [SYM], method design, host rules) are `/audit`'s. Output is `path:line: [TAG]
+message`; exit 1 on violations. The session's PostToolUse hook runs it on every edited `.cs` file.
 
 ## Orphaned .csproj files
 
