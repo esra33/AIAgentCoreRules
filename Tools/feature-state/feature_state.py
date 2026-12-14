@@ -33,6 +33,15 @@ WORKFLOWS = {
     3: ("1_intake_and_discovery", "2_design_and_planning", "3_implementation", "4_verification_learning"),
 }
 PHASES = set().union(*map(set, WORKFLOWS.values()))
+# Phases where the integration checklist may be written: v1's dedicated integration/verification
+# phases, and v2/v3's implementation phase plus their verification-learning phase (Phase 4's own
+# audit work resolves "unresolved items" the checklist tracks, so it must stay writable there too
+# -- see 2026-12-14 GameProgressSaveSlim retro, Process Gaps finding).
+INTEGRATION_CHECKLIST_PHASES = {
+    1: {"6_integration", "7_verification"},
+    2: {"3_implementation", "4_verification_learning"},
+    3: {"3_implementation", "4_verification_learning"},
+}
 
 
 class StateError(ValueError):
@@ -71,6 +80,13 @@ def validate_state(data):
     for key in ("artifacts", "sessions", "sources_of_truth", "gates", "closed", "tasks", "milestone_reports", "legacy_notes"):
         if not isinstance(data.get(key), list):
             raise StateError(f"{key} must be a list")
+    # sources_of_truth entries are otherwise freeform in practice (kind: file/confluence/miro,
+    # with or without id/title/version -- see real Features/*/state.json examples) -- only the
+    # optional `role` field (which local TDD/GDD/diagram artifact this entry is a publish target
+    # for; Backlog/0013) is validated, so existing heterogeneous entries keep loading unchanged.
+    for source in data["sources_of_truth"]:
+        if isinstance(source, dict) and "role" in source and (not isinstance(source["role"], str) or not source["role"].strip()):
+            raise StateError("sources_of_truth role must be a nonempty string")
     for key in ("checkpoint", "pull_requests", "batches", "step_status", "tdd_sections", "artifact_roles", "phase_reports"):
         if not isinstance(data.get(key), dict):
             raise StateError(f"{key} must be an object")
@@ -334,8 +350,9 @@ def update_state(feature_dir, operation, payload, expected_revision):
                 raise StateError("unsupported checkpoint fields/status")
             state.update(payload)
         elif operation == "integration-checklist":
-            if state["current_phase"] not in {"6_integration", "3_implementation"} or state["status"] not in {"in_progress", "at_gate"}:
-                raise StateError("integration-checklist requires active integration or implementation phase")
+            if (state["current_phase"] not in INTEGRATION_CHECKLIST_PHASES.get(state["workflow_version"], set())
+                    or state["status"] not in {"in_progress", "at_gate"}):
+                raise StateError("integration-checklist requires active integration, implementation, or verification phase")
             if set(payload) != {"items"}:
                 raise StateError("integration-checklist requires only items")
             state["integration_checklist"] = copy.deepcopy(payload["items"])

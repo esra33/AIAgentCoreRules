@@ -32,6 +32,13 @@ resolved from the reports root, not a stored path). The doc-review preview rende
 key it finds set — see [[12_DocReview]]'s fixed-tabs list and [[ChangeClassification]]'s
 "Diagram types and naming" for what the four diagram roles each show.
 
+`sources_of_truth` entries are otherwise freeform in practice (`kind: confluence`/`miro`/`file`,
+with or without `id`/`title`/`version` — real features mix all three shapes). The only validated
+field is an optional `role`, one of `artifact_roles`' known keys above: it names which local
+TDD/GDD/diagram artifact that entry is the Confluence/Miro publish target for, for the Republish
+button's spawned agent session (Backlog/0013, [[12_DocReview]]) to use as a hint — it does not
+replace the agent's own judgment about parent/child pages or Miro frames.
+
 Task objects contain an `id` such as `T1`, a `status` of `todo`, `partial`, or `done`, and optional title/assignee/description fields. Artifact paths cannot be absolute or escape the feature folder. Complete features cannot be reopened or mutated.
 
 Commands accept a JSON payload file:
@@ -87,10 +94,12 @@ Each item has a unique nonempty string `id`, nonempty string `title`, `status` o
 
 Read it with `get <feature-directory> --section integration_checklist`. Replace only this
 list through `integration-checklist <feature-directory> --payload <file> --revision <N>`
-using an exact object `{"items": [...]}`. This operation is restricted to active Phase 6
-(`in_progress` or `at_gate`); stale revisions and invalid items leave state and generated
-Progress unchanged. Reconcile before retrying. The agent updates the checklist as the
-engineer walks through items; preview progression is read-only. Gate 6 still requires
+using an exact object `{"items": [...]}`. This operation is restricted to the feature's own
+implementation/integration phase and its final verification phase (`in_progress` or `at_gate`
+status), per `INTEGRATION_CHECKLIST_PHASES` in `feature_state.py`; stale revisions and invalid
+items leave state and generated Progress unchanged. Reconcile before retrying. The agent
+updates the checklist as the engineer walks through items; preview progression is read-only.
+Gate 6 still requires
 explicit engineer approval. Checklist history survives gate transitions. Missing historical
 checklists display “Checklist not recorded”; never infer prior outcomes. Generated Progress
 includes the ordered checklist and notes; do not edit it directly.

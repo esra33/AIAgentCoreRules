@@ -59,6 +59,28 @@ async function resumeFeature(button) {
   }
 }
 
+async function republishFeature(button) {
+  const feature = button.dataset.feature;
+  const note = button.parentNode.querySelector(".copied");
+  note.textContent = "Starting…";
+  try {
+    const res = await fetch("/api/republish", {
+      method: "POST", headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({feature: feature}),
+    });
+    let data;
+    try {
+      data = await res.json();
+    } catch (parseErr) {
+      note.textContent = "Unexpected response (status " + res.status + "). Is the server up to date?";
+      return;
+    }
+    note.textContent = res.ok ? "Opened a new terminal." : "Failed: " + (data.error || "unknown error");
+  } catch (err) {
+    note.textContent = "Server not reachable at this origin.";
+  }
+}
+
 async function resumeTask(button) {
   const feature = button.dataset.feature;
   const taskId = button.dataset.taskId;
@@ -193,6 +215,32 @@ def resume_feature(repo_root, feature_name, dry_run=False):
     feature = features[feature_name]
     agent, model = resolve_launch(repo_root, {}, feature.get("model"))
     command = build_command(agent, model, "/resume-work %s" % feature_name)
+    run = spawn_terminal(str(repo_root), command, dry_run=dry_run)
+    return {"agent": agent, "model": model, "command": command, "run": run}
+
+
+def republish_feature(repo_root, feature_name, dry_run=False):
+    """Spawns a terminal running ExternalDocPass's Publish pass for one feature's TDD/GDD/
+    diagrams. Returns {agent, model, command, run}.
+
+    Uses detect_agent() directly rather than resolve_launch(): this is an unattended, one-shot
+    publish action (Backlog/0013), so the model must stay pinned to this project's cheap default
+    regardless of the engineer's saved launch_config default_model or the current session's own
+    model -- Haiku for Claude, no --model flag (Codex's own default, i.e. "Luna") for Codex.
+    resolve_launch()'s config["default_model"] or phase_model precedence is for an interactive
+    resume the engineer is about to drive; it does not apply here."""
+    features = {f["feature"]: f for f in active_features(repo_root)}
+    if feature_name not in features:
+        raise ValueError("unknown feature %r" % feature_name)
+    agent, model = detect_agent(repo_root, {})
+    prompt = (
+        "Run Processes/ExternalDocPass.md's Publish pass for the feature %r: republish its "
+        "current local TDD, GDD, and diagrams to the Confluence/Miro targets already recorded "
+        "in its sources_of_truth, or publish a first version for any not yet tracked there. "
+        "Update sources_of_truth with the resulting page/board ids and versions when done, "
+        "then exit. Do not make any other changes." % feature_name
+    )
+    command = build_command(agent, model, prompt)
     run = spawn_terminal(str(repo_root), command, dry_run=dry_run)
     return {"agent": agent, "model": model, "command": command, "run": run}
 

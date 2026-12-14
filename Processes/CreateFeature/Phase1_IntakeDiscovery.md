@@ -21,7 +21,9 @@ before starting Step 4.
 <!-- progress: parallel -->
 
 Check the GDD's source and revision, intended behavior, owning systems, constraints, and
-acceptance criteria. Return the provisional scope, ambiguities, and decisions that need
+acceptance criteria — read the GDD document itself, not a prior report's summary of it. List
+every discrete, numbered requirement (for example a GDD section ID) so each can be checked
+against a task later. Return the provisional scope, ambiguities, and decisions that need
 engineer confirmation.
 
 ## Step 2 — Inspect affected systems
@@ -49,8 +51,8 @@ unresolved design questions with owners and the decisions they affect.
 
 Record the confirmed source in checkpoint context and register a local GDD as `gdd` when
 available. Write `<Feature>_IntakeDiscovery.md` with the confirmed source, scope, reconciled
-evidence, findings, representative input coverage, and open questions. Register it with
-`phase-report` for `1_intake_and_discovery`.
+evidence, findings, representative input coverage, the GDD's requirement list by ID, and open
+questions. Register it with `phase-report` for `1_intake_and_discovery`.
 
 ## Step 5 — Build the feature use-case list
 <!-- progress: after-previous -->

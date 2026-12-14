@@ -18,7 +18,9 @@ Optional sections are `approved` or `not_applicable` with a matching nonblank
 records the engineer's approval of the evidence.
 
 Section decisions remain visible after gates. The integration checklist is updated during
-`3_implementation` in v2 and v3 and during `6_integration` in v1.
+`3_implementation` or `4_verification_learning` in v2 and v3, and during `6_integration` or
+`7_verification` in v1 — it stays writable through the feature's final verification phase too,
+since that phase's own audit work resolves items left open during implementation.
 
 `feature_state.py`'s `WORKFLOWS[2]` and `WORKFLOWS[3]` entries are identical for phases 3-4
 (`3_implementation`, `4_verification_learning`); only phases 1-2 are renumbered/merged between
@@ -96,7 +98,7 @@ either one was the root cause of two Corrections in the 2026-11-18 retro that ad
 | `gates` | `gate` | progress_view.py, resume-work, `render_progress` | `gate_confirmed_by`/`phase_completed` are per-record fields, not top-level keys. |
 | `closed` | `close`/`reopen`; `migrate` | `render_progress`; reopen-feature re-parses that generated text | |
 | `tasks` | `task` | progress_view.py (`task_table_approved`, task states) | `tasks[].table_approved` is set via `task`; read by progress_view.py and resume-work's Task Table Proposal resume rule. |
-| `artifact_roles` | `artifact`; `migrate` (filename-convention defaults) | resume-work (reload a persisted per-task artifact by role); project_server.py tabs | Any new per-task artifact needs a role here or resume-work re-derives it from the TDD instead of reusing the file. |
+| `artifact_roles` | `artifact`; `migrate` (filename-convention defaults) | resume-work (reload a persisted per-task artifact by role); project_server.py tabs | Any new per-task artifact needs a role here or resume-work re-derives it from the TDD instead of reusing the file. Also the home for Phase 4's own intermediate outputs (`drift_report`, `review_learning` — see Phase4_VerificationLearning.md) and for any historical per-phase report a migration left unreachable under an old workflow's phase name (register it here under a `legacy_<old_phase>_report`-style role instead of forcing it back into `phase_reports`, which is scoped to the feature's current workflow version). |
 | `phase_reports` | `phase-report` | `gate` (v3 all phases, v1/v2 phases ≥2); project_server.py tabs | Not read by progress_view.py's Progress tab. |
 | `milestone_reports` | `milestone-report` | project_server.py tabs | Ad hoc, e.g. a V-stage summary. |
 | `integration_checklist` | `integration-checklist` (Phase 6 only) | progress_view.py Phase 6 card | Restricted to active Phase 6. |
@@ -111,10 +113,12 @@ Each item has a unique nonempty string `id`, nonempty string `title`, `status` o
 
 Read it with `get <feature-directory> --section integration_checklist`. Replace only this
 list through `integration-checklist <feature-directory> --payload <file> --revision <N>`
-using an exact object `{"items": [...]}`. This operation is restricted to active Phase 6
-(`in_progress` or `at_gate`); stale revisions and invalid items leave state and generated
-Progress unchanged. Reconcile before retrying. The agent updates the checklist as the
-engineer walks through items; preview progression is read-only. Gate 6 still requires
+using an exact object `{"items": [...]}`. This operation is restricted to the feature's own
+implementation/integration phase and its final verification phase (`in_progress` or `at_gate`
+status), per `INTEGRATION_CHECKLIST_PHASES` in `feature_state.py`; stale revisions and invalid
+items leave state and generated Progress unchanged. Reconcile before retrying. The agent
+updates the checklist as the engineer walks through items; preview progression is read-only.
+Gate 6 still requires
 explicit engineer approval. Checklist history survives gate transitions. Missing historical
 checklists display “Checklist not recorded”; never infer prior outcomes. Generated Progress
 includes the ordered checklist and notes; do not edit it directly.
