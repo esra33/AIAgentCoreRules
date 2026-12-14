@@ -19,7 +19,7 @@ class ProjectConfigTests(unittest.TestCase):
         self.root = Path(self.tmp.name).resolve()
         self.file = self.root / config.CONFIG_NAME
         self.args = argparse.Namespace(dry_run=False, defaults=False, features_dir=None, design_documents_dir=None,
-                                       doc_drift_dir=None, documentation_root=None)
+                                       doc_drift_dir=None, documentation_root=None, publishable=None)
 
     def save(self, **paths):
         value = {'schema_version': 1, 'paths': dict(config.DEFAULT_PATHS, **paths), 'custom': {'keep': True}}
@@ -32,7 +32,7 @@ class ProjectConfigTests(unittest.TestCase):
             value = config.prepare_install(self.args, self.root)
         config.write_install(value, self.root, False, [])
         self.assertEqual(json.loads(self.file.read_text()), {'schema_version': 1, 'paths': dict(
-            config.DEFAULT_PATHS, documentation_roots=config.DEFAULT_DOCUMENTATION_ROOTS)})
+            config.DEFAULT_PATHS, documentation_roots=config.DEFAULT_DOCUMENTATION_ROOTS), 'publishable': True})
 
     def test_config_precedence_and_relative_overrides(self):
         self.save(features='Assets/Documentation/Features')
@@ -115,7 +115,7 @@ class ProjectConfigTests(unittest.TestCase):
         result = subprocess.CompletedProcess([], 0, str(chosen) + '\n', '')
         with mock.patch.object(config.sys, 'platform', 'darwin'), mock.patch.object(config.subprocess, 'run', return_value=result):
             self.assertEqual(config.pick_directory(self.root, 'features'), 'Assets/Documentation')
-        with mock.patch.object(config.sys.stdin, 'isatty', return_value=True), mock.patch('builtins.input', side_effect=['2', '1', '1']), mock.patch.object(config, 'pick_directory', return_value='Assets/Documentation'):
+        with mock.patch.object(config.sys.stdin, 'isatty', return_value=True), mock.patch('builtins.input', side_effect=['2', '1', '1', 'y']), mock.patch.object(config, 'pick_directory', return_value='Assets/Documentation'):
             value = config.prepare_install(self.args, self.root)
         self.assertEqual(value['paths']['features'], 'Assets/Documentation')
         self.assertEqual(value['paths']['design_documents'], config.DEFAULT_PATHS['design_documents'])
@@ -158,6 +158,59 @@ class ProjectConfigTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(result.stdout.strip(), str(worktree / 'WorktreeFeatures'))
         self.assertEqual(json.loads(self.file.read_text())['paths']['features'], 'MainFeatures')
+
+    def test_publishable_defaults_true_when_absent(self):
+        self.assertTrue(config.is_publishable(self.root))
+        self.save()
+        self.assertTrue(config.is_publishable(self.root))
+
+    def test_publishable_false_is_honored(self):
+        value = self.save()
+        value['publishable'] = False
+        self.file.write_text(json.dumps(value))
+        self.assertFalse(config.is_publishable(self.root))
+
+    def test_publishable_must_be_a_boolean(self):
+        value = self.save()
+        value['publishable'] = 'yes'
+        self.file.write_text(json.dumps(value))
+        with self.assertRaisesRegex(RuntimeError, 'publishable'):
+            config.load_config(self.root)
+
+    def test_new_install_without_tty_defaults_publishable_true(self):
+        with mock.patch.object(config.sys.stdin, 'isatty', return_value=False):
+            value = config.prepare_install(self.args, self.root)
+        self.assertTrue(value['publishable'])
+        config.write_install(value, self.root, False, [])
+        self.assertTrue(json.loads(self.file.read_text())['publishable'])
+
+    def test_new_install_cli_flag_sets_publishable_non_interactively(self):
+        # Supply every documentation-target flag explicitly so only the publishable prompt
+        # would fire if the CLI flag were ignored -- the AssertionError proves it was not.
+        self.args.features_dir, self.args.design_documents_dir, self.args.doc_drift_dir = config.DEFAULT_PATHS['features'], config.DEFAULT_PATHS['design_documents'], config.DEFAULT_PATHS['doc_drift']
+        self.args.publishable = 'no'
+        with mock.patch.object(config.sys.stdin, 'isatty', return_value=True), mock.patch('builtins.input', side_effect=AssertionError('must not prompt')):
+            value = config.prepare_install(self.args, self.root)
+        self.assertFalse(value['publishable'])
+
+    def test_new_install_interactive_prompt_sets_publishable(self):
+        # One "1" (keep default) per documentation-target prompt (features, design_documents,
+        # doc_drift), then the publishable prompt itself.
+        with mock.patch.object(config.sys.stdin, 'isatty', return_value=True), mock.patch('builtins.input', side_effect=['1', '1', '1', 'n']):
+            value = config.prepare_install(self.args, self.root)
+        self.assertFalse(value['publishable'])
+
+    def test_existing_config_conflicting_publishable_flag_rejected(self):
+        self.save()
+        self.args.publishable = 'no'
+        with self.assertRaisesRegex(RuntimeError, 'already defines publishable'):
+            config.prepare_install(self.args, self.root)
+
+    def test_existing_config_matching_publishable_flag_does_not_raise(self):
+        self.save()
+        self.args.publishable = 'yes'
+        with mock.patch('builtins.input', side_effect=AssertionError('must not prompt')):
+            self.assertIsNone(config.prepare_install(self.args, self.root))
 
 
 if __name__ == '__main__':

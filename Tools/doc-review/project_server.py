@@ -205,7 +205,8 @@ class ProjectHandler(view.ReviewRequestHandler):
                 self._send_json({'project': str(self.project), 'pid': os.getpid()})
             elif self.path == '/':
                 republish_action = ''
-                if self.directory and (self.directory / 'state.json').is_file():
+                if (self.directory and (self.directory / 'state.json').is_file()
+                        and project_config.is_publishable(self.project)):
                     republish_action = (
                         '<button type="button" class="republish-feature" data-feature="'
                         + html.escape(self.directory.name, quote=True)
@@ -290,6 +291,9 @@ class ProjectHandler(view.ReviewRequestHandler):
     def _handle_republish(self):
         body = self._read_json_body()
         if body is None:
+            return
+        if not project_config.is_publishable(self.project):
+            self._send_json({'error': 'this project is not configured as publishable (ai-agent-core.json)'}, status=400)
             return
         try:
             result = resume_launch.republish_feature(self.project, body.get('feature'))
