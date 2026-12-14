@@ -78,6 +78,18 @@ async_rules:
 
 ---
 
+## Live Components in Unit Tests
+
+```yaml
+live_component_rule:
+  risk: "A [Test]/[UnityTest] method that builds a live GameObject/MonoBehaviour/ScriptableObject and then exercises engine-driven behaviour through it — a coroutine, an Update-loop continuation, an IFuture-style async chain — needs the game actually running to behave correctly. Inside a plain unit test (no frame pump), that behaviour silently does not run as written, and the test can pass while testing nothing."
+  mechanically_flagged: "`new GameObject(`, `.AddComponent<`, `StartCoroutine(` inside a [Test]/[UnityTest] method's own body ([LIVETEST], cslint.py) — a coarse, necessarily over-inclusive heuristic: the actual engine-driven call can be hidden anywhere down the call chain (e.g. an IFuture continuation several calls deep), so the mechanical check cannot tell a safe synchronous fixture from a real risk on its own."
+  accepted_exception: "Building a live component purely to call its own synchronous methods or read its fields — nothing coroutine- or Update-dependent anywhere in the path — is fine and common (it's the only way to get a MonoBehaviour instance at all). Say so when cslint flags it, same as any other tag; report-only, not a hard ban."
+  instead: "When the test genuinely needs engine-driven behaviour to run, use the project's real-gameplay integration-test mechanism (Edit Mode → real gameplay → PASS/FAIL) instead of faking it inside a unit test. Check the host project's testing-setup rule file for the concrete mechanism and its model file before building a new one."
+```
+
+---
+
 ## Naming
 
 ```yaml
