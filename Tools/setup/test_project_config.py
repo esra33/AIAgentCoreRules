@@ -200,17 +200,51 @@ class ProjectConfigTests(unittest.TestCase):
             value = config.prepare_install(self.args, self.root)
         self.assertFalse(value['publishable'])
 
+    def save_with_publishable(self, publishable):
+        value = self.save()
+        value['publishable'] = publishable
+        self.file.write_text(json.dumps(value))
+        return value
+
     def test_existing_config_conflicting_publishable_flag_rejected(self):
-        self.save()
+        self.save_with_publishable(True)
         self.args.publishable = 'no'
         with self.assertRaisesRegex(RuntimeError, 'already defines publishable'):
             config.prepare_install(self.args, self.root)
 
     def test_existing_config_matching_publishable_flag_does_not_raise(self):
-        self.save()
+        self.save_with_publishable(True)
         self.args.publishable = 'yes'
         with mock.patch('builtins.input', side_effect=AssertionError('must not prompt')):
             self.assertIsNone(config.prepare_install(self.args, self.root))
+
+    def test_existing_config_predating_publishable_is_not_silently_locked_to_default(self):
+        # A config written before "publishable" existed (e.g. TripleMatch3D's real
+        # ai-agent-core.json) never recorded a real choice -- re-running install is its only
+        # install-time touchpoint, so it must still be asked/settable, not treated as if
+        # "already defines publishable" the way an explicit paths.* override would be.
+        before = self.save()
+        self.assertNotIn('publishable', before)
+        self.args.publishable = 'no'
+        value = config.prepare_install(self.args, self.root)
+        self.assertEqual(value, {'patch_publishable': False})
+        config.write_install(value, self.root, False, [])
+        written = json.loads(self.file.read_text())
+        self.assertFalse(written['publishable'])
+        self.assertEqual(written['paths'], before['paths'])
+        self.assertEqual(written['custom'], before['custom'])
+
+    def test_existing_config_predating_publishable_prompts_interactively(self):
+        self.save()
+        with mock.patch.object(config.sys.stdin, 'isatty', return_value=True), mock.patch('builtins.input', side_effect=['n']):
+            value = config.prepare_install(self.args, self.root)
+        self.assertEqual(value, {'patch_publishable': False})
+
+    def test_existing_config_predating_publishable_defaults_silently_without_tty_or_flag(self):
+        before = self.save()
+        with mock.patch.object(config.sys.stdin, 'isatty', return_value=False):
+            self.assertIsNone(config.prepare_install(self.args, self.root))
+        self.assertEqual(json.loads(self.file.read_text()), before)
 
 
 if __name__ == '__main__':
