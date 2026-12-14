@@ -19,6 +19,10 @@
       },
       "additionalProperties": true
     },
+    "publishable": {
+      "type": "boolean",
+      "description": "Whether this project publishes its TDD/GDD/diagrams externally (Confluence/Miro) via Processes/ExternalDocPass.md. Absent means true (existing installs keep working). false disables the doc-review preview's Republish button (Backlog/0013) -- set by Tools/setup/install.py's install-time prompt, or by hand for a project with no external doc-publishing setup."
+    },
     "systems": {
       "type": "object",
       "description": "Optional. Controls Tools/setup/validate_system_index.py's session-start cross-check of system (.asmdef) boundaries against the host SystemIndex.md. Absent entirely means: enabled, conventional SystemIndex.md location, whole-project scan.",

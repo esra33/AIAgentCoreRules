@@ -270,6 +270,29 @@ class ProjectPreviewTests(unittest.TestCase):
         # only the button markup itself is conditional on a selected, migrated feature.
         self.assertNotIn('onclick="republishFeature(this)"', home_page)
 
+    def test_republish_button_and_route_disabled_when_project_is_not_publishable(self):
+        (self.project / 'ai-agent-core.json').write_text(json.dumps({
+            'schema_version': 1, 'paths': {'features': 'Assets/GitIgnoreAssets/Features',
+                                            'design_documents': 'Assets/GitIgnoreAssets/DesignDocuments'},
+            'publishable': False,
+        }))
+        server = _bind_server(functools.partial(project_server.ProjectHandler, features_root=self.root, project=self.project, doc_drift_root=self.doc_drift_root), None)
+        self.addCleanup(server.server_close)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        self.addCleanup(server.shutdown)
+        url = f'http://127.0.0.1:{server.server_address[1]}/'
+        with urlopen(url + '?feature=Alpha') as response:
+            page = response.read().decode()
+        self.assertNotIn('onclick="republishFeature(this)"', page)
+        with mock.patch.object(project_server.resume_launch, 'republish_feature') as republish:
+            request = Request(f'http://127.0.0.1:{server.server_address[1]}/api/republish',
+                               data=json.dumps({'feature': 'Alpha'}).encode(),
+                               headers={'Content-Type': 'application/json'})
+            with self.assertRaises(HTTPError) as caught:
+                urlopen(request)
+            self.assertEqual(caught.exception.code, 400)
+        republish.assert_not_called()
+
     def test_batch_route_validates_fresh_pr_and_rejects_duplicate_or_stale_launch(self):
         directory = self.root / 'Alpha'
         state = project_server.feature_state.load_state(directory)
