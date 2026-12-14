@@ -3,6 +3,7 @@ session, uncompiled sessions) built from self-made session folders, plus the ser
 
     python3 -m unittest discover -s Tools/doc-review/tests -p 'test_*.py'
 """
+import datetime
 import json
 import os
 import shutil
@@ -209,6 +210,47 @@ class TestFeatureScope(PerfViewTestCase):
     def in_feature(self, progress):
         model = perf_view.build_model(self.root, progress_path=progress)
         return model, sorted(s["id"] for s in model["sessions"] if s["in_feature"])
+
+    def test_recorded_codex_usage_and_breakdown_coverage(self):
+        progress = self.write_progress("sessions: []\n")
+        self.write_session("claude", "aaaaaaaa", "", feature="Other", breakdown=breakdown(500, 50),
+                           tokens={"available": True, "total_tokens": 400, "turns": 2})
+        before = self.in_feature(progress)[0]["overview"]
+        self.write_session("codex", "bbbbbbbb", "", feature="Demo", agent="codex",
+                           compiled_at="2026-10-02", tokens={"available": True, "total_tokens": 175, "turns": 2},
+                           breakdown={"error": "Detailed cost attribution and comparison are not yet supported for Codex"})
+        self.write_session("pending", "cccccccc", "", feature="Demo")
+        self.write_session("failed", "dddddddd", "", tokens={"available": False, "reason": "report failed"})
+        model, ids = self.in_feature(progress)
+        rows = {row["folder"]: row for row in model["sessions"]}
+        self.assertTrue(rows["codex"]["compiled"])
+        self.assertFalse(rows["codex"]["has_breakdown"])
+        self.assertFalse(rows["codex"]["error"])
+        self.assertFalse(rows["pending"]["compiled"])
+        self.assertEqual("report failed", rows["failed"]["usage_error"])
+        self.assertEqual({"total": 175, "turns": 2, "per_turn": 87.5}, rows["codex"]["usage"])
+        self.assertEqual(dict(rows["codex"]["usage"], sessions=1), model["feature_overview"]["usage"])
+        self.assertEqual(575, model["overview"]["usage"]["total"])
+        for key in ("categories", "mean", "total", "compiled"):
+            self.assertEqual(before[key], model["overview"][key])
+
+    def test_codex_windows_are_project_wide(self):
+        now = datetime.datetime(2024, 1, 10, 8)
+        rollout = self.root / "rollout.jsonl"
+        with rollout.open("w") as out:
+            for seconds, total in [(28801, 30), (28800, 50), (18001, 60), (18000, 90),
+                                   (3601, 100), (3600, 175), (1, 175)]:
+                stamp = now - datetime.timedelta(seconds=seconds)
+                print(json.dumps({"timestamp": stamp.astimezone().isoformat(), "type": "event_msg",
+                                  "payload": {"type": "token_count", "info": {
+                                      "total_token_usage": {"total_tokens": total}}}}), file=out)
+        self.write_session("codex", "aaaaaaaa", "", feature="Demo", transcript_path=str(rollout))
+        progress = self.write_progress("sessions: []\n")
+        for feature in ("Demo", "Other"):
+            progress.write_text(progress.read_text().replace("Demo", feature))
+            model = perf_view.build_model(self.root, now.timestamp(), progress)
+            windows = model["current"]["burn"]["windows"]
+            self.assertEqual([75, 115, 145], [w["tokens"] for w in windows])
 
     def test_no_progress_file_means_no_feature(self):
         self.write_feature_sessions()

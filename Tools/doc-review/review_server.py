@@ -791,7 +791,7 @@ PERF_SCRIPT = """
   function perfBellCurve(points) {
     // Session totals span orders of magnitude, so the normal curve is fitted to log10(tokens)
     // (a log-normal fit) and drawn on a log axis; on a linear axis most of its area sits below zero.
-    if (points.length < 2) return '<div class="empty">Need two compiled sessions for a distribution.</div>';
+    if (points.length < 2) return '<div class="empty">Need two sessions with breakdowns for a distribution.</div>';
     const logs = points.map((p) => Math.log10(p.total));
     const mu = logs.reduce((a, b) => a + b, 0) / logs.length;
     const sigma = Math.sqrt(logs.reduce((a, b) => a + (b - mu) * (b - mu), 0) / logs.length) || 0.1;
@@ -844,10 +844,12 @@ PERF_SCRIPT = """
     return parts.join("");
   }
 
-  function perfUsage(usage) {
+  function perfUsage(usage, summary = false) {
     const value = (n) => n == null ? 'Unavailable' : Number(n).toLocaleString(undefined, {maximumFractionDigits: 1});
-    return '<div class="perf-tiles">' + [['Total tokens (recorded)', usage.total], ['Turns', usage.turns],
-      ['Average tokens / turn', usage.per_turn]].map(([label, n]) =>
+    const tiles = [['Turns', usage.turns],
+      ['Average tokens / turn', usage.per_turn]];
+    if (!summary || usage.total == null) tiles.unshift(['Total tokens (recorded)', usage.total]);
+    return '<div class="perf-tiles">' + tiles.map(([label, n]) =>
       '<div class="perf-tile"><div class="label">' + label + '</div><div class="value">' + value(n) + '</div></div>').join('') + '</div>';
   }
 
@@ -900,17 +902,20 @@ PERF_SCRIPT = """
       + (session.active ? '<span class="perf-pill active">active</span>' : '')
       + (session.lane ? '<span class="perf-pill">' + escapeHtml(session.lane) + '</span>' : '')
       + perfContextPill(session)
-      + '<span class="total">' + (session.usage.total != null ? perfCompact(session.usage.total) : session.compiled ? perfCompact(session.total) : '–') + '</span></summary>'];
+      + '<span class="total">' + (session.usage.total != null ? session.usage.total.toLocaleString() + ' recorded' : session.has_breakdown ? 'Est. ' + perfCompact(session.total) : '–') + '</span></summary>'];
     parts.push(perfContextGrid(session));
-    parts.push(perfUsage(session.usage));
-    if (!session.compiled) {
-      parts.push('<div class="empty">Token breakdown not compiled' + (session.error ? ': ' + escapeHtml(session.error) : ' yet') + '.</div>');
+    parts.push(perfUsage(session.usage, true));
+    if (session.usage_error) parts.push('<div class="empty">' + escapeHtml(session.usage_error) + '</div>');
+    if (!session.has_breakdown) {
+      const status = session.error ? 'Breakdown failed: ' + session.error
+        : session.compiled || session.usage_error ? 'Detailed breakdown unavailable' : 'Compilation pending';
+      parts.push('<div class="empty">' + escapeHtml(status) + '</div>');
     } else {
       parts.push('<div class="meta">' + session.calls + ' model calls &middot; standardized operations '
         + perfPercent(session.total ? session.standardized / session.total : 0) + ' &middot; compiled '
         + escapeHtml((session.compiled_at || "").slice(0, 16).replace("T", " ")) + ' &middot; ' + escapeHtml(session.folder) + '</div>');
       parts.push(perfStack(session.categories, colors));
-      if (session.context_window) parts.push('<div class="meta">Estimated usage by category</div>');
+      parts.push('<div class="meta">Estimated usage by category</div>');
       parts.push(perfCategoryTable(session.categories, colors, false));
       const d = session.doc_review;
       if (d && (d.count || d.miro_confluence.count)) {
@@ -996,21 +1001,23 @@ PERF_SCRIPT = """
       const sessions = scope === "feature" ? model.sessions.filter((s) => s.in_feature) : model.sessions;
       const colors = perfColors(model);
       const tile = (label, value) => '<div class="perf-tile"><div class="label">' + label + '</div><div class="value">' + value + '</div></div>';
-      const parts = ['<h1>Session performance</h1><div class="meta">Estimated tokens per session (the retrospective\\'s breakdown) &middot; '
+      const parts = ['<h1>Session performance</h1><div class="meta">Recorded usage and estimated breakdowns &middot; '
         + escapeHtml(model.root) + '</div>'
         + (model.feature ? perfScopeToggle(model, scope)
           + '<div class="meta">Feature sessions: tagged with set --feature, or listed under sessions: in the Progress file.</div>' : '')
         + perfContextWarning(model) + perfCurrent(model.current, tile),
-        '<h2>Sessions overview</h2><div class="perf-tiles">' + tile("Sessions", o.compiled + (o.sessions > o.compiled ? ' <span class="meta">/ ' + o.sessions + '</span>' : ''))
+        '<h2>Recorded usage (' + o.usage.sessions + ' of ' + o.sessions + ' sessions)</h2>' + perfUsage(o.usage),
+        '<h2>Estimated breakdown (' + o.compiled + ' of ' + o.sessions + ' sessions)</h2>',
+        o.compiled ? '<div class="perf-tiles">'
           + tile("Total tokens", perfCompact(o.total)) + tile("Average / session", perfCompact(o.mean))
           + tile("Median", perfCompact(o.median)) + tile("Std deviation", perfCompact(o.stdev))
           + tile("Context warning at", model.context_warning && model.context_warning.threshold != null
             ? perfCompact(model.context_warning.threshold) + ' <span class="meta">/ call</span>' : '–')
-          + tile("Standardized", perfPercent(o.total ? o.standardized / o.total : 0)) + '</div>',
+          + tile("Standardized", perfPercent(o.total ? o.standardized / o.total : 0)) + '</div>' +
         '<h2>Distribution of session totals</h2><div class="perf-curve">' + perfBellCurve(o.totals)
-          + '<div class="note">Bars: sessions per bin. Curve: normal fit to log10(tokens). Band: ±1σ. Dots: one per session.</div></div>',
-        '<h2>Tokens by category, ' + (scope === "feature" ? 'feature' : 'all') + ' sessions</h2>' + perfStack(o.categories, colors) + perfCategoryTable(o.categories, colors, true),
-        perfDocReview(o.doc_review, tile),
+          + '<div class="note">Bars: sessions per bin. Curve: normal fit to log10(tokens). Band: ±1σ. Dots: one per session.</div></div>' +
+        '<h2>Tokens by category, ' + (scope === "feature" ? 'feature' : 'all') + ' sessions</h2>' + perfStack(o.categories, colors) + perfCategoryTable(o.categories, colors, true) +
+        perfDocReview(o.doc_review, tile) : '<div class="empty">No breakdowns available</div>',
         '<h2>Sessions, newest first</h2>'];
       if (o.sessions > o.compiled) {
         parts.push('<div class="meta">' + (o.sessions - o.compiled) + ' session(s) without a compiled breakdown are listed but left out of the estimated breakdown statistics.</div>');

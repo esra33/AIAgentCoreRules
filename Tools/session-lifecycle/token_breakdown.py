@@ -151,6 +151,7 @@ def read_calls(path):
 def timed_calls(path):
     """[(epoch seconds, tokens)] one per model call, tokens = context + output as in read_calls;
     the call's time is its first content block's timestamp. Calls without a timestamp are skipped."""
+    previous_total = None
     calls, index = [], {}
     try:
         handle = open(path, errors="replace")
@@ -161,6 +162,26 @@ def timed_calls(path):
             try:
                 entry = json.loads(line)
             except ValueError:
+                continue
+            if entry.get("type") == "event_msg":
+                payload = entry.get("payload") or {}
+                if payload.get("type") != "token_count":
+                    continue
+                info = payload.get("info") or {}
+                total = (info.get("total_token_usage") or {}).get("total_tokens")
+                if type(total) is not int or total < 0:
+                    continue
+                # Advance even without a timestamp. Only a known last call can
+                # be attributed from the opening snapshot of a resumed rollout.
+                delta = ((info.get("last_token_usage") or {}).get("total_tokens")
+                         if previous_total is None else total - previous_total)
+                previous_total = total
+                if type(delta) is int and 0 < delta <= total:
+                    try:
+                        stamp = datetime.datetime.fromisoformat(entry.get("timestamp", "").replace("Z", "+00:00")).timestamp()
+                    except (AttributeError, ValueError):
+                        continue
+                    calls.append((stamp, delta))
                 continue
             message = entry.get("message") or {}
             usage = message.get("usage")

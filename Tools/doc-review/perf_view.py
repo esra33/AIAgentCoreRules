@@ -5,7 +5,7 @@ Stdlib only. Reads the session folders session_lifecycle.py writes under the rep
   - <folder>/session.json   title, lane, started/ended, and "breakdown" -- the same estimated
                             token-by-category numbers the retrospective charts (token_breakdown.py)
 
-A session without a compiled breakdown is listed but kept out of the overview statistics. The
+A session without a compiled breakdown is listed but included in recorded usage when available. The
 active session's breakdown is as fresh as its last compile (the Stop hook recompiles after replies).
 
 Served from a feature folder (one with <Name>_Progress.md), the model also scopes to that feature:
@@ -221,6 +221,12 @@ def _session(state_path: Path, now: float) -> Optional[Dict]:
         return None
     breakdown = state.get("breakdown") or {}
     total = breakdown.get("total") or 0
+    tokens_report = state.get("tokens") or {}
+    usage = _usage(tokens_report)
+    error = breakdown.get("error") or ""
+    if error == "Detailed cost attribution and comparison are not yet supported for Codex":
+        error = ""
+    compiled = bool(total or state.get("compiled_at") or usage["total"] is not None)
     categories = []
     for name, tokens in (breakdown.get("categories") or {}).items():
         categories.append({"name": name, "tokens": tokens, "share": tokens / total if total else 0.0})
@@ -242,9 +248,11 @@ def _session(state_path: Path, now: float) -> Optional[Dict]:
         # Only an active session's gauge is current; a finished one's last call is no longer "now".
         "context_window": token_breakdown.context_window_usage(model, breakdown.get("last_context") or 0)
             if active and model else None,
-        "usage": _usage(state.get("tokens") or {}),
-        "compiled": bool(total),
-        "error": breakdown.get("error") or "",
+        "usage": usage,
+        "usage_error": tokens_report.get("reason") or "",
+        "compiled": compiled,
+        "has_breakdown": bool(total),
+        "error": error,
         "total": total,
         "calls": breakdown.get("calls") or 0,
         "standardized": breakdown.get("standardized") or 0,
@@ -280,7 +288,7 @@ def _timestamp(iso_text: str) -> float:
 
 
 def _overview(sessions: List[Dict]) -> Dict:
-    compiled = [session for session in sessions if session["compiled"]]
+    compiled = [session for session in sessions if session["has_breakdown"]]
     totals = [session["total"] for session in compiled]
     category_names: List[str] = []
     for session in compiled:

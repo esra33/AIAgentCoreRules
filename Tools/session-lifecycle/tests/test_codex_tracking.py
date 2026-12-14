@@ -117,6 +117,14 @@ class CodexTrackingTests(unittest.TestCase):
                          [("MetaRouter.md", "main · Bash"), ("CoreTags.md", "main · Bash")])
         self.assertEqual(list(codex_transcript.batched_cat_commands('computedPaths' + mapping)), [])
 
+    def test_timed_calls_skip_unknown_balance_and_repeats(self):
+        with self.rollout.open("a") as handle:
+            for total in (100, 175, 175):
+                print(json.dumps({"type": "event_msg", "timestamp": "1970-01-01T00:00:01Z",
+                                  "payload": {"type": "token_count", "info": {
+                                      "total_token_usage": {"total_tokens": total}}}}), file=handle)
+        self.assertEqual([(1, 75)], lifecycle.token_breakdown.timed_calls(self.rollout))
+
     def test_end_to_end_set_note_compile_and_claude_regression(self):
         with self.rollout.open("a") as handle:
             for total in (100, 100, 175, 175):
