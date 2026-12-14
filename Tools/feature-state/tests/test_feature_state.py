@@ -204,6 +204,41 @@ class FeatureStateTests(unittest.TestCase):
         (self.directory / "state.json").write_text(json.dumps(raw))
         self.assertEqual(load_state(self.directory)["milestone_reports"], [])
 
+    def test_sources_of_truth_role_must_be_a_nonempty_string(self):
+        create_state(self.directory)
+        for bad_role in (3, "", "   "):
+            raw = json.loads((self.directory / "state.json").read_text())
+            raw["sources_of_truth"] = [{"kind": "confluence", "id": "1", "title": "TDD",
+                                        "version": 1, "role": bad_role}]
+            (self.directory / "state.json").write_text(json.dumps(raw))
+            with self.assertRaises(StateError):
+                load_state(self.directory)
+
+    def test_sources_of_truth_role_accepted_via_checkpoint(self):
+        create_state(self.directory)
+        state = update_state(self.directory, "checkpoint", {"sources_of_truth": [
+            {"kind": "confluence", "id": "1", "title": "TDD", "version": 1, "role": "tdd"},
+            {"kind": "miro", "id": "uX==", "title": "TDD", "role": "concrete_class_diagram"},
+        ]}, load_state(self.directory)["revision"])
+        self.assertEqual(state["sources_of_truth"][0]["role"], "tdd")
+
+    def test_sources_of_truth_tolerates_real_world_heterogeneous_entries(self):
+        # Reproduces shapes actually seen in production Features/*/state.json: a bare-string
+        # legacy entry (migration tolerance), a `kind: file` local-reference entry with no
+        # id/title/version, and a `miro` entry with no version. None carry the new `role` field,
+        # and all must still load without raising -- the role check must not tighten the
+        # existing, intentionally freeform shape of entries that omit it.
+        create_state(self.directory)
+        raw = json.loads((self.directory / "state.json").read_text())
+        raw["sources_of_truth"] = [
+            "https://example.com",
+            {"kind": "file", "path": "~/Desktop/Notes.md", "note": "decision thread"},
+            {"kind": "miro", "id": "uXjVEUPQR-Q=", "title": "[TDD] Example",
+             "frames": ["Components (123)", "Request Flow (124)"]},
+        ]
+        (self.directory / "state.json").write_text(json.dumps(raw))
+        self.assertEqual(load_state(self.directory)["sources_of_truth"], raw["sources_of_truth"])
+
     def legacy(self, extra=""):
         source = self.directory / "Feature_Progress.md"
         text = '''# Feature

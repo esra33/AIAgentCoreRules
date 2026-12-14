@@ -104,6 +104,48 @@ class ResumeFeatureTests(FixtureTestCase):
             resume_launch.resume_feature(self.repo_root, "FooBar", dry_run=True)
 
 
+class RepublishFeatureTests(FixtureTestCase):
+    def patch_features(self, features):
+        patcher = mock.patch.object(resume_launch, "active_features", return_value=features)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def test_pins_haiku_for_claude_regardless_of_feature_model_or_saved_config(self):
+        self.patch_features([{"feature": "FooBar", "model": "sonnet"}])
+        with mock.patch.object(resume_launch.launch_config, "read",
+                                return_value={"agent_source": "claude", "default_model": "opus"}):
+            result = resume_launch.republish_feature(self.repo_root, "FooBar", dry_run=True)
+        self.assertEqual(result["agent"], "claude")
+        self.assertEqual(result["model"], "haiku")
+        self.assertEqual(result["command"][:3], ["claude", "--model", "haiku"])
+        self.assertIn("FooBar", result["command"][-1])
+        self.assertTrue(result["run"].startswith("bash "))
+
+    def test_pins_no_model_flag_for_codex_regardless_of_saved_config(self):
+        (self.repo_root / "AGENTS.md").write_text("x")
+        self.patch_features([{"feature": "FooBar"}])
+        with mock.patch.object(resume_launch.launch_config, "read",
+                                return_value={"agent_source": "codex", "default_model": "luna-pro"}):
+            result = resume_launch.republish_feature(self.repo_root, "FooBar", dry_run=True)
+        self.assertEqual(result["agent"], "codex")
+        self.assertIsNone(result["model"])
+        self.assertEqual(result["command"][0], "codex")
+        self.assertNotIn("--model", result["command"])
+
+    def test_rejects_unknown_feature(self):
+        self.patch_features([{"feature": "Other"}])
+        with self.assertRaises(ValueError):
+            resume_launch.republish_feature(self.repo_root, "FooBar", dry_run=True)
+
+    def test_prompt_names_external_doc_pass_feature_and_sources_of_truth(self):
+        self.patch_features([{"feature": "FooBar"}])
+        result = resume_launch.republish_feature(self.repo_root, "FooBar", dry_run=True)
+        prompt = result["command"][-1]
+        self.assertIn("ExternalDocPass.md", prompt)
+        self.assertIn("FooBar", prompt)
+        self.assertIn("sources_of_truth", prompt)
+
+
 class BatchLaunchTests(FixtureTestCase):
     def test_implement_uses_configured_provider_and_reconciles_prior_merge(self):
         for provider, skill in (("codex", "$resume-work"), ("claude", "/resume-work")):

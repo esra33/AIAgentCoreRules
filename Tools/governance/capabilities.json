@@ -472,6 +472,13 @@
       "human_judgment": "which project/feature's state this request-scoped preview should render, and whether an action triggered through it (comment reply, PR note, agent launch) is authorized."
     },
     {
+      "id": "doc-review.republish",
+      "type": "tool-script",
+      "path": "Tools/doc-review/project_server.py",
+      "kind": "explicit-write",
+      "human_judgment": "whether the feature's current local TDD/GDD/diagrams are ready to publish as the authoritative external Confluence page or Miro board (same judgment as external-doc-pass-process, now triggered by the preview server's Republish button instead of a prose request). This route runs inside a long-running HTTP server process, outside policy_hook.py's Bash-only enforcement scope (GovernancePolicy.md Scope section) -- the only safeguard is ExternalDocPass.md's own Publish-pass checklist, run inside the agent session this button spawns, not an automated ask/deny gate."
+    },
+    {
       "id": "doc-review.review_server",
       "type": "tool-script",
       "path": "Tools/doc-review/review_server.py",

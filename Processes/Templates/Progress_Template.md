@@ -17,8 +17,12 @@ updated_at:     ""                  # ISO timestamp of the last write
 artifacts:      []                  # files in this folder the next phase needs, e.g. [FeatureName]_TDD.md
 sessions:       []                  # session folder names that worked on this feature — Phase 8 reads these
 sources_of_truth: []                # documents edited outside this folder, with the version last read, e.g.
-                                    #   - {kind: confluence, id: "4787830785", title: "<Feature> TDD", version: 14}
+                                    #   - {kind: confluence, id: "4787830785", title: "<Feature> TDD", role: tdd, version: 14}
+                                    #   - {kind: miro, id: "uXjVEUPQR-Q=", title: "<Feature> TDD", role: concrete_class_diagram}
                                     # version recorded at publish / explicit read; /resume-work does not fetch it (local-first)
+                                    # role (optional): which artifact_roles key (tdd, gdd, a diagram role) this entry
+                                    # is the Republish button's publish target for -- a hint for the spawned agent
+                                    # session, not a strict lookup key; everything else here stays freeform
 pull_requests:                      # Phase 4: PR numbers per TDD V-phase; the doc-review Progress tab shows their comments, e.g.
                                     #   V0: [9923, 9930]
 batches:                            # Phase 4: per task id, written by /publish-batch; batch <merged + 1> of <len(plan)> is current, e.g.

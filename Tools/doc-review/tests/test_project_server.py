@@ -227,6 +227,49 @@ class ProjectPreviewTests(unittest.TestCase):
                 urlopen(request)
             self.assertEqual(caught.exception.code, 400)
 
+    def test_republish_route_delegates_to_resume_launch(self):
+        server = _bind_server(functools.partial(project_server.ProjectHandler, features_root=self.root, project=self.project, doc_drift_root=self.doc_drift_root), None)
+        self.addCleanup(server.server_close)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        self.addCleanup(server.shutdown)
+        url = f'http://127.0.0.1:{server.server_address[1]}/api/republish'
+        fake_result = {"agent": "claude", "model": "haiku", "command": ["claude"], "run": "bash x"}
+        with mock.patch.object(project_server.resume_launch, 'republish_feature', return_value=fake_result) as republish:
+            request = Request(url, data=json.dumps({'feature': 'Alpha'}).encode(),
+                               headers={'Content-Type': 'application/json'})
+            with urlopen(request) as response:
+                self.assertEqual(json.load(response)['result'], fake_result)
+        republish.assert_called_once_with(self.project, 'Alpha')
+
+    def test_republish_route_reports_unknown_feature_as_400(self):
+        server = _bind_server(functools.partial(project_server.ProjectHandler, features_root=self.root, project=self.project, doc_drift_root=self.doc_drift_root), None)
+        self.addCleanup(server.server_close)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        self.addCleanup(server.shutdown)
+        url = f'http://127.0.0.1:{server.server_address[1]}/api/republish'
+        with mock.patch.object(project_server.resume_launch, 'republish_feature', side_effect=ValueError('unknown feature')):
+            request = Request(url, data=json.dumps({'feature': 'Nope'}).encode(),
+                               headers={'Content-Type': 'application/json'})
+            with self.assertRaises(HTTPError) as caught:
+                urlopen(request)
+            self.assertEqual(caught.exception.code, 400)
+
+    def test_republish_button_shown_only_for_a_selected_migrated_feature(self):
+        server = _bind_server(functools.partial(project_server.ProjectHandler, features_root=self.root, project=self.project, doc_drift_root=self.doc_drift_root), None)
+        self.addCleanup(server.server_close)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        self.addCleanup(server.shutdown)
+        url = f'http://127.0.0.1:{server.server_address[1]}/'
+        with urlopen(url + '?feature=Alpha') as response:
+            page = response.read().decode()
+        self.assertIn('data-feature="Alpha"', page)
+        self.assertIn('onclick="republishFeature(this)"', page)
+        with urlopen(url) as response:
+            home_page = response.read().decode()
+        # The republishFeature() JS helper is always injected via extra_head (RESUME_SCRIPT);
+        # only the button markup itself is conditional on a selected, migrated feature.
+        self.assertNotIn('onclick="republishFeature(this)"', home_page)
+
     def test_batch_route_validates_fresh_pr_and_rejects_duplicate_or_stale_launch(self):
         directory = self.root / 'Alpha'
         state = project_server.feature_state.load_state(directory)

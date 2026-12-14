@@ -32,6 +32,13 @@ resolved from the reports root, not a stored path). The doc-review preview rende
 key it finds set — see [[12_DocReview]]'s fixed-tabs list and [[ChangeClassification]]'s
 "Diagram types and naming" for what the four diagram roles each show.
 
+`sources_of_truth` entries are otherwise freeform in practice (`kind: confluence`/`miro`/`file`,
+with or without `id`/`title`/`version` — real features mix all three shapes). The only validated
+field is an optional `role`, one of `artifact_roles`' known keys above: it names which local
+TDD/GDD/diagram artifact that entry is the Confluence/Miro publish target for, for the Republish
+button's spawned agent session (Backlog/0013, [[12_DocReview]]) to use as a hint — it does not
+replace the agent's own judgment about parent/child pages or Miro frames.
+
 Task objects contain an `id` such as `T1`, a `status` of `todo`, `partial`, or `done`, and optional title/assignee/description fields. Artifact paths cannot be absolute or escape the feature folder. Complete features cannot be reopened or mutated.
 
 Commands accept a JSON payload file:

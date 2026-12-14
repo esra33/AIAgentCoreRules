@@ -71,6 +71,13 @@ def validate_state(data):
     for key in ("artifacts", "sessions", "sources_of_truth", "gates", "closed", "tasks", "milestone_reports", "legacy_notes"):
         if not isinstance(data.get(key), list):
             raise StateError(f"{key} must be a list")
+    # sources_of_truth entries are otherwise freeform in practice (kind: file/confluence/miro,
+    # with or without id/title/version -- see real Features/*/state.json examples) -- only the
+    # optional `role` field (which local TDD/GDD/diagram artifact this entry is a publish target
+    # for; Backlog/0013) is validated, so existing heterogeneous entries keep loading unchanged.
+    for source in data["sources_of_truth"]:
+        if isinstance(source, dict) and "role" in source and (not isinstance(source["role"], str) or not source["role"].strip()):
+            raise StateError("sources_of_truth role must be a nonempty string")
     for key in ("checkpoint", "pull_requests", "batches", "step_status", "tdd_sections", "artifact_roles", "phase_reports"):
         if not isinstance(data.get(key), dict):
             raise StateError(f"{key} must be an object")
