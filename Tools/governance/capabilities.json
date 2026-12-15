@@ -308,7 +308,7 @@
       "type": "tool-script",
       "path": "Tools/dashboard/agent_launch.py",
       "kind": "explicit-write",
-      "human_judgment": "whether launching a new terminal running the project's coding agent against this specific retro proposal (or all pending ones) is warranted right now."
+      "human_judgment": "whether launching a new terminal running the project's coding agent against this specific retro proposal (or all pending ones) is warranted right now; the compile-meta-retro action spans every registered project's open proposals in a single pass -- a materially larger blast radius than one session's proposals -- so there the gate reads as 'is it warranted to let a single pass touch every open proposal across every project right now,' not just one session's."
     },
     {
       "id": "dashboard.backlog_view",

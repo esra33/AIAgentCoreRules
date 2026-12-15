@@ -20,6 +20,7 @@ from resume_launch import (  # noqa: E402
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import dashboard_projects  # noqa: E402
+import sessions_view  # noqa: E402
 
 FOLDER_RE = re.compile(r'^[A-Za-z0-9_-]+$')
 
@@ -128,3 +129,131 @@ def compliment_backlog(repo_root, item):
     command = build_command(agent, model, prompt)
     spawn_terminal(str(repo_root), command)
     return {"agent": agent, "model": model}
+
+
+def open_proposals_all(repo_root):
+    """[{n, file, change, why, status, detail, folder, folder_name, project}] for every currently
+    pending proposal across every retro.md under every root dashboard_projects.known_roots()
+    returns -- no sessions_view.MAX_SESSIONS cap, unlike retros_view.retro_rows()'s table (that
+    cap exists only to keep the Retros *table* short; a compile pass must not silently miss an
+    open proposal in session 51). sessions_view.session_dirs() is already unsliced -- every caller
+    applies [:MAX_SESSIONS] itself -- so it is reused directly rather than re-walking
+    dashboard_projects.known_roots() a second time.
+
+    `folder` is the session's *absolute* path, not just its name: session_lifecycle.py's
+    retro_folder() accepts `--folder <any os.path.isdir() path>` and uses it verbatim, bypassing
+    its own single-project reports_root() lookup -- the only way a session spawned in one project
+    can mark a retro that belongs to a different registered project."""
+    items = []
+    for path in sessions_view.session_dirs(repo_root):
+        retro_path = path / 'retro.md'
+        if not retro_path.is_file():
+            continue
+        try:
+            text = retro_path.read_text(errors="replace")
+        except OSError:
+            continue
+        session = sessions_view.load_session(path) or {}
+        project = sessions_view.project_label(session)
+        for item in retro_page.statuses(text):
+            if item["status"] == "pending":
+                items.append(dict(item, folder=str(path), folder_name=path.name, project=project))
+    return items
+
+
+def compile_meta_retro_prompt(script_path, items):
+    """The compile job's prompt: one line per open proposal (with its mark command), then the
+    consolidate/dedupe/conflict/delegate instructions. Points at retro_page.py's proposal format
+    directly -- a narrower, push-button sibling to /generate-meta-review's full periodic,
+    engineer-run session-cost audit (Processes/MetaReview.md); the two must stay distinct, so this
+    never re-invokes that process or writes to its output files."""
+    rows = []
+    for item in items:
+        mark = retro_page.mark_command(script_path, item["folder"], item["n"], "applied")
+        rows.append(
+            "- %s · %s · #%d · %s — %s (why: %s)\n  Mark applied: %s"
+            % (item["project"], item["folder_name"], item["n"], item["file"], item["change"],
+               item["why"], mark)
+        )
+    listing = "\n".join(rows)
+    return (
+        "Compile every currently open retro proposal across every registered project into one "
+        "consolidated meta-retro report. This is a push-button, proposal-only pass -- distinct "
+        "from /generate-meta-review's periodic, engineer-run session-cost audit "
+        "(Processes/MetaReview.md); do not re-invoke that process or write to its output files.\n\n"
+        "Open proposals (project · session folder · # · file — change (why)), "
+        "each with the command that marks it applied once resolved:\n%s\n\n"
+        "Do the following:\n"
+        "1. Group the proposals, merge near-duplicates (the same change proposed in different "
+        "sessions) into one entry, and flag -- rather than silently resolve -- any two proposals "
+        "that make contradictory changes to the same file or rule.\n"
+        "2. Write the consolidated report to "
+        "GitIgnoreReports/MetaReviews/<YYYY-MM-DD>_MetaRetroCompile.md (a filename distinct from "
+        "/generate-meta-review's own <date>_MetaReview.html/_Tickets.md, so the two are never "
+        "confused).\n"
+        "3. For every surviving, non-conflicting proposal, delegate the actual implementation to "
+        "its own subagent call (the Agent tool, one per proposal or small independent batch) "
+        "rather than implementing it yourself in this session.\n"
+        "4. After each subagent finishes, mark that proposal's source retro.md applied with its "
+        "command above (a duplicate proposal spanning two retros gets marked in both, each noting "
+        "the other).\n"
+        "5. Leave a flagged-conflict proposal pending, with a note on it explaining the conflict, "
+        "instead of guessing which side to keep.\n\n"
+        "This orchestrating session is pinned to a cheap model on purpose, but that does not make "
+        "the delegated implementation work cheap -- do not under-provision the subagents' own "
+        "models just because this session is cheap." % listing
+    )
+
+
+def compile_meta_retro(repo_root, dry_run=False):
+    """Launch the configured agent to compile every currently open retro proposal across every
+    registered project into one consolidated report, delegating each surviving proposal to its own
+    subagent. Returns {agent, model, count, run}.
+
+    Model pinned via detect_agent() directly, not resolve_launch() -- same reason
+    resume_launch.republish_feature() pins Haiku/Luna (Backlog/0013): this is an unattended,
+    one-shot action, so the engineer's saved launch_config default or current session model must
+    not leak into a pass that spans every registered project's open work."""
+    items = open_proposals_all(repo_root)
+    if not items:
+        raise ValueError("No open retro proposals across any registered project.")
+    agent, model = detect_agent(repo_root, {})
+    script_path = str(Path(repo_root) / 'Tools' / 'session-lifecycle' / 'session_lifecycle.py')
+    prompt = compile_meta_retro_prompt(script_path, items)
+    command = build_command(agent, model, prompt)
+    run = spawn_terminal(str(repo_root), command, dry_run=dry_run)
+    return {"agent": agent, "model": model, "count": len(items), "run": run}
+
+
+# Injected via build_page()'s extra_head by dashboard_server.py, next to RESUME_SCRIPT/
+# REFRESH_SCRIPT above -- same reason: retros_view.render_html()'s returned string is inserted via
+# innerHTML, where an embedded <script> would not run, so the handler has to be a real page-level
+# script instead.
+COMPILE_META_RETRO_SCRIPT = """<script>
+async function compileMetaRetro(button) {
+  const note = button.parentNode.querySelector(".copied");
+  button.disabled = true;
+  note.textContent = "Starting…";
+  try {
+    const res = await fetch("/api/compile-meta-retro", {method: "POST", headers: {"Content-Type": "application/json"}});
+    let data;
+    try {
+      data = await res.json();
+    } catch (parseErr) {
+      note.textContent = "Unexpected response (status " + res.status + "). Is the server up to date?";
+      button.disabled = false;
+      return;
+    }
+    if (!res.ok) {
+      note.textContent = "Failed: " + (data.error || "unknown error");
+      button.disabled = false;
+      return;
+    }
+    const count = data.result.count;
+    note.textContent = "Opened a new terminal (" + count + " open proposal" + (count === 1 ? "" : "s") + ").";
+  } catch (err) {
+    note.textContent = "Server not reachable at this origin.";
+    button.disabled = false;
+  }
+}
+</script>"""
