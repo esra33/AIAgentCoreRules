@@ -50,10 +50,17 @@ def retro_rows(repo_root):
     return rows
 
 
+COMPILE_BUTTON = (
+    '<p><button type="button" onclick="compileMetaRetro(this)">Compile meta retro</button> '
+    '<span class="copied" aria-live="polite"></span></p>'
+)
+
+
 def render_html(repo_root):
     rows = retro_rows(repo_root)
     if not rows:
-        return '<div class="dash-section"><h2>Retros</h2><p>No retros recorded yet.</p></div>'
+        return ('<div class="dash-section"><h2>Retros</h2>' + COMPILE_BUTTON
+                 + '<p>No retros recorded yet.</p></div>')
 
     table_rows = []
     for index, row in enumerate(rows):
@@ -73,7 +80,7 @@ def render_html(repo_root):
     panel = '<aside class="retro-panel"><iframe id="retro-frame" title="Retro" src="/retro?folder=%s"></iframe></aside>' \
         % html.escape(rows[0]["folder"], quote=True)
     return (
-        '<div class="dash-section retro-wrap"><h2>Retros (%d)</h2>'
+        '<div class="dash-section retro-wrap"><h2>Retros (%d)</h2>%s'
         '<div class="retro-cols"><div class="retro-list-wrap">%s</div>%s</div></div>'
-        % (len(rows), table, panel)
+        % (len(rows), COMPILE_BUTTON, table, panel)
     )

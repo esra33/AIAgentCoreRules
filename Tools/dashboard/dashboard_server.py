@@ -111,6 +111,7 @@ class DashboardHandler(view.ReviewRequestHandler):
                 self._send_html(view.build_page(
                     self._doc_paths, live=True, tabs=self.dashboard_tabs,
                     extra_head=graph_view.head_extra() + agent_launch.RESUME_SCRIPT + dashboard_projects.REFRESH_SCRIPT
+                    + agent_launch.COMPILE_META_RETRO_SCRIPT
                     + '<script defer src="/static/launch_config.js"></script>',
                     extra_header_actions=CONFIG_DIALOG,
                 ))
@@ -201,6 +202,9 @@ class DashboardHandler(view.ReviewRequestHandler):
         if self.path == '/api/implement-backlog':
             self._handle_implement_backlog()
             return
+        if self.path == '/api/compile-meta-retro':
+            self._handle_compile_meta_retro()
+            return
         if self.path == '/api/create-backlog-item':
             self._handle_create_backlog_item()
             return
@@ -274,6 +278,16 @@ class DashboardHandler(view.ReviewRequestHandler):
                 result = agent_launch.implement_proposal(self.repo_root, folder, int(number))
                 self._send_json({'results': [dict(result, n=number)]})
         except (ValueError, TypeError, RuntimeError) as error:
+            self._send_json({'error': str(error)}, status=400)
+
+    def _handle_compile_meta_retro(self):
+        host = f"127.0.0.1:{self.server.server_address[1]}"
+        if self.headers.get("Host") != host or self.headers.get("Origin") != f"http://{host}":
+            self._send_json({"error": "Launch from the dashboard page."}, status=403)
+            return
+        try:
+            self._send_json({'result': agent_launch.compile_meta_retro(self.repo_root)})
+        except (ValueError, RuntimeError, OSError) as error:
             self._send_json({'error': str(error)}, status=400)
 
     def _handle_resume_feature(self):

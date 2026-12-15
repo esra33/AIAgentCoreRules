@@ -83,6 +83,15 @@ class RenderHtmlTests(FixtureTestCase):
         html = retros_view.render_html(self.root)
         self.assertIn("No retros recorded yet", html)
 
+    def test_compile_meta_retro_button_present_without_retros(self):
+        html = retros_view.render_html(self.root)
+        self.assertIn('onclick="compileMetaRetro(this)"', html)
+
+    def test_compile_meta_retro_button_present_with_retros(self):
+        self.write_session('2026-01-01_0000_large-task_b', 'Pending session', PENDING_RETRO)
+        html = retros_view.render_html(self.root)
+        self.assertIn('onclick="compileMetaRetro(this)"', html)
+
     def test_pending_shows_yellow_pill_and_link(self):
         self.write_session('2026-01-01_0000_large-task_b', 'Pending session', PENDING_RETRO)
         html = retros_view.render_html(self.root)

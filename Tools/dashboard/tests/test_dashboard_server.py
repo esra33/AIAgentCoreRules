@@ -13,6 +13,7 @@ import threading
 import unittest
 from pathlib import Path
 from unittest import mock
+from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
 TOOL_DIR = Path(__file__).resolve().parents[1]
@@ -97,6 +98,64 @@ class DashboardDriftTests(unittest.TestCase):
         prompt = spawn.call_args.args[1][-1]
         self.assertIn("Documentation/doc.md", prompt)
         self.assertNotIn("--project", prompt)
+
+
+class CompileMetaRetroRouteTests(unittest.TestCase):
+    def setUp(self):
+        self.repo = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.repo, ignore_errors=True)
+        self.config_dir = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.config_dir, ignore_errors=True)
+        patcher = mock.patch.dict('os.environ', {'DASHBOARD_CONFIG_DIR': str(self.config_dir)})
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def write_retro(self, folder):
+        session_dir = self.repo / 'GitIgnoreReports' / 'Sessions' / folder
+        session_dir.mkdir(parents=True, exist_ok=True)
+        (session_dir / 'session.json').write_text(json.dumps({"project_dir": str(self.repo)}))
+        (session_dir / 'retro.md').write_text(
+            "# Retro\n\n## Proposed changes\n| # | File | Change | Why |\n| 1 | a.py | tweak | because |\n")
+
+    def start_server(self):
+        server = dashboard_server.view._bind_server(
+            functools.partial(dashboard_server.DashboardHandler, repo_root=self.repo), None)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+        return f"http://127.0.0.1:{server.server_address[1]}"
+
+    def request(self, origin):
+        return Request(origin + "/api/compile-meta-retro", data=b"",
+                        headers={"Origin": origin, "Content-Type": "application/json"})
+
+    def test_rejects_a_request_without_the_dashboard_origin(self):
+        self.write_retro("2026-01-01_0000_large-task_a")
+        origin = self.start_server()
+        request = Request(origin + "/api/compile-meta-retro", data=b"")
+        with self.assertRaises(HTTPError) as error:
+            urlopen(request)
+        self.assertEqual(error.exception.code, 403)
+        error.exception.close()
+
+    def test_spawns_a_terminal_and_reports_the_open_count(self):
+        self.write_retro("2026-01-01_0000_large-task_a")
+        origin = self.start_server()
+        with mock.patch.object(dashboard_server.agent_launch, "spawn_terminal", return_value="bash x") as spawn:
+            with urlopen(self.request(origin)) as response:
+                result = json.load(response)["result"]
+        self.assertEqual(result["run"], "bash x")
+        self.assertEqual(result["count"], 1)
+        prompt = spawn.call_args.args[1][-1]
+        self.assertIn("a.py", prompt)
+        self.assertIn("MetaRetroCompile.md", prompt)
+
+    def test_no_open_proposals_is_a_400(self):
+        origin = self.start_server()
+        with self.assertRaises(HTTPError) as error:
+            urlopen(self.request(origin))
+        self.assertEqual(error.exception.code, 400)
+        error.exception.close()
 
 
 if __name__ == "__main__":
