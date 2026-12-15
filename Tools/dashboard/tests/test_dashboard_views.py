@@ -352,6 +352,50 @@ class BacklogViewTests(FixtureTestCase):
         self.assertNotIn('id="implement-backlog"', html)
         self.assertNotIn('id="remove-backlog"', html)
 
+    def test_render_html_includes_effort_and_lane_columns_and_row_data_attributes(self):
+        self.write_item('0001_idea.md', status='Open')
+        html = backlog_view.render_html(self.root)
+        self.assertIn('>Small</td>', html)
+        self.assertIn('>small_task</td>', html)
+        self.assertIn('data-title="Idea"', html)
+        self.assertIn('data-priority="High"', html)
+        self.assertIn('data-effort="Small"', html)
+        self.assertIn('data-lane="small_task"', html)
+        self.assertIn('data-status="open"', html)
+
+    def test_render_html_marks_closed_items_with_data_status_closed(self):
+        self.write_item('0001_idea.md', status='Skipped')
+        html = backlog_view.render_html(self.root)
+        self.assertIn('data-status="closed"', html)
+
+    def test_render_html_includes_filter_toolbar(self):
+        self.write_item('0001_idea.md')
+        html = backlog_view.render_html(self.root)
+        self.assertIn('data-table-toolbar="backlog"', html)
+        self.assertIn('data-filter-text="title"', html)
+        self.assertIn('data-filter-field="priority"', html)
+        self.assertIn('data-filter-field="effort"', html)
+        self.assertIn('data-filter-field="lane"', html)
+        self.assertIn('data-filter-field="status"', html)
+        self.assertIn('data-table-reset="backlog"', html)
+
+    def test_render_html_marks_table_and_sortable_rank_ordered_headers(self):
+        self.write_item('0001_idea.md')
+        html = backlog_view.render_html(self.root)
+        self.assertIn('data-table="backlog"', html)
+        self.assertIn('data-sort-key="title"', html)
+        self.assertIn('data-sort-key="priority" data-sort-order="High,Medium,Low"', html)
+        self.assertIn('data-sort-key="effort" data-sort-order="Small,Medium,Large"', html)
+        self.assertIn('data-sort-key="lane"', html)
+        self.assertIn('data-sort-key="status"', html)
+
+    def test_render_html_count_header_carries_label_and_total_for_js(self):
+        self.write_item('0001_idea.md')
+        self.write_item('0002_another.md')
+        html = backlog_view.render_html(self.root)
+        self.assertIn('data-table-count="backlog" data-count-label="Backlog"', html)
+        self.assertIn('Backlog (2)', html)
+
 
 class ToolsViewTests(FixtureTestCase):
     def setUp(self):

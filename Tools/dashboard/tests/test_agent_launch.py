@@ -106,7 +106,7 @@ class ImplementProposalTests(FixtureTestCase):
     def test_implement_all_only_touches_pending_and_uses_saved_model(self):
         from launch_config import save
 
-        save({"agent_source": "codex", "default_model": "my-model"})
+        save({"agent_source": "codex", "default_model": "my-model", "smallest_model": None, "frontier_model": None})
         self.write_session("2026-01-01_0000_large-task_abc", {"agent": "claude", "project_dir": str(self.repo_root)})
         results = agent_launch.implement_all(self.repo_root, "2026-01-01_0000_large-task_abc", dry_run=True)
         self.assertEqual([r["n"] for r in results], [1])
@@ -161,7 +161,7 @@ class CompileMetaRetroTests(FixtureTestCase):
     def test_dry_run_pins_the_cheap_model_regardless_of_saved_config(self):
         from launch_config import save
 
-        save({"agent_source": "codex", "default_model": "my-model"})
+        save({"agent_source": "codex", "default_model": "my-model", "smallest_model": None, "frontier_model": None})
         self.write_session("2026-01-01_0000_large-task_a", {"agent": "claude", "project_dir": str(self.repo_root)})
         result = agent_launch.compile_meta_retro(self.repo_root, dry_run=True)
         # detect_agent() (not resolve_launch()) decides here: the repo has no CLAUDE.md/AGENTS.md

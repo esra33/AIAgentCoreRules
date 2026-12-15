@@ -113,6 +113,15 @@
 #launch-config label[hidden] { display: none; }
 #launch-config select, #launch-config input { display: block; width: 100%; box-sizing: border-box; }
 
+/* Backlog tab's filter/sort toolbar (backlog_view.py's _toolbar_html, wired by review_ui.js's
+   generic initSortableFilterableTable). Reuses .rg-toolbar/.rg-search/.rg-panel-toggle as-is --
+   they carry no graph-specific behavior, only generic layout/field styling. */
+.dash-toolbar { margin: 10px 0; flex-wrap: wrap; }
+.dash-select { background: #181b22; border: 1px solid #333944; color: #e4e6eb; border-radius: 6px; padding: 5px 8px; font-size: 13px; }
+.dash-sort { background: transparent; border: 0; color: inherit; font: inherit; cursor: pointer; padding: 0; text-align: left; width: 100%; }
+.dash-table th[aria-sort="ascending"] .dash-sort::after { content: ' \25B2'; }
+.dash-table th[aria-sort="descending"] .dash-sort::after { content: ' \25BC'; }
+
 #open-backlog-add { margin: 0 0 10px; }
 #backlog-add {
   color: CanvasText;

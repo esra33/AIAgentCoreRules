@@ -64,6 +64,10 @@ CONFIG_DIALOG = """
     </label>
     <label>Default Model <select name="default_model"></select></label>
     <label hidden>Custom model ID <input name="custom_model" maxlength="128"></label>
+    <label>Smallest Model <select name="smallest_model"></select></label>
+    <label hidden>Custom smallest model ID <input name="custom_smallest_model" maxlength="128"></label>
+    <label>Frontier Model <select name="frontier_model"></select></label>
+    <label hidden>Custom frontier model ID <input name="custom_frontier_model" maxlength="128"></label>
     <p role="status"></p>
     <button type="button" data-close>Cancel</button>
     <button type="submit">Save</button>
@@ -154,7 +158,10 @@ class DashboardHandler(view.ReviewRequestHandler):
         self._send_html(Path(out_path).read_text())
 
     def _get_config(self):
-        response = {"model_choices": launch_config.MODEL_CHOICES}
+        response = {
+            "model_choices": launch_config.MODEL_CHOICES,
+            "most_advanced_model": launch_config.MOST_ADVANCED_MODEL,
+        }
         try:
             response["config"] = launch_config.read()
         except ValueError:

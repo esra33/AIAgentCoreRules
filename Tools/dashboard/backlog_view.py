@@ -154,6 +154,34 @@ ADD_DIALOG = """
 """
 
 
+def _sort_header(label, key, rank_order=None):
+    """A <th> whose text is a data-sort-key button, picked up by review_ui.js's generic
+    initSortableFilterableTable() -- rank_order (e.g. PRIORITIES) makes that column sort by
+    High/Medium/Low rather than alphabetically; omitted it falls back to a plain string sort."""
+    order_attr = f' data-sort-order="{",".join(rank_order)}"' if rank_order else ''
+    return f'<th><button type="button" class="dash-sort" data-sort-key="{key}"{order_attr}>{label}</button></th>'
+
+
+def _toolbar_html():
+    """Text + per-column filters over the table's own row data-* attributes, and a Reset button
+    -- also read generically by initSortableFilterableTable() via data-table-toolbar/
+    data-filter-text/data-filter-field/data-table-reset, with no backlog-specific JS of its own."""
+    priority_options = ''.join(f'<option value="{p}">{p}</option>' for p in PRIORITIES)
+    effort_options = ''.join(f'<option value="{e}">{e}</option>' for e in EFFORTS)
+    lane_options = ''.join(f'<option value="{lane}">{lane}</option>' for lane in LANES)
+    return (
+        '<div class="dash-toolbar rg-toolbar" data-table-toolbar="backlog">'
+        '<input type="search" class="rg-search" data-filter-text="title" placeholder="Filter by title...">'
+        f'<select class="dash-select" data-filter-field="priority"><option value="">All priorities</option>{priority_options}</select>'
+        f'<select class="dash-select" data-filter-field="effort"><option value="">All efforts</option>{effort_options}</select>'
+        f'<select class="dash-select" data-filter-field="lane"><option value="">All lanes</option>{lane_options}</select>'
+        '<select class="dash-select" data-filter-field="status"><option value="">All statuses</option>'
+        '<option value="open">Open</option><option value="closed">Closed</option></select>'
+        '<button type="button" class="rg-panel-toggle" data-table-reset="backlog">Reset</button>'
+        '</div>'
+    )
+
+
 def render_html(repo_root):
     rows = []
     first_url = None
@@ -168,21 +196,36 @@ def render_html(repo_root):
             first_url = url
         title = html.escape(item['title'])
         priority = html.escape(item['metadata'].get('Priority', ''))
+        effort = html.escape(item['metadata'].get('Effort', ''))
+        lane = html.escape(item['metadata'].get('Lane', ''))
         status = html.escape(item['status'].split(' — ', 1)[0])
+        closed_value = 'closed' if item['closed'] else 'open'
         pill = 'ok' if item['closed'] else 'ask'
         rows.append(
-            f'<tr class="retro-row backlog-row{active}">'
+            f'<tr class="retro-row backlog-row{active}" data-title="{title}" data-priority="{priority}" '
+            f'data-effort="{effort}" data-lane="{lane}" data-status="{closed_value}">'
             f'<td><button type="button" class="backlog-inspect" data-url="{url}">{title}</button></td>'
-            f'<td>{priority}</td><td><span class="dash-pill {pill}">{status}</span></td>'
+            f'<td>{priority}</td><td>{effort}</td><td>{lane}</td>'
+            f'<td><span class="dash-pill {pill}">{status}</span></td>'
             f'<td><a href="{url}" target="_blank" rel="noopener" aria-label="Open {title} in a new tab">Open</a></td></tr>'
         )
     if not rows:
         return f'<div class="dash-section"><h2>Backlog</h2>{ADD_DIALOG}<p>No backlog items found.</p></div>'
+    headers = (
+        _sort_header('Item', 'title')
+        + _sort_header('Priority', 'priority', PRIORITIES)
+        + _sort_header('Effort', 'effort', EFFORTS)
+        + _sort_header('Lane', 'lane')
+        + _sort_header('Status', 'status')
+        + '<th>New tab</th>'
+    )
     return (
-        f'<div class="dash-section"><h2>Backlog ({len(rows)})</h2>{ADD_DIALOG}'
+        '<div class="dash-section">'
+        f'<h2 data-table-count="backlog" data-count-label="Backlog">Backlog ({len(rows)})</h2>'
+        f'{ADD_DIALOG}{_toolbar_html()}'
         '<div class="retro-cols"><div class="retro-list-wrap">'
-        '<table class="dash-table"><thead><tr><th>Item</th><th>Priority</th><th>Status</th>'
-        '<th>New tab</th></tr></thead><tbody>' + ''.join(rows) + '</tbody></table></div>'
+        f'<table class="dash-table" data-table="backlog"><thead><tr>{headers}</tr></thead>'
+        '<tbody>' + ''.join(rows) + '</tbody></table></div>'
         f'<aside class="retro-panel"><iframe id="backlog-frame" title="Backlog item" src="{first_url}">'
         '</iframe></aside></div></div>'
     )
