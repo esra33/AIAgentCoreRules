@@ -92,6 +92,16 @@ install and configure it. Decline, or run non-interactively with neither `--sema
 yes` nor `--semantic-search no`, and it is skipped for this project with no other effect —
 `install --semantic-search no` / `install --semantic-search yes` decide it without a prompt.
 
+The installer also asks whether this project publishes its TDD/GDD/diagrams externally via
+Confluence/Miro (see [[Processes/ExternalDocPass.md|ExternalDocPass]]) — answering no (or
+`--publishable no` non-interactively) disables the doc-review preview's Republish control
+(Backlog/0013, [[12_DocReview]]) for this project; a non-interactive install with neither
+`--publishable yes` nor `--publishable no` defaults to publishable. This is asked once: on a new
+install, and again on the first `install`/`check` run against a project whose `ai-agent-core.json`
+predates this field (re-running install is this setting's only install-time touchpoint for an
+already-installed project). Once `publishable` is recorded, re-running install never prompts
+again — edit it in `ai-agent-core.json` directly to change it later.
+
 The session hooks never block a session — if tracking fails, Claude Code carries on. The one
 deliberate exception is the synchronous `Stop` check: after a `.cs` edit with no later
 `typecheck.py` run it blocks the stop once and tells the agent to run it. Session

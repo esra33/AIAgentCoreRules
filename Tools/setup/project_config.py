@@ -15,6 +15,9 @@ DEFAULT_PATHS = {
     "doc_drift": "Assets/GitIgnoreAssets/DocDrift",
 }
 DEFAULT_DOCUMENTATION_ROOTS = ["Documentation"]
+# Absent means true: an already-installed project with no publishable key keeps the doc-review
+# preview's Republish button enabled, matching behavior before Backlog/0013's config gate existed.
+DEFAULT_PUBLISHABLE = True
 # Matches project_root.py's EXTERNALS convention: <project>/GitIgnoredExternals/<layer> (or the
 # legacy GitIgnoreExternals spelling) is by design a symlink to another repo checkout entirely,
 # so its resolved target intentionally lives outside the project root.
@@ -47,7 +50,8 @@ def load_config(project):
     if not path.exists():
         if path.is_symlink():
             raise RuntimeError("configuration is a dangling symlink: " + str(path))
-        return {"schema_version": 1, "paths": dict(DEFAULT_PATHS, documentation_roots=list(DEFAULT_DOCUMENTATION_ROOTS))}
+        return {"schema_version": 1, "paths": dict(DEFAULT_PATHS, documentation_roots=list(DEFAULT_DOCUMENTATION_ROOTS)),
+                "publishable": DEFAULT_PUBLISHABLE}
     try:
         value = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, ValueError) as error:
@@ -68,7 +72,16 @@ def load_config(project):
     if not isinstance(roots, list) or not roots:
         roots = list(DEFAULT_DOCUMENTATION_ROOTS)
     paths["documentation_roots"] = [validate_path(project, root) for root in roots]
+    if "publishable" in value and not isinstance(value["publishable"], bool):
+        raise RuntimeError(str(path) + " requires publishable to be a boolean")
+    value.setdefault("publishable", DEFAULT_PUBLISHABLE)
     return value
+
+
+def is_publishable(project):
+    """Whether this project's doc-review preview should offer the Republish control
+    (Backlog/0013) -- false means no Confluence/Miro publishing is set up for it."""
+    return load_config(project)["publishable"]
 
 
 def resolve_path(project, key, override=None, environ=None):
@@ -128,12 +141,28 @@ def pick_directory(project, key):
     return validate_path(project, relative)
 
 
+def _ask_publishable():
+    print("Does this project publish its TDD/GDD/diagrams externally (Confluence/Miro) via "
+          "Processes/ExternalDocPass.md?")
+    while True:
+        try:
+            answer = input("Enable publishing for this project? [Y/n]: ").strip().lower()
+        except (EOFError, KeyboardInterrupt) as error:
+            raise RuntimeError("publishable selection cancelled") from error
+        if answer in ("", "y", "yes"):
+            return True
+        if answer in ("n", "no"):
+            return False
+        print("Enter y or n.")
+
+
 def prepare_install(args, project):
     """Select and validate before any installer writes. Return a pending config or None."""
     options = {"features": getattr(args, "features_dir", None),
                "design_documents": getattr(args, "design_documents_dir", None),
                "doc_drift": getattr(args, "doc_drift_dir", None)}
     documentation_roots = getattr(args, "documentation_root", None) or None
+    publishable_arg = getattr(args, "publishable", None)
     path = Path(project) / CONFIG_NAME
     if path.exists() or path.is_symlink():
         config = load_config(project)
@@ -144,6 +173,20 @@ def prepare_install(args, project):
             validated = [validate_path(project, root) for root in documentation_roots]
             if validated != config["paths"]["documentation_roots"]:
                 raise RuntimeError(CONFIG_NAME + " already defines paths.documentation_roots; edit the config and migrate files explicitly")
+        # Unlike paths.*, a config written before "publishable" existed never recorded a real
+        # choice -- load_config's setdefault just fills DEFAULT_PUBLISHABLE at read time. Treat
+        # that as "not yet asked" rather than "already defines publishable", so re-running
+        # install on an existing project (the only install-time touchpoint it has) still asks,
+        # instead of silently locking every pre-existing project to the default forever.
+        has_publishable_key = "publishable" in json.loads(path.read_text(encoding="utf-8")) if path.exists() else False
+        if has_publishable_key:
+            if publishable_arg is not None and (publishable_arg == "yes") != config["publishable"]:
+                raise RuntimeError(CONFIG_NAME + " already defines publishable; edit the config directly")
+            return None
+        if publishable_arg is not None:
+            return {"patch_publishable": publishable_arg == "yes"}
+        if not args.dry_run and sys.stdin.isatty() and not getattr(args, "defaults", False):
+            return {"patch_publishable": _ask_publishable()}
         return None
     paths = dict(DEFAULT_PATHS)
     for key, value in options.items():
@@ -175,13 +218,32 @@ def prepare_install(args, project):
         if key == "documentation_roots":
             continue
         validate_path(project, value)
-    return {"schema_version": 1, "paths": paths}
+    if publishable_arg is not None:
+        publishable = publishable_arg == "yes"
+    elif interactive:
+        publishable = _ask_publishable()
+    else:
+        publishable = DEFAULT_PUBLISHABLE
+    return {"schema_version": 1, "paths": paths, "publishable": publishable}
 
 
 def write_install(config, project, dry_run, log):
     if config is None:
         return
-    log.append(CONFIG_NAME + ": create with documentation paths " + json.dumps(config["paths"], sort_keys=True))
+    if "patch_publishable" in config:
+        value = config["patch_publishable"]
+        log.append(CONFIG_NAME + ": add publishable=" + json.dumps(value) + " (a config written before this field existed)")
+        if not dry_run:
+            path = Path(project) / CONFIG_NAME
+            try:
+                data = json.loads(path.read_text(encoding="utf-8"))
+                data["publishable"] = value
+                path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+            except OSError as error:
+                raise RuntimeError("cannot update " + CONFIG_NAME + ": " + str(error)) from error
+        return
+    log.append(CONFIG_NAME + ": create with documentation paths " + json.dumps(config["paths"], sort_keys=True) +
+               ", publishable=" + json.dumps(config["publishable"]))
     if not dry_run:
         # Exclusive creation prevents a concurrent installer from overwriting another choice.
         try:

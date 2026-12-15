@@ -308,7 +308,7 @@
       "type": "tool-script",
       "path": "Tools/dashboard/agent_launch.py",
       "kind": "explicit-write",
-      "human_judgment": "whether launching a new terminal running the project's coding agent against this specific retro proposal (or all pending ones) is warranted right now."
+      "human_judgment": "whether launching a new terminal running the project's coding agent against this specific retro proposal (or all pending ones) is warranted right now; the compile-meta-retro action spans every registered project's open proposals in a single pass -- a materially larger blast radius than one session's proposals -- so there the gate reads as 'is it warranted to let a single pass touch every open proposal across every project right now,' not just one session's."
     },
     {
       "id": "dashboard.backlog_view",
@@ -470,6 +470,13 @@
       "path": "Tools/doc-review/project_server.py",
       "kind": "explicit-write",
       "human_judgment": "which project/feature's state this request-scoped preview should render, and whether an action triggered through it (comment reply, PR note, agent launch) is authorized."
+    },
+    {
+      "id": "doc-review.republish",
+      "type": "tool-script",
+      "path": "Tools/doc-review/project_server.py",
+      "kind": "explicit-write",
+      "human_judgment": "whether the feature's current local TDD/GDD/diagrams are ready to publish as the authoritative external Confluence page or Miro board (same judgment as external-doc-pass-process, now triggered by the preview server's Republish button instead of a prose request). This route runs inside a long-running HTTP server process, outside policy_hook.py's Bash-only enforcement scope (GovernancePolicy.md Scope section) -- the only safeguard is ExternalDocPass.md's own Publish-pass checklist, run inside the agent session this button spawns, not an automated ask/deny gate."
     },
     {
       "id": "doc-review.review_server",

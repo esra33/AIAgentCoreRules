@@ -4,7 +4,7 @@
 - **Effort:** Large
 - **Lane:** large_task
 - **Depends on:** none
-- **Status:** Open
+- **Status:** Resolved
 
 ## Problem
 
@@ -124,3 +124,66 @@ open proposal in session 51.
 - `Tools/governance/capabilities.json`'s `dashboard.agent_launch` row's `human_judgment` reflects
   the new cross-project action; `Tools/dashboard/tests/test_dashboard_views.py` gains coverage
   for the new collector function and the new route, and the existing suite still passes.
+
+## Resolution
+
+Built exactly as planned: full plan at
+`GitIgnoreReports/Sessions/2026-12-14_1735_large-task_01f0fd3c/plan.md`. Implemented in a layer-repo
+worktree (`agent/0014-compile-meta-retro`), landed into `feature/work` at `b28b3b0`, with a small
+follow-up Documentation sync commit (`3546a18`).
+
+- `Tools/dashboard/agent_launch.py`: `open_proposals_all(repo_root)` — uncapped, cross-project
+  pending-proposal collector. Reuses `sessions_view.session_dirs()` directly rather than
+  re-walking `dashboard_projects.known_roots()`: that function is already unsliced (every caller
+  applies `[:MAX_SESSIONS]` itself), so no new directory-walk logic was needed. Each item's
+  `folder` is the session's **absolute path** — `session_lifecycle.py`'s `retro_folder()` accepts
+  any `os.path.isdir()` path verbatim, bypassing its single-project `reports_root()` lookup, which
+  is what lets the spawned session (cwd = this checkout) mark a retro belonging to a *different*
+  registered project.
+- `compile_meta_retro_prompt()` / `compile_meta_retro()`: builds the one-line-per-proposal listing
+  (with each proposal's `retro --mark` command already filled in) and the
+  group/merge-duplicates/flag-conflicts/delegate-to-subagents/mark-on-completion/
+  leave-conflicts-pending instructions, naming the
+  `GitIgnoreReports/MetaReviews/<date>_MetaRetroCompile.md` output path and explicitly telling the
+  spawned session not to re-invoke `/generate-meta-review`. The dedupe/conflict-flagging/subagent
+  delegation/report-writing itself is carried out by that spawned, agentic session at runtime —
+  the dashboard process has no agentic loop of its own, exactly as the Build section specifies —
+  so those acceptance-criteria behaviours are verified by the prompt's content (tested) and by the
+  design matching Backlog/0013's established spawn-a-scoped-session precedent, not by a
+  deterministic unit test of the dedupe logic itself.
+- Model pinned via `detect_agent()` directly (not `resolve_launch()`), mirroring
+  `resume_launch.republish_feature()`'s precedent from Backlog/0013 — confirmed by a test that
+  saves a `codex`/`"my-model"` `launch_config` default and checks the spawned command still uses
+  `claude --model haiku`.
+- `Tools/dashboard/retros_view.py`: "Compile meta retro" button added to `render_html()`'s header
+  in both the empty and populated branches.
+- `Tools/dashboard/dashboard_server.py`: `agent_launch.COMPILE_META_RETRO_SCRIPT` wired into
+  `extra_head`; new `POST /api/compile-meta-retro` route + `_handle_compile_meta_retro` (Host/Origin
+  checked, no body required, matching `_handle_implement_backlog`'s CSRF pattern given this
+  action's larger blast radius).
+- `Tools/governance/capabilities.json`: `dashboard.agent_launch`'s `human_judgment` extended to
+  name the compile action's cross-project blast radius ("is it warranted to let a single pass
+  touch every open proposal across every project right now").
+- Tests: added to `Tools/dashboard/tests/test_agent_launch.py` (collector — cross-project
+  aggregation, absolute-path folders, un-capped past a patched `MAX_SESSIONS`, skips
+  done/retro-less sessions; spawn function — empty-state `ValueError`, model pin, prompt content),
+  `test_retros_view.py` (button markup in both branches), and `test_dashboard_server.py` (new
+  route — Origin rejection, successful spawn with mocked `spawn_terminal`, empty-state 400). Landed
+  in these existing per-module files rather than literally `test_dashboard_views.py`: that file's
+  own `RetrosViewTests` predates the later split into per-module test files, which already existed
+  and are where this repo's other dashboard coverage lives — noted in the plan before
+  implementation, not a late departure.
+- The "51st session past the table cutoff" scenario is exercised with `sessions_view.MAX_SESSIONS`
+  patched down (not 51 real fixture directories): it drives the identical un-slicing code path
+  cheaply, since `open_proposals_all()` never consults `MAX_SESSIONS` at all.
+
+**Verification:** full `Tools/dashboard` suite (106 tests) passes; `validate_capabilities.py`
+shows the same 7 pre-existing, unrelated drift rows as an unmodified `main` checkout (confirmed by
+diffing the two runs) — no new drift introduced. Booted the real dashboard server against a live
+checkout and confirmed the button and its `compileMetaRetro()` handler render on the actual page
+(client-side tab content is JSON-escaped inside the served HTML, not inlined as raw markup — the
+first manual check used the wrong quoting and had to be re-run before it matched). Did not trigger
+a real Terminal.app spawn during verification (macOS-only, and would have opened an unwanted
+window); the spawn path itself is covered by `dry_run` tests and the existing, already-verified
+`spawn_terminal`/`build_command` primitives `implement_backlog`/`republish_feature` already rely
+on.

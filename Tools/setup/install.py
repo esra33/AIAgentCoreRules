@@ -640,6 +640,8 @@ def main():
     for command in (install, check):
         command.add_argument("--semantic-search", choices=("yes", "no"), default=None,
                              help="install/decline the optional local Ollama embeddings backend for Tools/semantic-search non-interactively; omit to prompt on a real terminal or skip silently otherwise")
+        command.add_argument("--publishable", choices=("yes", "no"), default=None,
+                             help="whether this project publishes its TDD/GDD/diagrams externally (Confluence/Miro); gates the doc-review preview's Republish button (Backlog/0013) non-interactively; omit to prompt on a real terminal or default to yes otherwise")
         command.add_argument("--features-dir", help="initial project-relative feature documentation folder")
         command.add_argument("--design-documents-dir", help="initial project-relative investigation documentation folder")
         command.add_argument("--doc-drift-dir", help="initial project-relative doc-drift registry folder")

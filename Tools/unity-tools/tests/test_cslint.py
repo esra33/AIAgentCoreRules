@@ -103,6 +103,44 @@ DIRTY = """namespace Demo
 }
 """
 
+LIVE_TEST = """namespace Demo
+{
+    public class LivesUnitTests
+    {
+        [Test]
+        public void SilentLivesPrize_WithoutVisuals_DoesNotTouchTheHudLockCount()
+        {
+            GameObject host = new GameObject("Host");
+            LivesUI lives = host.AddComponent<LivesUI>();
+            prize.Process();
+        }
+
+        [UnityTest]
+        public IEnumerator DrivesCoroutine_DirectlyOnComponent()
+        {
+            yield return StartCoroutine(_component.Run());
+        }
+
+        [SetUp]
+        public void SetUp()
+        {
+            _host = new GameObject("Fixture");
+        }
+
+        private GameObject BuildHarness()
+        {
+            return new GameObject("Harness");
+        }
+
+        [Test]
+        public void UsesHarness_IsQuiet()
+        {
+            GameObject host = BuildHarness();
+        }
+    }
+}
+"""
+
 
 def tags(text, lines=None):
     return [(line, tag) for line, tag, _ in cslint.lint_text("X.cs", text, lines)]
@@ -127,6 +165,27 @@ class LintTextTests(unittest.TestCase):
     def test_allman_control_statements(self):
         text = "public class A\n{\n    public void M()\n    {\n        if (x) {\n        }\n        else {\n        }\n    }\n}\n"
         self.assertEqual(tags(text), [(5, "ALLMAN"), (7, "ALLMAN")])
+
+
+class LiveTestChecksTests(unittest.TestCase):
+    def test_gameobject_addcomponent_and_coroutine_flagged_in_test_methods(self):
+        self.assertEqual(tags(LIVE_TEST), [(8, "LIVETEST"), (9, "LIVETEST"), (16, "LIVETEST")])
+
+    def test_setup_and_helper_methods_are_quiet(self):
+        # SetUp (line 22) and the private harness builder (line 27) both construct a GameObject
+        # directly, but neither is itself [Test]/[UnityTest] — out of scope by design.
+        found_lines = {line for line, _ in tags(LIVE_TEST)}
+        self.assertNotIn(22, found_lines)
+        self.assertNotIn(27, found_lines)
+
+    def test_calling_a_helper_from_a_test_is_quiet(self):
+        # UsesHarness_IsQuiet (line 33) calls BuildHarness() rather than constructing a
+        # GameObject itself — nothing in its own body matches, so it stays silent.
+        found_lines = {line for line, _ in tags(LIVE_TEST)}
+        self.assertNotIn(33, found_lines)
+
+    def test_line_filter_applies_to_livetest_too(self):
+        self.assertEqual(tags(LIVE_TEST, {9}), [(9, "LIVETEST")])
 
 
 class ChangedLinesTests(unittest.TestCase):

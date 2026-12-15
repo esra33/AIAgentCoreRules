@@ -4,7 +4,7 @@
 - **Effort:** Large
 - **Lane:** large_task
 - **Depends on:** none
-- **Status:** Open
+- **Status:** Resolved
 
 ## Problem
 
@@ -118,3 +118,60 @@ existing per-feature `sources_of_truth` shape rather than inventing a new siblin
   "explicit-write"`.
 - `Tools/doc-review`'s and `Tools/feature-state`'s existing test suites still pass, plus new
   tests covering the new POST route and the extended `sources_of_truth` schema handling.
+
+## Resolution
+
+Built as a feature-level "Republish" control (not per-tab; the standalone
+inspect/modify-`sources_of_truth` editor was scoped out as a follow-up, per the plan's "Scope
+decision") spawning a model-pinned agent session, plus a follow-on `ai-agent-core.json`
+`publishable` gate added after the engineer tested the first increment. Full plan and discovery
+notes: `GitIgnoreReports/Sessions/2026-12-14_1106_large-task_cc469121/plan.md`.
+
+**Increment 1 — Republish button** (`agent/0013-republish-button`, merged `c00016f`):
+- `Tools/session-lifecycle/resume_launch.py`: `republish_feature(repo_root, feature_name,
+  dry_run=False)`, using `detect_agent` directly (not `resolve_launch`) so the cheap model tier
+  (Haiku for Claude, no `--model` flag / Luna for Codex) is fixed regardless of the engineer's
+  saved `launch_config` default or current session model; `republishFeature(button)` JS mirroring
+  `resumeFeature`.
+- `Tools/doc-review/project_server.py`: `/api/republish` POST route, `_handle_republish`, and a
+  Republish button rendered via `build_page()`'s previously-unused `extra_header_actions` when a
+  migrated feature is selected.
+- `Tools/feature-state/feature_state.py`: additive-only `sources_of_truth` schema change — a new
+  optional `role` field (string if present), naming which local TDD/GDD/diagram artifact an entry
+  is the publish target for. Real production `sources_of_truth` data (`TripleMatch3D`) is far more
+  heterogeneous than the template's `{kind, id, title, version}` shape, so no stricter per-entry
+  validation was added — which entries to republish to remains the spawned agent's own judgment
+  call, reading `sources_of_truth` + the local docs, same as a human follows `ExternalDocPass.md`
+  today.
+- Docs/governance: `Processes/Templates/Progress_Template.md` and `Documentation/13_FeatureState.md`
+  updated for the `role` field and a Miro example; `Tools/governance/capabilities.json` gained
+  `doc-review.republish` (`kind: explicit-write`), noting the route sits outside
+  `policy_hook.py`'s Bash-only scope.
+
+**Increment 2 — `publishable` project config gate** (engineer-requested follow-on after testing
+increment 1): `ai-agent-core.json` gained an optional `publishable: boolean` (default `true`).
+`Tools/setup/install.py` asks at install time ("Enable publishing for this project? [Y/n]", or
+`--publishable yes/no` non-interactively); `project_server.py`'s button and `/api/republish`
+route both also require `project_config.is_publishable(project)` (defense in depth). First pass
+(`agent/0013-publishable-config`, merged `8c72d4f`) only asked on a brand-new install; testing
+against `TripleMatch3D`'s real, pre-existing `ai-agent-core.json` (which predates this field)
+showed re-running `install` never prompted, since an existing config's default-filled value read
+as "already defined." Fixed (`agent/0013-publishable-upgrade-prompt`, merged `74b2cb1`):
+`prepare_install` now checks the raw on-disk JSON for a literal `publishable` key — present means
+locked (as before); absent means ask/honor-the-flag/default-silently, then `write_install` patches
+just that key into the existing file via a new branch rather than only ever creating one.
+
+**Verification:** full `Tools/doc-review`, `Tools/session-lifecycle`, `Tools/feature-state`, and
+`Tools/setup` (`test_project_config.py` et al.) suites run after each increment, plus
+`Tools/setup/validate_capabilities.py`, plus a real end-to-end install smoke test against a
+scratch config shaped like `TripleMatch3D`'s. A small number of pre-existing, unrelated
+failures were found and left alone (confirmed identical on the unmodified `main` checkout before
+any edits): two `Tools/doc-review/tests/test_page_contract.py` failures; two
+`Tools/session-lifecycle/tests/test_resume_launch.py::ResumeFeatureTests` failures from this
+machine's real `~/.dashboard_config/config.json` leaking into a test class that doesn't isolate
+`launch_config.config_path()`; four `Tools/feature-state/tests/test_migrate_workflow_v3.py`
+errors from `zip(..., strict=True)` requiring Python 3.10+ while this environment runs 3.9.6;
+`Tools/setup/test_project_config.py::test_worktree_config_is_local_when_cli_discovers_project`
+failing because this machine's `~/.gitignore_global` has a blanket `*ai-agent-core.json` rule
+that blocks that test's own throwaway fixture repo's `git add`; and 7 pre-existing
+`capabilities.json` drift rows unrelated to the new `doc-review.republish` entry.
