@@ -141,6 +141,21 @@ def pick_directory(project, key):
     return validate_path(project, relative)
 
 
+def _ask_publishable():
+    print("Does this project publish its TDD/GDD/diagrams externally (Confluence/Miro) via "
+          "Processes/ExternalDocPass.md?")
+    while True:
+        try:
+            answer = input("Enable publishing for this project? [Y/n]: ").strip().lower()
+        except (EOFError, KeyboardInterrupt) as error:
+            raise RuntimeError("publishable selection cancelled") from error
+        if answer in ("", "y", "yes"):
+            return True
+        if answer in ("n", "no"):
+            return False
+        print("Enter y or n.")
+
+
 def prepare_install(args, project):
     """Select and validate before any installer writes. Return a pending config or None."""
     options = {"features": getattr(args, "features_dir", None),
@@ -158,8 +173,20 @@ def prepare_install(args, project):
             validated = [validate_path(project, root) for root in documentation_roots]
             if validated != config["paths"]["documentation_roots"]:
                 raise RuntimeError(CONFIG_NAME + " already defines paths.documentation_roots; edit the config and migrate files explicitly")
-        if publishable_arg is not None and (publishable_arg == "yes") != config["publishable"]:
-            raise RuntimeError(CONFIG_NAME + " already defines publishable; edit the config directly")
+        # Unlike paths.*, a config written before "publishable" existed never recorded a real
+        # choice -- load_config's setdefault just fills DEFAULT_PUBLISHABLE at read time. Treat
+        # that as "not yet asked" rather than "already defines publishable", so re-running
+        # install on an existing project (the only install-time touchpoint it has) still asks,
+        # instead of silently locking every pre-existing project to the default forever.
+        has_publishable_key = "publishable" in json.loads(path.read_text(encoding="utf-8")) if path.exists() else False
+        if has_publishable_key:
+            if publishable_arg is not None and (publishable_arg == "yes") != config["publishable"]:
+                raise RuntimeError(CONFIG_NAME + " already defines publishable; edit the config directly")
+            return None
+        if publishable_arg is not None:
+            return {"patch_publishable": publishable_arg == "yes"}
+        if not args.dry_run and sys.stdin.isatty() and not getattr(args, "defaults", False):
+            return {"patch_publishable": _ask_publishable()}
         return None
     paths = dict(DEFAULT_PATHS)
     for key, value in options.items():
@@ -194,20 +221,7 @@ def prepare_install(args, project):
     if publishable_arg is not None:
         publishable = publishable_arg == "yes"
     elif interactive:
-        print("Does this project publish its TDD/GDD/diagrams externally (Confluence/Miro) via "
-              "Processes/ExternalDocPass.md?")
-        while True:
-            try:
-                answer = input("Enable publishing for this project? [Y/n]: ").strip().lower()
-            except (EOFError, KeyboardInterrupt) as error:
-                raise RuntimeError("publishable selection cancelled") from error
-            if answer in ("", "y", "yes"):
-                publishable = True
-                break
-            if answer in ("n", "no"):
-                publishable = False
-                break
-            print("Enter y or n.")
+        publishable = _ask_publishable()
     else:
         publishable = DEFAULT_PUBLISHABLE
     return {"schema_version": 1, "paths": paths, "publishable": publishable}
@@ -215,6 +229,18 @@ def prepare_install(args, project):
 
 def write_install(config, project, dry_run, log):
     if config is None:
+        return
+    if "patch_publishable" in config:
+        value = config["patch_publishable"]
+        log.append(CONFIG_NAME + ": add publishable=" + json.dumps(value) + " (a config written before this field existed)")
+        if not dry_run:
+            path = Path(project) / CONFIG_NAME
+            try:
+                data = json.loads(path.read_text(encoding="utf-8"))
+                data["publishable"] = value
+                path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+            except OSError as error:
+                raise RuntimeError("cannot update " + CONFIG_NAME + ": " + str(error)) from error
         return
     log.append(CONFIG_NAME + ": create with documentation paths " + json.dumps(config["paths"], sort_keys=True) +
                ", publishable=" + json.dumps(config["publishable"]))
