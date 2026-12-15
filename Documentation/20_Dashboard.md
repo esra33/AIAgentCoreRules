@@ -76,7 +76,14 @@ registered or pruned project surfaces on the next poll with no extra plumbing.
   clipboard, since a `file://` page can't spawn a terminal. `/end-session`'s `open` command
   prefers handing off to an already-running dashboard instead of opening that bare file in the
   first place (`?tab=Retros&folder=<name>`, preselecting the row), falling back to the file only
-  when no dashboard is running.
+  when no dashboard is running. A header-level **Compile meta retro** button (`POST
+  /api/compile-meta-retro`) spawns a single, model-pinned agent session covering every currently
+  open proposal across *every* registered project — uncapped by this tab's own 50-session table
+  limit — with a prompt to consolidate/dedupe/flag-conflicts, delegate each surviving proposal to
+  its own subagent, and mark resolved ones via `retro --mark`; the dashboard process itself never
+  touches a `retro.md`. Distinct from `/generate-meta-review`'s own periodic, engineer-run
+  session-cost audit (`Processes/MetaReview.md`) — same underlying `retro_page.py` data, different
+  cadence and scope.
 - **Backlog** — master-detail list of `Backlog/*.md` items (same row-click-into-iframe pattern as
   Retros), with a priority column and a status pill (green once closed). A "+ New backlog item"
   button opens a dialog (title, description, Priority/Effort/Lane) with two submit actions:
