@@ -50,7 +50,33 @@ SECTIONS = (
 )
 
 
-CONFIG_DIALOG = """
+HEADER_ACTIONS = """
+<button type="button" id="open-feature-review">Feature Review</button>
+<script>
+(() => {
+  const button = document.getElementById('open-feature-review');
+  let review, lastUrl;
+  button.onclick = async () => {
+    const opening = !review || review.closed;
+    if (opening) review = window.open('', 'acr-feature-review');
+    if (!review) return alert('Allow pop-ups to open Feature Review.');
+    review.focus();
+    button.disabled = true;
+    try {
+      const response = await fetch('/api/feature-review', {method: 'POST'});
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error);
+      if (opening || lastUrl !== result.url) review.location.href = result.url;
+      lastUrl = result.url;
+    } catch (error) {
+      if (opening) review.close();
+      alert('Could not open Feature Review: ' + error.message);
+    } finally {
+      button.disabled = false;
+    }
+  };
+})();
+</script>
 <button type="button" id="open-launch-config">Config</button>
 <dialog id="launch-config" aria-labelledby="launch-config-title">
   <h2 id="launch-config-title">Dashboard config</h2>
@@ -113,7 +139,7 @@ class DashboardHandler(view.ReviewRequestHandler):
                     extra_head=graph_view.head_extra() + agent_launch.RESUME_SCRIPT + dashboard_projects.REFRESH_SCRIPT
                     + agent_launch.COMPILE_META_RETRO_SCRIPT
                     + '<script defer src="/static/launch_config.js"></script>',
-                    extra_header_actions=CONFIG_DIALOG,
+                    extra_header_actions=HEADER_ACTIONS,
                 ))
             elif self.path == '/api/state':
                 self.dashboard_tabs = dashboard_tabs(self.repo_root)
@@ -189,7 +215,30 @@ class DashboardHandler(view.ReviewRequestHandler):
         except OSError as error:
             self._send_json({"error": str(error)}, status=500)
 
+    def _open_feature_review(self):
+        host = f"127.0.0.1:{self.server.server_address[1]}"
+        if self.headers.get("Host") != host or self.headers.get("Origin") != f"http://{host}":
+            self._send_json({"error": "Launch from the dashboard page."}, status=403)
+            return
+        launcher = self.repo_root / 'Tools' / 'doc-review' / 'doc_review.py'
+        try:
+            result = subprocess.run(
+                [sys.executable, '-B', str(launcher), 'preview', 'start', '--project', str(self.repo_root)],
+                capture_output=True, text=True, timeout=30, check=True)
+            # A stale preview restart prints a notice before the final URL.
+            url = result.stdout.strip().splitlines()[-1] if result.stdout.strip() else ''
+            if not url.startswith('http://127.0.0.1:'):
+                raise ValueError('Missing local preview URL.')
+            self._send_json({'url': url})
+        except subprocess.CalledProcessError as error:
+            self._send_json({'error': error.stderr.strip() or str(error)}, status=500)
+        except (ValueError, OSError, subprocess.TimeoutExpired) as error:
+            self._send_json({'error': str(error)}, status=500)
+
     def do_POST(self):
+        if self.path == '/api/feature-review':
+            self._open_feature_review()
+            return
         if self.path == '/api/config':
             self._save_config()
             return
