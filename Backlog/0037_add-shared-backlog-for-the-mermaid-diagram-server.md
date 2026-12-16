@@ -72,6 +72,15 @@ location, not the edited diagram's location or project root.
   (already `kind: explicit-write`) so its `human_judgment` text also covers the new backlog-item
   write path, instead of leaving the registry silent about it.
 
+## Follow-up note (from Backlog 0039)
+
+`Backlog/0039` split `Tools/dashboard/backlog_view.py`'s file-format logic into
+`Tools/dashboard/backlog_core.py` (stdlib-only: `read_item`/`create_item`/`disregard_item`/
+`remove_item`/`PRIORITIES`/`EFFORTS`/`LANES`) and re-pointed `dashboard_server.py` at it, so the
+`sys.path` import this item planned (`import backlog_view` for its logic) should target
+`backlog_core` instead — the same module, now without the Dashboard's own rendering
+(`render_html`/`render_detail`/`ADD_DIALOG`) bundled in. No other change to this item's plan.
+
 ## Acceptance criteria
 
 - A "Backlog" toggle button and panel appear in the mermaid-graph editor, shown/hidden the same

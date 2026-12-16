@@ -62,6 +62,34 @@ hand-rolling a second library feature or standing up a separate Vite+React app (
 No PyYAML in this environment — `processes_view.py`'s YAML-block extraction is targeted
 line-based parsing, not a generic parser; see its module docstring for the shape it assumes.
 
+## Standardized backlog mechanism
+
+The Backlog tab's file-format logic — parsing, creating, disregarding, and removing a
+`Backlog/NNNN_slug.md` item, plus the `Priority`/`Effort`/`Lane`/`Status` metadata-line format
+and the `PRIORITIES`/`EFFORTS`/`LANES` option sets — lives in `backlog_core.py`, stdlib-only
+(`read_item`/`create_item`/`disregard_item`/`remove_item`/`_slugify`/`_next_number`). This
+Dashboard is its first consumer: `backlog_view.py` keeps only the HTML rendering
+(`render_html`/`render_detail`/`ADD_DIALOG`/`item_url`/the sortable-table toolbar) and
+`dashboard_server.py`'s backlog routes call `backlog_core` directly.
+
+For a new microserver's own backlog tab or panel (same repo or a different one), run:
+
+```bash
+python3 Tools/dashboard/scaffold_backlog.py /path/to/target/project/backlog_mechanism
+```
+
+This copies `backlog_core.py` verbatim (no cross-repo import — the copy is standalone from
+that point on) plus `same_origin_check.py` (the `Host`/`Origin`/`Content-Type`
+route-validation recipe `dashboard_server.py`'s own backlog routes use, as a snippet to adapt
+to the target's own request-dispatch shape rather than a module to import) and
+`backlog_add_fields.py` (the Add-item field set, mirroring `ADD_DIALOG`) into the given
+directory. It refuses — prints every colliding filename and writes nothing — if any of those
+three files already exist there, so a second run can't clobber a project's own customizations.
+It prints a checklist of what's still owed by hand: the list/detail panel or tab itself (its
+shape genuinely differs per host tool — a single-page master-detail, a toggle panel, a
+sub-page/iframe) and the GET/POST routes wiring `backlog_core`'s functions behind the copied
+validation recipe.
+
 ## Launch settings
 
 Use **Config** in the dashboard header to choose the agent and default model for dashboard

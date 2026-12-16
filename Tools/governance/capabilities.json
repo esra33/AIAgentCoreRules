@@ -311,11 +311,18 @@
       "human_judgment": "whether launching a new terminal running the project's coding agent against this specific retro proposal (or all pending ones) is warranted right now; the compile-meta-retro action spans every registered project's open proposals in a single pass -- a materially larger blast radius than one session's proposals -- so there the gate reads as 'is it warranted to let a single pass touch every open proposal across every project right now,' not just one session's."
     },
     {
+      "id": "dashboard.backlog_core",
+      "type": "tool-script",
+      "path": "Tools/dashboard/backlog_core.py",
+      "kind": "deterministic",
+      "human_judgment": "which backlog item's Priority/Status metadata to trust when the Markdown front-matter looks stale or inconsistent. Stdlib-only file-format logic (read/create/disregard/remove a Backlog/*.md item) split out of backlog_view.py so it can be copied into another project by scaffold_backlog.py without pulling in this Dashboard's own rendering."
+    },
+    {
       "id": "dashboard.backlog_view",
       "type": "tool-script",
       "path": "Tools/dashboard/backlog_view.py",
       "kind": "deterministic",
-      "human_judgment": "which backlog item's Priority/Status metadata to trust when the Markdown front-matter looks stale or inconsistent."
+      "human_judgment": "whether a rendered Priority/Status pill or table layout accurately reflects the underlying item once backlog_core's parsing is already trusted -- this module is HTML rendering only, the item-shape judgment itself lives in backlog_core."
     },
     {
       "id": "dashboard.dashboard-control",
@@ -379,6 +386,13 @@
       "path": "Tools/dashboard/rules_view.py",
       "kind": "deterministic",
       "human_judgment": "whether a rule file's '## apply:' classification (always vs on-demand) still matches how it is actually being loaded in practice."
+    },
+    {
+      "id": "dashboard.scaffold_backlog",
+      "type": "tool-script",
+      "path": "Tools/dashboard/scaffold_backlog.py",
+      "kind": "explicit-write",
+      "human_judgment": "whether the scaffolded output (the copied backlog_core.py, the same-origin recipe, the Add-item field template) is correct and complete for the target project before building routes/UI on top of it, and -- since it writes files into another project's tree, potentially outside this repo entirely -- that the target path is actually where the engineer intends a new backlog mechanism to live."
     },
     {
       "id": "dashboard.sessions_view",

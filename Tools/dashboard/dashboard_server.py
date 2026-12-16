@@ -26,6 +26,7 @@ import retro_page  # noqa: E402
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import agent_launch  # noqa: E402
+import backlog_core  # noqa: E402
 import backlog_view  # noqa: E402
 import dashboard_projects  # noqa: E402
 import governance_view  # noqa: E402
@@ -219,7 +220,7 @@ class DashboardHandler(view.ReviewRequestHandler):
     def _handle_backlog(self):
         filename = parse_qs(urlsplit(self.path).query).get('item', [''])[0]
         try:
-            item = backlog_view.read_item(self.repo_root, filename)
+            item = backlog_core.read_item(self.repo_root, filename)
         except (ValueError, FileNotFoundError):
             self.send_error(404)
             return
@@ -383,7 +384,7 @@ class DashboardHandler(view.ReviewRequestHandler):
             body = json.loads(self.rfile.read(length))
             if not isinstance(body, dict):
                 raise ValueError("Expected a backlog item.")
-            item = backlog_view.read_item(self.repo_root, body.get('item'))
+            item = backlog_core.read_item(self.repo_root, body.get('item'))
             if item['closed']:
                 raise ValueError("This backlog item is closed.")
             self._send_json({'result': agent_launch.implement_backlog(self.repo_root, item)})
@@ -403,7 +404,7 @@ class DashboardHandler(view.ReviewRequestHandler):
             body = json.loads(self.rfile.read(length))
             if not isinstance(body, dict):
                 raise ValueError("Expected a backlog item.")
-            item = backlog_view.create_item(
+            item = backlog_core.create_item(
                 self.repo_root, body.get('title'), body.get('description'),
                 body.get('priority'), body.get('effort'), body.get('lane'),
             )
@@ -427,7 +428,7 @@ class DashboardHandler(view.ReviewRequestHandler):
             body = json.loads(self.rfile.read(length))
             if not isinstance(body, dict):
                 raise ValueError("Expected a backlog item.")
-            item = backlog_view.disregard_item(self.repo_root, body.get('item'))
+            item = backlog_core.disregard_item(self.repo_root, body.get('item'))
             self._send_json({'result': {'filename': item['filename'], 'status': item['status']}})
         except (ValueError, OSError) as error:
             self._send_json({'error': str(error)}, status=400)
@@ -445,7 +446,7 @@ class DashboardHandler(view.ReviewRequestHandler):
             body = json.loads(self.rfile.read(length))
             if not isinstance(body, dict):
                 raise ValueError("Expected a backlog item.")
-            result = backlog_view.remove_item(self.repo_root, body.get('item'))
+            result = backlog_core.remove_item(self.repo_root, body.get('item'))
             self._send_json({'result': result})
         except (ValueError, OSError) as error:
             self._send_json({'error': str(error)}, status=400)
