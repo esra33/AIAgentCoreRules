@@ -129,8 +129,13 @@ Two behaviours worth knowing:
   and the check still reports clean. Pass `--define SYMBOL` (repeatable) to include it.
 - **Git worktrees** (background jobs, `.claude/worktrees/<name>`) hold only tracked files,
   so they have no `.csproj`, `Library/` or `GitIgnoredExternals/`. Run the script from
-  inside the worktree, by the main checkout's absolute path, and **without `--project`**:
-  `python3 <main checkout>/GitIgnoredExternals/AIAgentCoreRules/Tools/unity-tools/typecheck.py`.
+  inside the worktree, by the core checkout's real absolute path, and **without
+  `--project`**. Not through `GitIgnoredExternals/` — a worktree/background-job session
+  refuses that path even when built from the main checkout's own absolute path, since the
+  worktree isolation guard blocks it:
+  `python3 ~/Documents/Projects/AIAgentCoreRules/Tools/unity-tools/typecheck.py` (the real
+  checkout, e.g. resolve it once with `readlink -f GitIgnoredExternals/AIAgentCoreRules`
+  from the main checkout if this machine's path differs).
   It detects the worktree, compiles the worktree's sources against the main checkout's
   `.csproj` files and `Library/`, and prints which checkout supplied what. Git-ignored
   sources (such as `Assets/GitIgnoreAssets`) come from the main checkout. Files deleted in
@@ -173,6 +178,7 @@ python3 codeindex.py subclasses Screen                        # transitive
 python3 codeindex.py members DummyEventManager --kind method
 python3 codeindex.py members StateLevelExtender --inherited   # + members of indexed bases and interfaces
 python3 codeindex.py bases GemEventManager
+python3 codeindex.py uses GemEventManager --incoming          # who aggregates/references this type
 python3 codeindex.py attributed RootPlayerData                # [RootPlayerData] or [RootPlayerDataAttribute]
 python3 codeindex.py types --assembly Assembly-CSharp --kind interface
 python3 codeindex.py sql "SELECT name, COUNT(*) FROM base_ref GROUP BY name"
@@ -232,6 +238,11 @@ this parser cannot do correctly. Faking a foreign key would encode guesses as
 certainties. Queries therefore match on simple name, which means two same-named types in
 different namespaces will collide. That is why the recursive CTE carries a depth cap: a
 name collision can otherwise produce a cycle that `UNION` alone will not terminate.
+
+`uses`/`--incoming` read `type_ref` (schema_version 4), one row per field, property,
+parameter, or return type reference at declaration level — `relation` is `aggregation`
+for a field/property and `uses` for a param/return. Like `base_ref`, `name` is a simple
+name resolved the same lossy way, so the same cross-namespace collisions apply.
 
 `#if` branches are **all** indexed and the condition is not recorded, so `DebugReset`
 appears even though it is `#if !RC`. The index answers "what exists in source", not

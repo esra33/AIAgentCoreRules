@@ -140,6 +140,8 @@ investigation_output:
 
 Write it so a different engineer — or a fresh session — can act on it without re-deriving anything.
 
+Every label, option name or id used in an output document is defined where it first appears, and never reuses the host's id scheme (e.g. use-case ids A1, F2).
+
 ```yaml
 chat_answer_exception:
   applies_to:
@@ -148,6 +150,7 @@ chat_answer_exception:
   do:
     - "Answer in chat, with the same standard: verdict first, every claim cited file:line, conditions and traps called out."
     - "End with one line offering the document, e.g. 'Want this written up as a design doc?'"
+  single_commit_note: "A safety/implication check of a single commit may be answered in chat; offer the document in one line instead of writing it."
   not_for: "Feasibility studies, comparisons, refactor plans, or anything that leads to /feature — those always get the document."
 ```
 

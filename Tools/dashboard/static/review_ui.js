@@ -37,12 +37,23 @@ function selectRetroRow(row) {
     return;
   }
   document.querySelectorAll('.retro-row').forEach((el) => el.classList.toggle('active', el === row));
-  frame.src = '/retro?folder=' + encodeURIComponent(row.dataset.folder);
+  if (row.classList.contains('meta-retro')) {
+    frame.src = '/retro?meta=1';
+  } else {
+    frame.src = '/retro?folder=' + encodeURIComponent(row.dataset.folder);
+  }
 }
 
 document.addEventListener('click', (event) => {
-  if (event.target.closest('a')) {
-    return;  // let the title link open its own new tab, as before
+  const link = event.target.closest('a');
+  const retroRow = event.target.closest('.retro-row');
+  if (link && retroRow && !event.ctrlKey && !event.metaKey) {
+    event.preventDefault();
+    selectRetroRow(retroRow);
+    return;
+  }
+  if (link) {
+    return;  // let other links open normally
   }
   const backlogRow = event.target.closest('.backlog-row');
   if (backlogRow) {

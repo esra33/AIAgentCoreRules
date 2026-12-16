@@ -2,10 +2,12 @@
 
     python3 -m unittest discover -s Tools/dashboard/tests -p 'test_*.py'
 """
+import json
 import os
 import shutil
 import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -24,6 +26,7 @@ import rules_view  # noqa: E402
 import sessions_view  # noqa: E402
 import skills_view  # noqa: E402
 import tools_view  # noqa: E402
+import usage_view  # noqa: E402
 
 
 class FixtureTestCase(unittest.TestCase):
@@ -224,54 +227,40 @@ class SessionsViewTests(FixtureTestCase):
         self.assertIn(self.root.name, html)
 
 
-RETRO_FIXTURE = (
-    "# Retro\n\n"
-    "## Proposed changes\n"
-    "| # | File | Change | Why |\n"
-    "|---|---|---|---|\n"
-    "| 1 | foo.py | do X | because |\n"
-)
+class UsageViewTests(FixtureTestCase):
+    NOW = time.time()
 
+    def write_plan(self, root, captured_at, **limits):
+        path = root / 'GitIgnoreReports' / 'Sessions' / 'plan_usage.json'
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps({'captured_at': captured_at, 'rate_limits': limits}))
 
-class RetrosViewTests(FixtureTestCase):
-    def write_retro(self, folder, root=None, **fields):
-        base = {'title': folder, 'lane': 'bug_fix', 'work_type': 'bug_fix',
-                'started_at': '2026-01-01T00:00:00-08:00', 'inaccuracies': [], 'iterations': [],
-                'project_dir': str(root or self.root)}
-        base.update(fields)
-        import json
-        folder_path = (root or self.root) / 'GitIgnoreReports' / 'Sessions' / folder
-        folder_path.mkdir(parents=True, exist_ok=True)
-        (folder_path / 'session.json').write_text(json.dumps(base))
-        (folder_path / 'retro.md').write_text(RETRO_FIXTURE)
+    def test_no_capture_anywhere_gives_no_plan(self):
+        self.assertIsNone(usage_view.freshest_plan(self.root, now=self.NOW))
+        self.assertIsNone(usage_view.current_usage(self.root, now=self.NOW)['plan'])
 
-    def test_no_retros_is_empty_not_an_error(self):
-        html = retros_view.render_html(self.root)
-        self.assertIn('No retros recorded yet.', html)
-
-    def test_session_without_retro_is_excluded(self):
-        self.write_retro('2026-01-01_0900_bug_fix_aaa')
-        (self.root / 'GitIgnoreReports' / 'Sessions' / '2026-01-01_0900_bug_fix_aaa' / 'retro.md').unlink()
-        html = retros_view.render_html(self.root)
-        self.assertIn('No retros recorded yet.', html)
-
-    def test_lists_retro_with_project_column(self):
-        self.write_retro('2026-01-01_0900_bug_fix_aaa', title='Fixed the thing')
-        html = retros_view.render_html(self.root)
-        self.assertIn('<th>Project</th>', html)
-        self.assertIn('Fixed the thing', html)
-        self.assertIn(self.root.name, html)
-
-    def test_aggregates_retros_from_a_registered_project(self):
+    def test_picks_the_freshest_capture_across_known_roots(self):
         other_root = Path(tempfile.mkdtemp())
         self.addCleanup(shutil.rmtree, other_root)
         dashboard_projects.write_roots([str(other_root)])
-        self.write_retro('2026-01-01_0900_bug_fix_aaa', title='Local retro')
-        self.write_retro('2026-02-01_0900_bug_fix_bbb', root=other_root, title='Other project retro')
-        html = retros_view.render_html(self.root)
-        self.assertIn('Local retro', html)
-        self.assertIn('Other project retro', html)
-        self.assertIn(other_root.name, html)
+        self.write_plan(self.root, self.NOW - 600, five_hour={'used_percentage': 10})
+        self.write_plan(other_root, self.NOW - 60, five_hour={'used_percentage': 77})
+        plan = usage_view.freshest_plan(self.root, now=self.NOW)
+        self.assertEqual(77, plan['windows'][0]['used_percentage'])
+
+    def test_missing_capture_on_one_root_is_not_an_error(self):
+        other_root = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, other_root)
+        dashboard_projects.write_roots([str(other_root)])
+        self.write_plan(self.root, self.NOW - 60, five_hour={'used_percentage': 42})
+        plan = usage_view.freshest_plan(self.root, now=self.NOW)
+        self.assertEqual(42, plan['windows'][0]['used_percentage'])
+
+    def test_old_capture_is_flagged_stale(self):
+        self.write_plan(self.root, self.NOW - usage_view.perf_view.PLAN_STALE_SECONDS - 1,
+                         five_hour={'used_percentage': 5})
+        plan = usage_view.freshest_plan(self.root, now=self.NOW)
+        self.assertTrue(plan['stale'])
 
 
 class BacklogViewTests(FixtureTestCase):

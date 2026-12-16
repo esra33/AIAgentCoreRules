@@ -77,7 +77,9 @@ steps:
   9_tickets:
     - "Turn every open item from 5–6 into a ticket in the format below, ordered by priority. Repo state (7) stays in the report."
     - "When a ticket cites a code fix or a code fact, name the branch or commit it holds on (`git branch -a --contains <sha>`). A fix on a release branch is not yet in develop."
-    - "Present the list in chat and stop. The engineer picks the order; each ticket then runs in its own lane (small_task, bug_fix, or other for rule edits)."
+    - "Present the list in chat and stop. The engineer picks the order. Work tickets in their own fresh sessions, one ticket or a few small related ones per session. Keep the tickets file (e.g., `_Tickets.md`) as the handoff record between the review session and ticket-working sessions."
+    - "After the review, print a command for the engineer to spawn each ticket session: e.g., `claude \"Work ticket MR-<id> from <tickets path>\"`. This isolates each ticket's context and token budget, keeping session tracking and metrics clean per ticket."
+    - "**Subagents within a ticket session:** Each fresh ticket session may still use subagents internally for research, breadth exploration, or multi-area analysis — the per-ticket fresh-session boundary is about isolating token budgets and session metrics, not about banning subagent delegation within a ticket's own work. The [DELEGATE] guidance in Rules/MetaRouter.md applies as normal within each ticket session."
     - "When a ticket is done, mark it in the tickets file with the commit that closed it."
 
   10_close:

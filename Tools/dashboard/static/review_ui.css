@@ -1,4 +1,22 @@
 /* Dashboard-specific additions to review_server.py's PAGE_TEMPLATE inline styles. */
+/* Current-usage banner (usage_view.py): one compact row, 5h left / 7d right, minimal labels. */
+#usage-banner { display: flex; align-items: center; gap: 18px; padding: 4px 16px; font-size: 12px; color: #9aa3b5; }
+#usage-banner .usage-item { display: flex; align-items: center; gap: 6px; }
+#usage-banner .usage-item.empty { color: #5c6577; }
+#usage-banner .usage-label { font-weight: 600; text-transform: uppercase; font-size: 10px; color: #9aa3b5; }
+#usage-banner .usage-bar { display: inline-block; width: 56px; height: 6px; border-radius: 3px; background: #333944; overflow: hidden; }
+#usage-banner .usage-bar span { display: block; height: 100%; background: #3987e5; }
+#usage-banner .usage-item.high .usage-bar span { background: #ef8354; }
+#usage-banner .usage-pct { font-variant-numeric: tabular-nums; color: #e4e6eb; font-size: 11px; }
+#usage-banner .usage-sep { width: 1px; height: 14px; background: #333944; flex: none; }
+#usage-banner .session-card { max-width: 130px; border-left: 3px solid #5c6577; padding-left: 6px; }
+#usage-banner .session-card .usage-label { text-transform: none; font-size: 10px; color: #c7ccd6; max-width: 72px;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#usage-banner .session-card .session-stats { font-variant-numeric: tabular-nums; font-size: 11px; color: #e4e6eb; }
+#usage-banner .session-card.health-good { border-left-color: #2e7d4f; }
+#usage-banner .session-card.health-warn { border-left-color: #ef8354; }
+#usage-banner .session-card.health-bad { border-left-color: #c0392b; }
+#usage-banner .session-card.active .usage-label::before { content: '\25cf'; color: #3987e5; font-size: 7px; margin-right: 3px; }
 .dash-table { border-collapse: collapse; width: 100%; margin: 12px 0; font-size: 13px; }
 .dash-table th, .dash-table td { border: 1px solid #333944; padding: 6px 10px; text-align: left; vertical-align: top; }
 .dash-table th { background: #262b35; color: #fff; }
@@ -9,6 +27,7 @@
 .dash-pill.deny { background: #c0392b; color: #fff; }
 .dash-pill.ask { background: #d4ac0d; color: #10141c; }
 .dash-pill.ok { background: #2e7d4f; color: #fff; }
+.dash-pill.info { background: #4a90e2; color: #fff; }
 .dash-tool-help { background: #181b22; padding: 10px 14px; border-radius: 6px; overflow-x: auto; white-space: pre-wrap; font-size: 12px; margin-top: 6px; display: none; }
 .dash-tool-help.open { display: block; }
 

@@ -710,10 +710,10 @@ PERF_CSS = """
   .perf-scope { display: inline-flex; border: 1px solid #333944; border-radius: 6px; overflow: hidden; margin: 10px 0 0; }
   .perf-scope button { background: none; border: 0; color: #9aa3b5; font: inherit; font-size: 13px; padding: 4px 12px; cursor: pointer; }
   .perf-scope button.on { background: #333944; color: #fff; }
-  .perf-limit { margin: 8px 0; }
-  .perf-limit .row { display: flex; justify-content: space-between; gap: 10px; font-size: 13px; }
-  .perf-limit .row .pct { color: #fff; font-weight: 600; font-variant-numeric: tabular-nums; }
-  .perf-limit .bar { height: 8px; border-radius: 4px; background: #333944; overflow: hidden; margin-top: 3px; }
+  .perf-limit { display: flex; align-items: center; gap: 10px; margin: 6px 0; font-size: 13px; }
+  .perf-limit .label { flex: 1; min-width: 0; }
+  .perf-limit .pct { color: #fff; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .perf-limit .bar { flex: 0 0 110px; height: 8px; border-radius: 4px; background: #333944; overflow: hidden; }
   .perf-limit .bar span { display: block; height: 100%; background: var(--s1); }
   .perf-limit.high .bar span { background: var(--warn); }
   .perf-context { display: flex; gap: 18px; align-items: flex-start; flex-wrap: wrap; margin: 6px 0 10px; }
@@ -948,26 +948,23 @@ PERF_SCRIPT = """
   function perfCurrent(current, tile) {
     if (!current) return '';
     const plan = current.plan;
-    const parts = ['<h2>Current usage</h2>'];
+    const parts = [];
     if (!plan) {
       parts.push('<div class="empty">Plan limits unavailable: no capture yet. Set up the status line once — '
         + '<code>python3 &lt;core&gt;/Tools/setup/install.py install</code> adds it automatically (skips it if '
         + 'you already have one of your own), or add it by hand per Tools/session-lifecycle/README.md. '
         + 'Needs a Pro or Max plan; starts showing after your next reply in any session.</div>');
     } else {
-      const age = Math.round(plan.age_seconds / 60);
-      parts.push('<div class="meta">Plan limits, captured ' + (age < 1 ? 'just now' : age + ' min ago')
-        + (plan.stale ? ' (stale: no reply with the status line since)' : '') + '</div>');
       if (!plan.windows.length) parts.push('<div class="empty">Every captured window has reset since.</div>');
       plan.windows.forEach((w) => {
         const pct = Math.max(0, Math.min(100, w.used_percentage));
-        const reset = w.resets_at ? 'resets ' + new Date(w.resets_at * 1000).toLocaleString(undefined,
+        const reset = w.resets_at ? ' resets ' + new Date(w.resets_at * 1000).toLocaleString(undefined,
           {weekday: 'short', hour: '2-digit', minute: '2-digit'}) : '';
         const usd = w.used_usd != null && w.limit_usd != null ? ' &middot; $' + Number(w.used_usd).toFixed(2) + ' of $'
           + Number(w.limit_usd).toFixed(0) + (w.period ? ' ' + escapeHtml(w.period) : '') : '';
-        parts.push('<div class="perf-limit' + (pct >= 80 ? ' high' : '') + '"><div class="row"><span>' + escapeHtml(w.label)
-          + ' limit <span class="meta">' + reset + usd + '</span></span><span class="pct">' + pct.toFixed(0) + '%</span></div>'
-          + '<div class="bar"><span style="width:' + pct + '%"></span></div></div>');
+        parts.push('<div class="perf-limit' + (pct >= 80 ? ' high' : '') + '"><span class="label">' + escapeHtml(w.label)
+          + ' limit' + reset + usd + ' <span class="pct">' + pct.toFixed(0) + '%</span></span>'
+          + '<span class="bar"><span style="width:' + pct + '%"></span></span></div>');
       });
     }
     const burn = current.burn;

@@ -12,6 +12,7 @@ Tag definitions: [[CoreTags]]
 fits_when:
   - "Touches one system and at most ~5 files"
   - "Documentation/ and Systems/ sync edits that follow a code change do not count toward the ~5."
+  - "The same mechanical edit repeated across files counts toward the ~5 limit as one change, as long as it stays in one area."
   - "No new config root, player-data schema, or server contract"
   - "An existing example can be followed ('like xyz, but does abc')"
 escalate_when:
@@ -37,7 +38,9 @@ steps:
     - "SystemIndex: Read the Systems/ entry for the owning system, and the SystemPatterns/ file if one matches."
     - "Also read the entry for every system the change USES, not only the one it lives in: sending or listening for a message → the message-bus entry; pushing, popping or setting states → the navigation/state entry; guarding or touching reward flows → the prize entry. Match the change against SystemIndex's trigger comments."
     - "Existing utility first — before writing any helper, tool, window, exporter, logger or importer, look for one to extend, in this order: (1) the host metadata (SystemIndex trigger comments, Systems/, SystemPatterns/); (2) the codebase (codeindex.py where/types on likely names, an Explore agent when broad). Record what you searched for 4_propose."
+    - "For a change inside AIAgentCoreRules' own `Tools/<name>/`, grep `Documentation/*.md` for that directory name and read/update the matching page as part of discovery, not deferred to `/end-session`."
     - "Model example: codeindex.py where/members <Example>; Read only the bodies you will copy the shape of."
+    - "For non-C# tool changes, explicitly check for a sibling `<tool_dir>/tests/test_*.py` suite with the same priority the existing step gives codeindex/usages for C#; run it before writing ad-hoc verification scripts."
     - "Anything broader than one targeted query → an Explore agent (model: haiku), not inline search."
     - "If the change sends or listens for a message/event: read every listener's handler before choosing dispatch points — how often it fires changes what the listener computes."
     - "When the change consumes data written by another skill or tool (a progress block, a sidecar, ids), check that real feature data actually has the keys the consumer matches on, before 4_propose."
@@ -49,12 +52,15 @@ steps:
     async_sequences:           [../Rules/MultyStepOperationsRules.md]
     tests_requested:           [../Rules/TestingRules.md]
     tdd_architecture_presentation: [../Rules/ChangeClassification.md]   # TDD Architecture / Files & Types Changed TLDR+collapsible formatting
+    - "A review-fix session touching subscriptions or loads must load ResourceManagementRules in the main context, not only in the audit subagent."
   4_propose:
     - "Before writing: list files to create/modify, one line each. Wait for OK only if more than 2 files or any public contract changes."
+    - "Applies to rule, skill and doc edits too, not just C#."
     - "A meta-review ticket or handoff note with Change and Done-when already is the approved plan: state the file list and proceed; wait only if the plan departs from it."
     - "Always name the model: 'Extending <X> (found via <search>)', or 'No existing utility found (searched: <queries>) — is there an example you want me to follow?' The engineer answers in the same round-trip as the plan; no extra stop."
     - "If the engineer points to an example the metadata did not list, propose a Systems/SystemIndex entry for it in the retrospective."
     - "Background job + target files in an unversioned or gitignored folder (the host's personal_not_in_repo list, e.g. Assets/GitIgnoreAssets): the isolation guard refuses every edit there, even through a worktree symlink. The plan must say 'staged in <worktree>/Staging/ + one engineer `! bash` install script', never 'edit in place'. Plan for typecheck to run only after the install."
+    - "A change that requires editing a project's own generated config (a `settings.json` key, a manifest entry) where an idempotent installer/merge tool already exists (e.g., `Tools/setup/install.py`'s settings merge) — propose extending the installer's merge rules, not hand-edit instructions. State this preference in the plan; fall back to hand-edit instructions only when no such installer exists."
     - "If any target file is in a layer repo (AIAgentCoreRules, the host metadata repo), state the worktree plan now, before implementation."
   5_implement:
     - "StopAndVerify pre-generation checks, then write."
@@ -64,6 +70,7 @@ steps:
     - "In a worktree-isolated session, the guard refuses (a) compound commands that contain a heredoc or computed variables, and (b) `git -C <shared checkout>`. Write scripts to `$CLAUDE_JOB_DIR/tmp/<name>.py` and run `python3 <file>` as one plain command. Run ExitWorktree (keep) before any git command on the main checkout."
   5b_audit:   # checkpoint — do not start step 6 until it has run
     - "Run /audit once over every changed C# file, including debug tooling and tests (Skill tool — it forks a fresh subagent; wait for its report). Fix or report each violation. The mechanical tags were already checked per edit by the cslint hook; the audit is the judgement review."
+    - "Re-run /audit after every follow-up revision, not just the first pass — this ensures compliance carries through iterative changes."
     - "Self-review is not a substitute: applying the audit brief inline in this context counts as skipped, and /end-session flags a skipped audit as a router miss."
     - "No C# changed → skip /audit and say so; 6_verify's real-data run is the check."
     - "port_or_cherry_pick: porting already-reviewed commits to another branch (no hand-written C#) → skip /audit and CodingStandards and say so; verify with 6_verify's port_or_cherry_pick recipe."

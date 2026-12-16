@@ -7,14 +7,17 @@ trick project_server.py's own Home tab uses, relying on marked.js passing raw HT
 through instead of treating it as markdown source.
 """
 import functools
+import io
 import json
 import os
 import subprocess
 import sys
+from contextlib import redirect_stdout
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'doc-review'))
+import preview_control  # noqa: E402
 import review_server as view  # noqa: E402
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'session-lifecycle'))
@@ -33,6 +36,7 @@ import rules_view  # noqa: E402
 import sessions_view  # noqa: E402
 import skills_view  # noqa: E402
 import tools_view  # noqa: E402
+import usage_view  # noqa: E402
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 STATIC_DIR = Path(__file__).resolve().parent / 'static'
@@ -49,6 +53,33 @@ SECTIONS = (
     ('Routing + Governance graph', graph_view),
 )
 
+
+FEATURE_REVIEW_BUTTON = (
+    '<button type="button" id="open-feature-review" onclick="openFeatureReview(this)">'
+    'Feature Review</button>'
+)
+
+# Same fetch-then-window.open(name) pattern as review_server.py's own openMermaidEditor:
+# starting (or reusing) a managed preview_control.py server and opening it under a fixed window
+# name re-focuses an already-open tab instead of stacking a new one on every click.
+FEATURE_REVIEW_SCRIPT = """<script>
+async function openFeatureReview(button) {
+  button.disabled = true;
+  try {
+    const res = await fetch("/api/feature-review", { method: "POST" });
+    const data = await res.json();
+    if (data.error) {
+      alert("Error: " + data.error);
+    } else if (data.url) {
+      window.open(data.url, "feature-review");
+    }
+  } catch (err) {
+    alert("Failed to open the Feature Review server: " + err.message);
+  } finally {
+    button.disabled = false;
+  }
+}
+</script>"""
 
 CONFIG_DIALOG = """
 <button type="button" id="open-launch-config">Config</button>
@@ -115,13 +146,15 @@ class DashboardHandler(view.ReviewRequestHandler):
                 self._send_html(view.build_page(
                     self._doc_paths, live=True, tabs=self.dashboard_tabs,
                     extra_head=graph_view.head_extra() + agent_launch.RESUME_SCRIPT + dashboard_projects.REFRESH_SCRIPT
-                    + agent_launch.COMPILE_META_RETRO_SCRIPT
+                    + agent_launch.COMPILE_META_RETRO_SCRIPT + usage_view.BANNER_SCRIPT + FEATURE_REVIEW_SCRIPT
                     + '<script defer src="/static/launch_config.js"></script>',
-                    extra_header_actions=CONFIG_DIALOG,
+                    extra_header_actions=FEATURE_REVIEW_BUTTON + CONFIG_DIALOG,
                 ))
             elif self.path == '/api/state':
                 self.dashboard_tabs = dashboard_tabs(self.repo_root)
                 self._send_json({'mtimes': view._collect_mtimes(self.dashboard_tabs)})
+            elif self.path == '/api/usage':
+                self._send_json({'current': usage_view.current_usage(self.repo_root)})
             elif self.path == '/api/sources':
                 self.dashboard_tabs = dashboard_tabs(self.repo_root)
                 self._send_json(view._collect_sources(self.dashboard_tabs))
@@ -147,6 +180,20 @@ class DashboardHandler(view.ReviewRequestHandler):
 
     def _handle_retro(self):
         params = parse_qs(urlsplit(self.path).query)
+
+        # Check for meta-retro compile report
+        is_meta = params.get('meta', [''])[0] == '1'
+        if is_meta:
+            meta_retro_path = self.repo_root / 'GitIgnoreReports' / 'MetaReviews' / '2026-12-15_MetaRetroCompile.md'
+            if not meta_retro_path.is_file():
+                self.send_error(404)
+                return
+            script_path = str(self.repo_root / 'Tools' / 'session-lifecycle' / 'session_lifecycle.py')
+            out_path = retro_page.render(str(meta_retro_path), script_path)
+            self._send_html(Path(out_path).read_text())
+            return
+
+        # Handle regular session retro
         folder = params.get('folder', [''])[0]
         folder_path = agent_launch.session_folder(self.repo_root, folder)
         retro_md = folder_path / 'retro.md' if folder_path else None
@@ -202,6 +249,9 @@ class DashboardHandler(view.ReviewRequestHandler):
             return
         if self.path == '/api/exit':
             super().do_POST()
+            return
+        if self.path == '/api/feature-review':
+            self._handle_feature_review()
             return
         if self.path == '/api/implement':
             self._handle_implement()
@@ -285,6 +335,19 @@ class DashboardHandler(view.ReviewRequestHandler):
                 result = agent_launch.implement_proposal(self.repo_root, folder, int(number))
                 self._send_json({'results': [dict(result, n=number)]})
         except (ValueError, TypeError, RuntimeError) as error:
+            self._send_json({'error': str(error)}, status=400)
+
+    def _handle_feature_review(self):
+        host = f"127.0.0.1:{self.server.server_address[1]}"
+        if self.headers.get("Host") != host or self.headers.get("Origin") != f"http://{host}":
+            self._send_json({"error": "Open from the dashboard page."}, status=403)
+            return
+        output = io.StringIO()
+        try:
+            with redirect_stdout(output):
+                preview_control.control('start', self.repo_root)
+            self._send_json({'url': output.getvalue().splitlines()[-1]})
+        except (OSError, RuntimeError, subprocess.SubprocessError) as error:
             self._send_json({'error': str(error)}, status=400)
 
     def _handle_compile_meta_retro(self):

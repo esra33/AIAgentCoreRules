@@ -3,7 +3,7 @@
 - **Priority:** Medium
 - **Effort:** Medium
 - **Lane:** small_task
-- **Status:** Open
+- **Status:** Resolved
 
 ## Problem
 
@@ -88,3 +88,39 @@ own local implementation inside AndreaTools, not a cross-repo import.
 - The new `/api/add-subject` route enforces the same basic request-size cap and any same-origin
   check already present on `docs_dashboard.py`'s other POST routes.
 - No files under AIAgentCoreRules' `Tools/dashboard/` are modified by this change.
+
+## Resolution
+
+Implemented entirely in `AndreaTools/Tools/docs_dashboard.py` (545 → 712 lines) — no other file
+in either repo was touched.
+
+- Added `PENDING_SECTION` ("Unsorted -- pending triage"), `_subject_id()` (slug-of-name with a
+  `-2`/`-3`… disambiguator — matched the real id format found in `action_items.json`, which is
+  slugs like `live-logging-habit`, not the numeric ids the Build note assumed) and
+  `create_raw_item()`, which validates non-empty name/description and appends a `REQUIRED_ITEM_FIELDS`-
+  only entry (enrichment fields blank, `done: false`) via the same read/modify/atomic-`.tmp`-replace
+  shape as `set_item_done()`.
+- Added `add_subject_prompt()` (modeled on `investigate_prompt()`) and `add_subject()`, which calls
+  `create_raw_item()` first, then best-effort calls the existing `_spawn_terminal()` with a new
+  `claude` prompt asking the agent to assign the item to one of the *current non-placeholder*
+  sections (or justify a new one) and fill in `tldr`/`benefit`/`industry_example`/`resources`/
+  `full_description`. A spawn failure is caught and returned as `spawn_error` in the response
+  instead of raising, so `create_raw_item()`'s write is never rolled back.
+- Added the `POST /api/add-subject` route to `do_POST`'s existing dispatch, reusing its current
+  `0 < length <= 4096` size cap unchanged. `docs_dashboard.py` has no same-origin/Host check on any
+  of its existing POST routes (`/api/complete`, `/api/investigate`) today, so none was added here —
+  that keeps the new route at parity with its siblings rather than over- or under-protecting it.
+- Added a "+ Research More Subjects" button and a `<dialog>` (name + free-text description only,
+  mirroring `backlog_view.ADD_DIALOG`'s minimal-intake shape) above the Action Items list, plus
+  matching `PAGE_CSS`/`PAGE_JS` to open it, submit to `/api/add-subject`, re-render the list from
+  the response, and surface `spawn_error` inline without closing the dialog on a spawn failure.
+
+Verified (no sibling test suite exists for this tool) against a scratch copy of the real
+`action_items.json` (never the original): empty name/description rejected; two subjects added
+back-to-back got distinct ids and both persisted with the required fields and placeholder section;
+a mocked `_spawn_terminal` failure still left the item persisted with `spawn_error` set; a
+successful spawn's prompt listed only the three real sections, never the `PENDING_SECTION`
+placeholder (caught and fixed a bug where a second pending item would otherwise leak the
+placeholder into the classification prompt); `render_page()` renders the new button/dialog; and a
+live in-process HTTP server confirmed `/api/add-subject` returns 200 and spawns, an oversized body
+is rejected with 400, and an unknown route still 404s.

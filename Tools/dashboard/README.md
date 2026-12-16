@@ -74,6 +74,13 @@ agent and an **Automatic** model, Resume uses a phase recommendation if it is a 
 model choice for that agent. Otherwise launches use the agent's default
 (`haiku` for Claude Code, the CLI’s configured default for Codex).
 
+The Config dialog also carries two more model slots alongside Default Model: **Smallest
+Model** and **Frontier Model**. Both are config-only today — nothing resolves a launch
+against them yet, so they have no effect on Resume/Implement. Frontier Model's **Automatic**
+option is labeled with the most advanced preset for the selected agent (e.g. "Automatic
+(uses opus)" for Claude Code) to show what "unset" means for that field, without wiring any
+actual selection logic — see `Backlog/0015_add-smallest-model-to-the-aiagentcorerules-config.md`.
+
 ## Implement buttons (Retros tab + retro.html)
 
 `retro.html` (rendered by `Tools/session-lifecycle/retro_page.py`, served by this dashboard at
@@ -102,6 +109,17 @@ tab preselects that row via `review_ui.js`'s `folder=` deep-link handling, and
 `review_server.py`'s shared page script handles the generic `?tab=<title>` activation). Only
 when no dashboard is running does it fall back to opening the bare `retro.html` file, so the
 clipboard-copy fallback above still matters for that case.
+
+## Feature Review button
+
+A header-level **Feature Review** button (`POST /api/feature-review`) starts — or reuses, if
+already running and current — this checkout's own managed `doc-review` preview server via
+`preview_control.control('start', ...)` (the same `feature-tracker` mechanism
+`/start-preview-server` drives for a host project's features), then opens its URL in a
+browser tab named `feature-review`. Clicking it again re-focuses that same tab instead of
+stacking a new one — the same `fetch` → `window.open(url, name)` pattern
+`review_server.py`'s own `openMermaidEditor` button uses. This is the server backlog items
+escalated past `/large-task` into `/feature` use for their own Progress/TDD/diagram tracking.
 
 ## Tests
 
