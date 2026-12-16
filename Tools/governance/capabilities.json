@@ -402,6 +402,13 @@
       "human_judgment": "whether an active feature listed here is still genuinely being worked on or should be closed."
     },
     {
+      "id": "dashboard.blackboards_view",
+      "type": "tool-script",
+      "path": "Tools/dashboard/blackboards_view.py",
+      "kind": "deterministic",
+      "human_judgment": "whether a posted entry is accurate and safe for another chunk's session to rely on -- the view itself only renders exactly what blackboard.py already stored."
+    },
+    {
       "id": "dashboard.skills_view",
       "type": "tool-script",
       "path": "Tools/dashboard/skills_view.py",
@@ -428,6 +435,13 @@
       "path": "Tools/doc-review/anchor_resolver.py",
       "kind": "deterministic",
       "human_judgment": "whether a comment anchor reported as orphaned or ambiguous should still be treated as resolved against a specific line anyway."
+    },
+    {
+      "id": "doc-review.blackboard_view",
+      "type": "tool-script",
+      "path": "Tools/doc-review/blackboard_view.py",
+      "kind": "deterministic",
+      "human_judgment": "whether a posted entry is accurate and safe for another chunk's session to rely on -- the view itself only renders exactly what blackboard.py already stored, scoped to this one served project."
     },
     {
       "id": "doc-review.doc_review",
@@ -519,6 +533,13 @@
       "path": "Tools/docs-export/export_confluence.py",
       "kind": "explicit-write",
       "human_judgment": "whether the exported Markdown should be reviewed before importing into Confluence, since wikilink targets become plain text rather than live links."
+    },
+    {
+      "id": "blackboard.blackboard",
+      "type": "tool-script",
+      "path": "Tools/blackboard/blackboard.py",
+      "kind": "deterministic",
+      "human_judgment": "whether a posted finding is accurate and safe for another chunk's session to rely on before acting on it — the tool itself only appends and reads back exactly what it's given."
     },
     {
       "id": "feature-state.backfill_diagram_progress",

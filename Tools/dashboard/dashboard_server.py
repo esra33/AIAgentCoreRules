@@ -28,6 +28,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import agent_launch  # noqa: E402
 import backlog_core  # noqa: E402
 import backlog_view  # noqa: E402
+import blackboards_view  # noqa: E402
 import dashboard_projects  # noqa: E402
 import governance_view  # noqa: E402
 import graph_view  # noqa: E402
@@ -47,6 +48,7 @@ SECTIONS = (
     ('Processes & routing', processes_view),
     ('Skills & commands', skills_view),
     ('Sessions & metrics', sessions_view),
+    ('Blackboards', blackboards_view),
     ('Retros', retros_view),
     ('Backlog', backlog_view),
     ('Tools manual', tools_view),

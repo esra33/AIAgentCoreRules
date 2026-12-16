@@ -38,6 +38,16 @@ steps:
     - "If the engineer accepts: write bugfix_handoff.md in this session's folder (format below), run /end-session for the diagnosis, then print the command and stop."
     - "  claude \"Continue the bug fix from <path to bugfix_handoff.md>: load Processes/BugFix.md and start at step 5.\""
     - "The new session reads the handoff, records lane bug_fix with the same title, and loads the step-5 rules. It does not re-diagnose."
+  4c_parallel_chunks:   # optional — only when the engineer explicitly splits the fix into parallel chunks
+    - "Only if the engineer explicitly chooses to split the fix into parallel chunks (separate
+       Claude Code sessions, each possibly running its own subagents): create one blackboard
+       keyed to the ticket, `python3 Tools/blackboard/blackboard.py create --id <ticket-id>
+       --chunk <orchestrator-name> --description <one line>`, and give each chunk's session the
+       id to join with."
+    - "Each chunk posts findings/status/blockers as it works:
+       `blackboard.py post --id <ticket-id> --chunk <chunk-name> --kind finding|status|question|blocker --text ...`."
+    - "Before closing or merging (step 8), the orchestrating session reads the full log:
+       `blackboard.py read --id <ticket-id>` — resolve any open blocker/question entries first."
   5_fix:
     - "Load rules by what the fix touches: CodingStandards always; ResourceManagementRules for subscriptions/timers/loads; MultyStepOperationsRules for async ordering."
     - "Smallest change that removes the cause. [SURG] — no drive-by refactors; list them as follow-ups instead."

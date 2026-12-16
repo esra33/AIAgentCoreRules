@@ -4,7 +4,8 @@
 - **Effort:** Medium
 - **Lane:** investigation
 - **Depends on:** none
-- **Status:** Open
+- **Status:** Resolved — see [Resolution](#resolution) below. Investigation document:
+  `Assets/GitIgnoreAssets/DesignDocuments/IntraModelCommunication.md`.
 
 ## Problem
 I'm looking into reducing the cost of intra model communication and a friend was looking into a similar issue and shared his investigation results, so I want us to evaluate them and implement the ones that make the most sense to our tools
@@ -132,3 +133,50 @@ JSON schema would make cheaper to parse and impossible to misformat.
   Anthropic/OpenAI SDK directly"), consistent with how Backlog 0031 and 0009 closed out their own
   "not yet" recommendations.
 - The document cross-references Backlog 0024 rather than re-scoping its blackboard/state work.
+
+## Resolution
+
+Investigation complete: `Assets/GitIgnoreAssets/DesignDocuments/IntraModelCommunication.md`.
+
+**Decision: no new communication mechanism adopted.** The mapping onto this repo's existing
+mechanisms holds for four of the five research categories, with one correction to this backlog's
+own Problem section: `ReportFindings` is **not** actually the output mechanism `/audit` or
+`/pr-review` use (grep confirmed zero references outside this backlog file) — both instead use an
+unvalidated YAML-in-prose convention, which is weaker "structured messaging" than first claimed
+and strengthens rather than weakens the case for the fan-out audit below.
+
+Every `[DELEGATE]`-routed fan-out point in the repo was audited (Explore-agent surveys,
+`/audit`'s and `/pr-review`'s >8/>10-file split-and-merge branches, and
+`/review-correction-candidates`' per-candidate parallel classification). Explore-agent surveys
+gain nothing from a schema (the prose map is the deliverable). Three genuine candidates exist
+where the receiving shape is already fixed: `/audit`'s and `/pr-review`'s rare large-batch
+fan-out branches, and — the clean, recommended one —
+`Skills/review-correction-candidates/SKILL.md`'s per-candidate three-way classification, already
+a pure parallel map over a typed record (`Tools/correction-candidates/correction_candidates.py:67-71`)
+returning a closed enum. A key trap surfaced during the audit: the Workflow tool's own usage
+gating means any adoption must be declared inside the target skill's own SKILL.md (satisfying its
+"user invoked a skill whose instructions tell you to call Workflow" exception), not as a
+MetaRouter-wide policy — this ruled out a repo-wide rule change in favor of a scoped, per-skill
+change.
+
+Emergent-protocol and latent-space communication are confirmed not applicable: this repo has no
+direct Anthropic/OpenAI SDK call site anywhere (re-confirmed on top of Backlog 0031's existing
+grep), only CLI-subprocess invocations of `claude`/`codex` through one chokepoint
+(`Tools/session-lifecycle/resume_launch.py`'s `build_command()`). Named trigger for revisiting:
+if a tool in this repo starts calling the Anthropic/OpenAI SDK directly. (Backlog 0031 itself
+remains Open, mid-investigation on the adjacent batch-API question grounded in the same finding —
+not cited as already closed.)
+
+Backlog 0024 is cross-referenced, not re-scoped: the blackboard mechanism
+(`feature_state.py`/`audit.py`) was re-verified healthy with no gap found, and 0024 already owns
+further work on it.
+
+**Next step:** `/small-task` to rewrite `Skills/review-correction-candidates/SKILL.md` step 2 to
+use the Workflow tool's `parallel()` with a typed verdict schema (document's Work breakdown item
+1). The `/audit` and `/pr-review` large-batch fan-out candidates (items 2-3) are deliberately left
+open, pending a frequency check, rather than bundled in here.
+
+**Follow-up:** digging deeper into the shared-state/blackboard finding above surfaced a real,
+narrower gap this investigation didn't cover — parallel bug-fix chunks run as *separate Claude
+Code sessions* (not covered by `feature_state.py`'s feature-schema-locked model). Tracked and
+built out separately as [[0042]], to avoid retroactively rescoping this already-resolved item.
