@@ -47,6 +47,16 @@ whose directory no longer exists on disk. It only needs to prune the registry fi
 from scratch every cycle and diffs by content hash (`review_server.py`'s `_tab_mtime`), so a newly
 registered or pruned project surfaces on the next poll with no extra plumbing.
 
+## Feature Review button
+
+A header-level **Feature Review** button starts (or reuses, if already running and not stale)
+this checkout's own managed [[12_DocReview|doc-review]] preview server — the same
+`preview_control.py` `feature-tracker` mechanism `/start-preview-server` uses for a host
+project — and opens its URL in a browser tab named `feature-review`, so a second click
+re-focuses that tab instead of opening a duplicate. This is the server backlog items that
+outgrow `/large-task` and move into `/feature` use for their own Progress/TDD/diagram
+tracking.
+
 ## Tabs
 
 - **Rules & tags** — every `Rules/*.md` file's `## apply:` classification (always, or on-demand

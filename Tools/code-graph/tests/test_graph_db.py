@@ -8,6 +8,7 @@ from pathlib import Path
 TOOL_DIR = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(TOOL_DIR))
 
+import graph_db  # noqa: E402
 from graph_db import GraphDb, GraphDbError  # noqa: E402
 
 # Subset of codeindex.py's SCHEMA (schema_version 4) -- the tables and columns this tool reads.
@@ -32,6 +33,8 @@ CREATE TABLE type_ref(id INTEGER PRIMARY KEY, owner_id INTEGER NOT NULL, member_
 """
 
 # (id, name, arity, namespace, kind, file_id, line, is_abstract)
+# DEPENDENCY: test_graph_control.py imports build_fixture_db and hardcodes expected counts['type'] value.
+# Adding/removing rows here must update that assertion too.
 TYPES = [
     (1, 'IEventManager', 0, 'Events', 'interface', 1, 3, 0),
     (2, 'EventManagerBase', 0, 'Events', 'class', 2, 5, 1),
@@ -108,6 +111,17 @@ class GraphDbTest(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.mkdtemp()
         self.db = GraphDb(build_fixture_db(self.tmp))
+
+    def test_schema_version_matches_codeindex(self):
+        """Verify graph_db schema stays in sync with codeindex after any bump."""
+        unity_tools_dir = TOOL_DIR.parent / 'unity-tools'
+        sys.path.insert(0, str(unity_tools_dir))
+        from codeindex import SCHEMA_VERSION as codeindex_version
+        self.assertEqual(
+            graph_db.SCHEMA_VERSION,
+            codeindex_version,
+            "codeindex schema bumped: check graph_db queries still match, then bump graph_db.SCHEMA_VERSION"
+        )
 
     def test_status_reports_meta_and_counts(self):
         status = self.db.status()

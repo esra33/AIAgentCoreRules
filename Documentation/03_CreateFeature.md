@@ -15,6 +15,15 @@ Existing features resume with their recorded workflow and approvals. Version 2 u
 
 The working folder comes from `Tools/setup/project_config.py --project <project-root> get features`. It contains `<FeatureName>_TDD.md`, `_TaskList.md`, `_UseCases.md`, `state.json`, generated `_Progress.md`, reports and diagram sources. Resume with `/resume-work <FeatureName>`; it selects the phase index by `workflow_version`.
 
+## Working Across Sessions
+
+| Task | Workflow |
+| --- | --- |
+| Close a feature | `/close-feature <Name> [reason]` — status picker (abandoned, superseded, on_hold, complete); reason appended to `## Closed history` section in Progress. |
+| Reopen a closed feature | `/reopen-feature [Name]` — return a closed (not complete) feature to in_progress. No name → choose from closed features. |
+| List closed features | `session_lifecycle.py features --closed` — lists all closed features that can be reopened (complete features omitted). |
+| List active features | `/active-features` — shows current phase, status, next step for each in-progress feature. Closed features are hidden. |
+
 ### Phase 3 Implementation report
 
 Record the Mermaid scaffold preview outcome in the Implementation report. Include how the preview-generated paths compared with the approved File Plan, who owns the scaffold work, and any unsupported Mermaid constructs. Explicitly record `None` if the preview found no unsupported constructs. If a migrated feature lacks historical preview evidence, record the outcome as `Unavailable`. Use `Skipped` only when there is evidence that the preview was skipped.

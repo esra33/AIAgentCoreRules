@@ -37,12 +37,23 @@ function selectRetroRow(row) {
     return;
   }
   document.querySelectorAll('.retro-row').forEach((el) => el.classList.toggle('active', el === row));
-  frame.src = '/retro?folder=' + encodeURIComponent(row.dataset.folder);
+  if (row.classList.contains('meta-retro')) {
+    frame.src = '/retro?meta=1';
+  } else {
+    frame.src = '/retro?folder=' + encodeURIComponent(row.dataset.folder);
+  }
 }
 
 document.addEventListener('click', (event) => {
-  if (event.target.closest('a')) {
-    return;  // let the title link open its own new tab, as before
+  const link = event.target.closest('a');
+  const retroRow = event.target.closest('.retro-row');
+  if (link && retroRow && !event.ctrlKey && !event.metaKey) {
+    event.preventDefault();
+    selectRetroRow(retroRow);
+    return;
+  }
+  if (link) {
+    return;  // let other links open normally
   }
   const backlogRow = event.target.closest('.backlog-row');
   if (backlogRow) {
@@ -181,6 +192,128 @@ if (openBacklogAdd) {
     }
   });
 }
+
+// Generic client-side filter/sort for a plain server-rendered <table data-table="id">, keyed
+// purely off that attribute plus each row's data-* attributes and each sortable header's
+// data-sort-key (optional data-sort-order="A,B,C" for a rank sort instead of alphabetical) --
+// no reference to any specific view module (e.g. backlog_view.py). A future Markdown-backlog-
+// style controller opts in by emitting the same markup shape and loading this file, or copying
+// this one function, instead of writing its own filter/sort code.
+function toDatasetKey(attribute) {
+  return attribute.replace(/-([a-z])/g, (_, letter) => letter.toUpperCase());
+}
+
+function initSortableFilterableTable(table) {
+  const id = table.dataset.table;
+  const tbody = table.querySelector('tbody');
+  if (!tbody) {
+    return;
+  }
+  const originalOrder = Array.from(tbody.querySelectorAll('tr'));
+  const toolbar = document.querySelector('[data-table-toolbar="' + id + '"]');
+  const countEl = document.querySelector('[data-table-count="' + id + '"]');
+  const countLabel = countEl ? (countEl.dataset.countLabel || '') : '';
+  const total = originalOrder.length;
+  let sortKey = null;
+  let sortDir = 'asc';
+
+  function updateCount(visible) {
+    if (!countEl) {
+      return;
+    }
+    countEl.textContent = visible === total
+      ? countLabel + ' (' + total + ')'
+      : countLabel + ' (' + visible + ' of ' + total + ')';
+  }
+
+  function applyFilters() {
+    const textInput = toolbar ? toolbar.querySelector('[data-filter-text]') : null;
+    const textKey = textInput ? toDatasetKey(textInput.dataset.filterText) : null;
+    const textValue = textInput ? textInput.value.trim().toLowerCase() : '';
+    const selects = toolbar ? Array.from(toolbar.querySelectorAll('[data-filter-field]')) : [];
+    let visible = 0;
+    tbody.querySelectorAll('tr').forEach((row) => {
+      let match = true;
+      if (textKey && textValue && !(row.dataset[textKey] || '').toLowerCase().includes(textValue)) {
+        match = false;
+      }
+      if (match) {
+        for (const select of selects) {
+          const value = select.value;
+          if (!value) {
+            continue;
+          }
+          const field = toDatasetKey(select.dataset.filterField);
+          if ((row.dataset[field] || '') !== value) {
+            match = false;
+            break;
+          }
+        }
+      }
+      row.hidden = !match;
+      if (match) {
+        visible += 1;
+      }
+    });
+    updateCount(visible);
+  }
+
+  function applySort() {
+    if (!sortKey) {
+      return;
+    }
+    const header = table.querySelector('[data-sort-key="' + sortKey + '"]');
+    const order = header && header.dataset.sortOrder ? header.dataset.sortOrder.split(',') : null;
+    const field = toDatasetKey(sortKey);
+    const rows = Array.from(tbody.querySelectorAll('tr'));
+    rows.sort((a, b) => {
+      const av = a.dataset[field] || '';
+      const bv = b.dataset[field] || '';
+      const cmp = order ? order.indexOf(av) - order.indexOf(bv) : av.localeCompare(bv);
+      return sortDir === 'asc' ? cmp : -cmp;
+    });
+    rows.forEach((row) => tbody.appendChild(row));
+  }
+
+  table.querySelectorAll('[data-sort-key]').forEach((button) => {
+    button.addEventListener('click', () => {
+      const key = button.dataset.sortKey;
+      if (sortKey === key) {
+        sortDir = sortDir === 'asc' ? 'desc' : 'asc';
+      } else {
+        sortKey = key;
+        sortDir = 'asc';
+      }
+      table.querySelectorAll('[data-sort-key]').forEach((other) => other.closest('th').removeAttribute('aria-sort'));
+      button.closest('th').setAttribute('aria-sort', sortDir === 'asc' ? 'ascending' : 'descending');
+      applySort();
+    });
+  });
+
+  if (toolbar) {
+    toolbar.addEventListener('input', applyFilters);
+    toolbar.addEventListener('change', applyFilters);
+    const resetButton = toolbar.querySelector('[data-table-reset]');
+    if (resetButton) {
+      resetButton.addEventListener('click', () => {
+        const textInput = toolbar.querySelector('[data-filter-text]');
+        if (textInput) {
+          textInput.value = '';
+        }
+        toolbar.querySelectorAll('[data-filter-field]').forEach((select) => { select.value = ''; });
+        sortKey = null;
+        sortDir = 'asc';
+        table.querySelectorAll('[data-sort-key]').forEach((button) => button.closest('th').removeAttribute('aria-sort'));
+        originalOrder.forEach((row) => tbody.appendChild(row));
+        applyFilters();
+      });
+    }
+  }
+
+  applyFilters();
+}
+
+document.querySelectorAll('table[data-table]').forEach(initSortableFilterableTable);
 
 // /end-session hands off to an already-running dashboard via ?tab=Retros&folder=<name>
 // (session_lifecycle.py's retro_open_target()) -- preselect that folder's row once it exists.

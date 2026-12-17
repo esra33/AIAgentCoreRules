@@ -1,5 +1,8 @@
 """Integration checks for first-install host metadata placement."""
 
+import argparse
+import contextlib
+import io
 import json
 import importlib.util
 import os
@@ -267,10 +270,14 @@ class BootstrapTests(unittest.TestCase):
         self.assertEqual({"type": "command", "command": "mine.sh"}, settings["statusLine"])
         self.assertNotIn("statusLine", result.stdout)   # silent skip, like an already-present hook
 
-    def test_install_from_the_core_checkout_itself_is_refused(self):
+    def test_install_from_the_core_checkout_itself_self_hosts(self):
+        """Backlog/0032: AIAgentCoreRules installing into itself (no host project above it) is a
+        supported dogfood case, not a refusal -- `check` from the real checkout previews a
+        self-hosted setup without writing anything (dry run)."""
         result = self.run_script("check", cwd=CORE_ROOT)
-        self.assertNotEqual(result.returncode, 0)
-        self.assertIn("checkout itself", result.stderr)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertNotIn("checkout itself", result.stderr)
+        self.assertIn("core: self-hosting", result.stdout)
 
     def test_missing_project_folder_is_refused(self):
         result = self.run_script("--project", str(self.root / "Missing"), "check")
@@ -297,6 +304,84 @@ class BootstrapTests(unittest.TestCase):
             self.assertIn("alive=2", result.stdout, f"{shell}: {result.stderr}")
             self.assertNotIn("errexit-on", result.stdout, shell)
             self.assertIn("instead of sourcing", result.stderr, shell)
+
+
+class SelfHostingTests(unittest.TestCase):
+    """A standalone checkout installing into itself -- CORE_ROOT patched to a throwaway git repo
+    so a real (non-dry-run) install can be exercised without touching the live AIAgentCoreRules
+    checkout this suite runs from (see BootstrapTests for that read-only, dry-run coverage)."""
+
+    def setUp(self):
+        spec = importlib.util.spec_from_file_location("setup_install_selfhost", INSTALLER)
+        self.installer = importlib.util.module_from_spec(spec)
+        sys.path.insert(0, str(INSTALLER.parent))
+        try:
+            spec.loader.exec_module(self.installer)
+        finally:
+            sys.path.pop(0)
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.root = Path(self.temp.name).resolve()
+        subprocess.run(["git", "init", "-q", str(self.root)], check=True)
+        self.installer.CORE_ROOT = str(self.root)
+        self.installer.dashboard_projects = None   # isolate from the real ~/.dashboard_config
+        (self.root / "Skills" / "demo").mkdir(parents=True)
+        (self.root / "Skills" / "demo" / "SKILL.md").write_text("---\nname: demo\n---\n")
+
+    def install(self, dry_run=False):
+        args = argparse.Namespace(dry_run=dry_run, agent="claude", semantic_search="no")
+        with contextlib.redirect_stdout(io.StringIO()) as output:
+            returncode = self.installer.cmd_install(args, str(self.root))
+        return returncode, output.getvalue()
+
+    def test_self_host_install_links_core_to_itself(self):
+        returncode, log = self.install()
+        self.assertEqual(returncode, 0, log)
+        self.assertIn("core: self-hosting", log)
+
+    def test_self_host_claude_md_imports_are_root_relative(self):
+        self.install()
+        content = (self.root / "CLAUDE.md").read_text()
+        self.assertIn("@Rules/MetaRouter.md", content)
+        self.assertIn("@Rules/StopAndVerify.md", content)
+        self.assertIn("@Rules/CoreTags.md", content)
+        self.assertIn("@Rules/GovernancePolicy.md", content)
+        self.assertNotIn("GitIgnoredExternals", content)
+        self.assertNotIn("GitIgnoreExternals", content)
+
+    def test_self_host_settings_hooks_drop_the_externals_prefix(self):
+        self.install()
+        settings = json.loads((self.root / ".claude/settings.json").read_text())
+        start_hook = settings["hooks"]["SessionStart"][0]["hooks"][0]["command"]
+        self.assertIn("python3 Tools/session-lifecycle/session_lifecycle.py hook-start", start_hook)
+        self.assertNotIn("GitIgnoredExternals", start_hook)
+        self.assertEqual(
+            {"type": "command", "command": f"python3 {self.root}/Tools/session-lifecycle/session_lifecycle.py statusline"},
+            settings["statusLine"],
+        )
+        self.assertNotIn("GitIgnoredExternals", settings["worktree"]["symlinkDirectories"])
+        self.assertIn(".claude/skills", settings["worktree"]["symlinkDirectories"])
+
+    def test_self_host_skips_host_metadata_and_project_config(self):
+        returncode, log = self.install()
+        self.assertEqual(returncode, 0, log)
+        self.assertIn("host metadata: skipped", log)
+        self.assertIn("ai-agent-core.json: skipped", log)
+        self.assertFalse((self.root / "ai-agent-core.json").exists())
+        self.assertFalse((self.root / "AIMetaData").exists())
+
+    def test_self_host_links_its_own_skills(self):
+        self.install()
+        link = self.root / ".claude/skills/demo"
+        self.assertTrue(link.is_symlink())
+        self.assertEqual(link.resolve(), (self.root / "Skills/demo").resolve())
+
+    def test_self_host_check_previews_without_writing(self):
+        returncode, log = self.install(dry_run=True)
+        self.assertEqual(returncode, 0, log)
+        self.assertIn("core: self-hosting", log)
+        self.assertFalse((self.root / "CLAUDE.md").exists())
+        self.assertFalse((self.root / ".claude/settings.json").exists())
 
 
 class DefaultCommandTests(unittest.TestCase):

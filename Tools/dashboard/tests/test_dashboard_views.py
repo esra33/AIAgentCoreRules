@@ -2,10 +2,12 @@
 
     python3 -m unittest discover -s Tools/dashboard/tests -p 'test_*.py'
 """
+import json
 import os
 import shutil
 import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -14,6 +16,7 @@ TOOL_DIR = Path(__file__).resolve().parents[1]
 if str(TOOL_DIR) not in sys.path:
     sys.path.insert(0, str(TOOL_DIR))
 
+import backlog_core  # noqa: E402
 import backlog_view  # noqa: E402
 import dashboard_projects  # noqa: E402
 import governance_view  # noqa: E402
@@ -24,6 +27,7 @@ import rules_view  # noqa: E402
 import sessions_view  # noqa: E402
 import skills_view  # noqa: E402
 import tools_view  # noqa: E402
+import usage_view  # noqa: E402
 
 
 class FixtureTestCase(unittest.TestCase):
@@ -224,54 +228,40 @@ class SessionsViewTests(FixtureTestCase):
         self.assertIn(self.root.name, html)
 
 
-RETRO_FIXTURE = (
-    "# Retro\n\n"
-    "## Proposed changes\n"
-    "| # | File | Change | Why |\n"
-    "|---|---|---|---|\n"
-    "| 1 | foo.py | do X | because |\n"
-)
+class UsageViewTests(FixtureTestCase):
+    NOW = time.time()
 
+    def write_plan(self, root, captured_at, **limits):
+        path = root / 'GitIgnoreReports' / 'Sessions' / 'plan_usage.json'
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps({'captured_at': captured_at, 'rate_limits': limits}))
 
-class RetrosViewTests(FixtureTestCase):
-    def write_retro(self, folder, root=None, **fields):
-        base = {'title': folder, 'lane': 'bug_fix', 'work_type': 'bug_fix',
-                'started_at': '2026-01-01T00:00:00-08:00', 'inaccuracies': [], 'iterations': [],
-                'project_dir': str(root or self.root)}
-        base.update(fields)
-        import json
-        folder_path = (root or self.root) / 'GitIgnoreReports' / 'Sessions' / folder
-        folder_path.mkdir(parents=True, exist_ok=True)
-        (folder_path / 'session.json').write_text(json.dumps(base))
-        (folder_path / 'retro.md').write_text(RETRO_FIXTURE)
+    def test_no_capture_anywhere_gives_no_plan(self):
+        self.assertIsNone(usage_view.freshest_plan(self.root, now=self.NOW))
+        self.assertIsNone(usage_view.current_usage(self.root, now=self.NOW)['plan'])
 
-    def test_no_retros_is_empty_not_an_error(self):
-        html = retros_view.render_html(self.root)
-        self.assertIn('No retros recorded yet.', html)
-
-    def test_session_without_retro_is_excluded(self):
-        self.write_retro('2026-01-01_0900_bug_fix_aaa')
-        (self.root / 'GitIgnoreReports' / 'Sessions' / '2026-01-01_0900_bug_fix_aaa' / 'retro.md').unlink()
-        html = retros_view.render_html(self.root)
-        self.assertIn('No retros recorded yet.', html)
-
-    def test_lists_retro_with_project_column(self):
-        self.write_retro('2026-01-01_0900_bug_fix_aaa', title='Fixed the thing')
-        html = retros_view.render_html(self.root)
-        self.assertIn('<th>Project</th>', html)
-        self.assertIn('Fixed the thing', html)
-        self.assertIn(self.root.name, html)
-
-    def test_aggregates_retros_from_a_registered_project(self):
+    def test_picks_the_freshest_capture_across_known_roots(self):
         other_root = Path(tempfile.mkdtemp())
         self.addCleanup(shutil.rmtree, other_root)
         dashboard_projects.write_roots([str(other_root)])
-        self.write_retro('2026-01-01_0900_bug_fix_aaa', title='Local retro')
-        self.write_retro('2026-02-01_0900_bug_fix_bbb', root=other_root, title='Other project retro')
-        html = retros_view.render_html(self.root)
-        self.assertIn('Local retro', html)
-        self.assertIn('Other project retro', html)
-        self.assertIn(other_root.name, html)
+        self.write_plan(self.root, self.NOW - 600, five_hour={'used_percentage': 10})
+        self.write_plan(other_root, self.NOW - 60, five_hour={'used_percentage': 77})
+        plan = usage_view.freshest_plan(self.root, now=self.NOW)
+        self.assertEqual(77, plan['windows'][0]['used_percentage'])
+
+    def test_missing_capture_on_one_root_is_not_an_error(self):
+        other_root = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, other_root)
+        dashboard_projects.write_roots([str(other_root)])
+        self.write_plan(self.root, self.NOW - 60, five_hour={'used_percentage': 42})
+        plan = usage_view.freshest_plan(self.root, now=self.NOW)
+        self.assertEqual(42, plan['windows'][0]['used_percentage'])
+
+    def test_old_capture_is_flagged_stale(self):
+        self.write_plan(self.root, self.NOW - usage_view.perf_view.PLAN_STALE_SECONDS - 1,
+                         five_hour={'used_percentage': 5})
+        plan = usage_view.freshest_plan(self.root, now=self.NOW)
+        self.assertTrue(plan['stale'])
 
 
 class BacklogViewTests(FixtureTestCase):
@@ -287,50 +277,9 @@ class BacklogViewTests(FixtureTestCase):
         self.assertIn('No backlog items found.', html)
         self.assertIn('open-backlog-add', html)  # the add button still offers a first item
 
-    def test_create_item_writes_next_numbered_file_with_open_status(self):
-        self.write_item('0001_existing.md')
-        item = backlog_view.create_item(
-            self.root, 'New Idea', 'Do the thing.', 'Medium', 'Small', 'small_task')
-        self.assertEqual(item['filename'], '0002_new-idea.md')
-        self.assertEqual(item['status'], 'Open')
-        self.assertFalse(item['closed'])
-        self.assertIn('Do the thing.', item['source'])
-
-    def test_create_item_rejects_missing_fields_and_bad_enum_values(self):
-        with self.assertRaises(ValueError):
-            backlog_view.create_item(self.root, '', 'desc', 'High', 'Small', 'small_task')
-        with self.assertRaises(ValueError):
-            backlog_view.create_item(self.root, 'Title', '', 'High', 'Small', 'small_task')
-        with self.assertRaises(ValueError):
-            backlog_view.create_item(self.root, 'Title', 'desc', 'Urgent', 'Small', 'small_task')
-
-    def test_disregard_item_marks_status_skipped_and_keeps_body(self):
-        self.write_item('0001_idea.md', status='Open', body='## Problem\nKeep this text.\n')
-        item = backlog_view.disregard_item(self.root, '0001_idea.md')
-        self.assertEqual(item['status'], 'Skipped')
-        self.assertTrue(item['closed'])
-        self.assertIn('Keep this text.', item['source'])
-
-    def test_disregard_item_rejects_an_already_closed_item(self):
-        self.write_item('0001_idea.md', status='Resolved')
-        with self.assertRaises(ValueError):
-            backlog_view.disregard_item(self.root, '0001_idea.md')
-
-    def test_remove_item_requires_skipped_status_first(self):
-        self.write_item('0001_idea.md', status='Open')
-        with self.assertRaises(ValueError):
-            backlog_view.remove_item(self.root, '0001_idea.md')
-        self.assertTrue((self.root / 'Backlog' / '0001_idea.md').exists())
-
-    def test_remove_item_deletes_a_skipped_item(self):
-        self.write_item('0001_idea.md', status='Skipped')
-        result = backlog_view.remove_item(self.root, '0001_idea.md')
-        self.assertEqual(result['filename'], '0001_idea.md')
-        self.assertFalse((self.root / 'Backlog' / '0001_idea.md').exists())
-
     def test_render_detail_shows_implement_and_disregard_for_open_items(self):
         self.write_item('0001_idea.md', status='Open')
-        item = backlog_view.read_item(self.root, '0001_idea.md')
+        item = backlog_core.read_item(self.root, '0001_idea.md')
         html = backlog_view.render_detail(item)
         self.assertIn('id="implement-backlog"', html)
         self.assertIn('id="disregard-backlog"', html)
@@ -338,7 +287,7 @@ class BacklogViewTests(FixtureTestCase):
 
     def test_render_detail_shows_remove_for_skipped_items(self):
         self.write_item('0001_idea.md', status='Skipped')
-        item = backlog_view.read_item(self.root, '0001_idea.md')
+        item = backlog_core.read_item(self.root, '0001_idea.md')
         html = backlog_view.render_detail(item)
         self.assertIn('id="remove-backlog"', html)
         self.assertNotIn('id="implement-backlog"', html)
@@ -346,11 +295,55 @@ class BacklogViewTests(FixtureTestCase):
 
     def test_render_detail_shows_closed_message_for_other_closed_statuses(self):
         self.write_item('0001_idea.md', status='Resolved')
-        item = backlog_view.read_item(self.root, '0001_idea.md')
+        item = backlog_core.read_item(self.root, '0001_idea.md')
         html = backlog_view.render_detail(item)
         self.assertIn('This item is closed.', html)
         self.assertNotIn('id="implement-backlog"', html)
         self.assertNotIn('id="remove-backlog"', html)
+
+    def test_render_html_includes_effort_and_lane_columns_and_row_data_attributes(self):
+        self.write_item('0001_idea.md', status='Open')
+        html = backlog_view.render_html(self.root)
+        self.assertIn('>Small</td>', html)
+        self.assertIn('>small_task</td>', html)
+        self.assertIn('data-title="Idea"', html)
+        self.assertIn('data-priority="High"', html)
+        self.assertIn('data-effort="Small"', html)
+        self.assertIn('data-lane="small_task"', html)
+        self.assertIn('data-status="open"', html)
+
+    def test_render_html_marks_closed_items_with_data_status_closed(self):
+        self.write_item('0001_idea.md', status='Skipped')
+        html = backlog_view.render_html(self.root)
+        self.assertIn('data-status="closed"', html)
+
+    def test_render_html_includes_filter_toolbar(self):
+        self.write_item('0001_idea.md')
+        html = backlog_view.render_html(self.root)
+        self.assertIn('data-table-toolbar="backlog"', html)
+        self.assertIn('data-filter-text="title"', html)
+        self.assertIn('data-filter-field="priority"', html)
+        self.assertIn('data-filter-field="effort"', html)
+        self.assertIn('data-filter-field="lane"', html)
+        self.assertIn('data-filter-field="status"', html)
+        self.assertIn('data-table-reset="backlog"', html)
+
+    def test_render_html_marks_table_and_sortable_rank_ordered_headers(self):
+        self.write_item('0001_idea.md')
+        html = backlog_view.render_html(self.root)
+        self.assertIn('data-table="backlog"', html)
+        self.assertIn('data-sort-key="title"', html)
+        self.assertIn('data-sort-key="priority" data-sort-order="High,Medium,Low"', html)
+        self.assertIn('data-sort-key="effort" data-sort-order="Small,Medium,Large"', html)
+        self.assertIn('data-sort-key="lane"', html)
+        self.assertIn('data-sort-key="status"', html)
+
+    def test_render_html_count_header_carries_label_and_total_for_js(self):
+        self.write_item('0001_idea.md')
+        self.write_item('0002_another.md')
+        html = backlog_view.render_html(self.root)
+        self.assertIn('data-table-count="backlog" data-count-label="Backlog"', html)
+        self.assertIn('Backlog (2)', html)
 
 
 class ToolsViewTests(FixtureTestCase):

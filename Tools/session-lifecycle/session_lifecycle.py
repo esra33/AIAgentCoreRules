@@ -128,7 +128,8 @@ LINT_MAX_ROWS = 15
 CONTEXT_ACTIVE_WINDOW_SECONDS = 60 * 60   # = perf_view.ACTIVE_WINDOW_SECONDS, so the tab and the hook agree
 # hook-bash (MR-20261016-05): a shell read of a rule file only reaches the router trace by inference.
 # Only at a command position (start, or after ; && || |), so a quoted or heredoc mention is silent.
-SHELL_RULE_READ = re.compile(r"(?:^|[;&|]|\$\()\s*(?:cat|sed|head|tail)\b[^|;&\n]*?(\S*\b(?:Rules|Processes|Systems|SystemPatterns|Skills)/\S*\.md)",
+# Extended to include grep/egrep/rg to enforce Read usage for rule/process file searches.
+SHELL_RULE_READ = re.compile(r"(?:^|[;&|]|\$\()\s*(?:cat|sed|head|tail|grep|egrep|rg)\b[^|;&\n]*?(\S*\b(?:Rules|Processes|Systems|SystemPatterns|Skills)/\S*\.md)",
                              re.MULTILINE)
 # import_roots' self-hosting fallback (retro e0c50059 #1): top-level layer directories to treat as
 # roots when project_dir has no CLAUDE.md/AGENTS.md imports to derive them from. Same set as
@@ -472,6 +473,7 @@ def router_trace(state, project_dir):
                     targets, bases = [], [project_dir]
                     if block.get("name") == "Read":
                         # Rules, processes and index entries are .md; a tool's source is not a load.
+                        # Only .md targets count as router loads; tool source reads are working context.
                         targets = [path for path in [tool_input.get("file_path", "")] if path.endswith(".md")]
                     elif block.get("name") == "Bash":
                         command = tool_input.get("command", "")
@@ -494,14 +496,18 @@ def router_trace(state, project_dir):
                         if root is None:
                             continue
                         # Documentation/ mirrors the rules for humans and is never a routing load.
-                        if os.path.relpath(real, os.path.realpath(root)).split(os.sep)[0] == "Documentation":
-                            continue
+                        # Tools/**README.md is tool documentation, not a routing load.
+                        rel_parts = os.path.relpath(real, os.path.realpath(root)).split(os.sep)
+                        if rel_parts[0] in ("Documentation", "Tools"):
+                            if rel_parts[0] == "Documentation" or (rel_parts[0] == "Tools" and os.path.basename(real) == "README.md"):
+                                continue
                         key = (real, via)
                         if key in seen:
                             # A file first seen in a shell command and Read later was loaded properly.
                             first = seen[key]
                             if block.get("name") == "Read" and first["via"].endswith("Bash"):
-                                first["via"] += " → Read"
+                                # Upgrade the trace's via label from Bash to Read instead of keeping first heuristic.
+                                first["via"] = first["via"].replace(" · Bash", " · Read")
                             continue
                         seen[key] = {"file": display_path(absolute, project_dir, roots),
                                      "via": "%s · %s" % (via, block.get("name")),
@@ -1688,11 +1694,24 @@ def typecheck_lines(state):
     return lines
 
 
-def set_work_type(state, work_type, source):
+def set_work_type(state, work_type, source, timestamp=None):
+    timestamp = timestamp or now_iso()
     if state.get("work_type") and state["work_type"] != work_type:
-        state.setdefault("work_type_history", []).append({"at": now_iso(), "from": state["work_type"], "to": work_type})
+        state.setdefault("work_type_history", []).append({"at": timestamp, "from": state["work_type"], "to": work_type})
     state["work_type"] = work_type
     state["work_type_source"] = source
+
+
+def parse_at(value):
+    """Validates/normalizes a --at ISO8601 timestamp (so set --lane/--work-type recorded after the
+    fact keeps its real timestamp instead of now_iso()). Exits with a clear error if unparseable."""
+    try:
+        moment = datetime.datetime.fromisoformat(value.replace("Z", "+00:00"))
+    except ValueError:
+        sys.exit("--at %r is not a valid ISO 8601 timestamp" % value)
+    if moment.tzinfo is None:
+        moment = moment.astimezone()
+    return moment.isoformat(timespec="seconds")
 
 
 def cmd_set(args):
@@ -1703,17 +1722,20 @@ def cmd_set(args):
         # files and Phase 8 reference (MR-20261009-04).
         sys.exit("Session %s was closed by /end-session as lane %s; start a fresh session for the %s "
                  "work instead of relabelling this one." % (state["session_id"][:8], state["lane"], args.lane))
+    timestamp = parse_at(args.at) if getattr(args, "at", None) else now_iso()
     if args.lane:
         # Keep earlier lanes: a mid-session change (e.g. a BugFix detour) must stay auditable.
-        if state.get("lane") and state["lane"] != args.lane:
-            state.setdefault("lane_history", []).append({"at": now_iso(), "from": state["lane"], "to": args.lane})
+        lane_changed = state.get("lane") and state["lane"] != args.lane
+        if lane_changed:
+            state.setdefault("lane_history", []).append({"at": timestamp, "from": state["lane"], "to": args.lane})
             offer_fresh_session(state, args.lane)
         state["lane"] = args.lane
     if args.work_type:
-        set_work_type(state, args.work_type, "explicit")
+        set_work_type(state, args.work_type, "explicit", timestamp)
     elif args.lane and state.get("work_type_source") != "explicit":
         # Until a work type is given, follow the lane, so every session gets one.
-        set_work_type(state, LANE_WORK_TYPE[args.lane], "lane")
+        # Auto-reset when lane changes to prevent leaving outdated work types (e.g. "question" from investigation).
+        set_work_type(state, LANE_WORK_TYPE[args.lane], "lane", timestamp)
     if args.name:
         state["name"] = args.name
     if args.feature:
@@ -1740,10 +1762,36 @@ def cmd_note(args):
     key = "inaccuracies" if args.kind == "inaccuracy" else "iterations"
     # source: engineer (/iteration), agent (self-corrected live), or retro
     # (found by /end-session and not logged live). Lets reports tell live logging apart.
-    state[key].append({"at": now_iso(), "text": args.text, "source": args.source})
+    # getattr defaults: callers building args.Namespace by hand (tests, other scripts) predate
+    # these two flags and would otherwise hit an AttributeError instead of the plain-log path.
+    remove_last = getattr(args, "remove_last", False)
+    supersede = getattr(args, "supersede", None)
+    if remove_last:
+        if args.text:
+            sys.exit("--remove-last does not accept text argument")
+        if state[key]:
+            removed = state[key].pop()
+            print("removed last %s entry: %s" % (args.kind, removed["text"]))
+        else:
+            print("no %s entries to remove" % args.kind)
+    elif supersede is not None:
+        if not args.text:
+            sys.exit("--supersede requires text argument")
+        if 0 <= supersede < len(state[key]):
+            old = state[key][supersede]
+            state[key][supersede] = {"at": now_iso(), "text": args.text, "source": args.source}
+            print("replaced %s #%d (was: %s)" % (args.kind, supersede + 1, old["text"]))
+        else:
+            print("index %d out of range (0-%d)" % (supersede, len(state[key]) - 1 if state[key] else -1))
+            save_state(folder, state)
+            return
+    else:
+        if not args.text:
+            sys.exit("text argument required (unless --remove-last or --supersede is used)")
+        state[key].append({"at": now_iso(), "text": args.text, "source": args.source})
+        print("%s #%d logged in %s" % (args.kind, len(state[key]), os.path.join(folder, "metrics.md")))
     save_state(folder, state)
     render(folder, state, state.get("project_dir") or current_project_dir())
-    print("%s #%d logged in %s" % (args.kind, len(state[key]), os.path.join(folder, "metrics.md")))
 
 
 def cmd_compile(args):
@@ -1946,11 +1994,16 @@ def main():
             command.add_argument("--title")
             command.add_argument("--feature", help="CreateFeature name this session works on (set by /feature, /resume-work)")
             command.add_argument("--phase", help="CreateFeature phase key, e.g. 2_discovery")
+            command.add_argument("--at", help="ISO8601 timestamp for recording lane/work-type changes retroactively")
         if name == "note":
             command.add_argument("--kind", choices=["inaccuracy", "iteration"], required=True)
             command.add_argument("--source", choices=NOTE_SOURCES, default="engineer",
                                  help="who logged it: engineer (default), agent (self-correction), retro (/end-session)")
-            command.add_argument("text")
+            command.add_argument("--remove-last", action="store_true",
+                                 help="remove the most recent note entry")
+            command.add_argument("--supersede", type=int, metavar="INDEX",
+                                 help="replace note entry at this index (0-based)")
+            command.add_argument("text", nargs="?", help="note text (required unless --remove-last is used)")
         if name == "compile":
             command.add_argument("--final", action="store_true", help="mark /end-session as run")
         if name == "retro":

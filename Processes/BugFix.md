@@ -29,6 +29,7 @@ steps:
     - "Read the method bodies on the failing path. Every claim carries file:line."
     - "Rank 1–3 hypotheses by evidence. For each: the evidence, what would confirm it, what would rule it out."
     - "Check the cheapest confirming evidence first (one grep, one log line, one breakpoint the engineer can set)."
+    - "When the fix restores a server call, confirm in the repro that the call succeeds (e.g., a debug command forcing it), not only that it was missing, before the gate."
   4_gate_diagnosis:
     - "Present: root cause (or top hypothesis + confidence), the proposed fix, blast radius (callers affected), and the regression test."
     - "Wait for engineer confirmation. No code before this gate."
@@ -37,12 +38,23 @@ steps:
     - "If the engineer accepts: write bugfix_handoff.md in this session's folder (format below), run /end-session for the diagnosis, then print the command and stop."
     - "  claude \"Continue the bug fix from <path to bugfix_handoff.md>: load Processes/BugFix.md and start at step 5.\""
     - "The new session reads the handoff, records lane bug_fix with the same title, and loads the step-5 rules. It does not re-diagnose."
+  4c_parallel_chunks:   # optional — only when the engineer explicitly splits the fix into parallel chunks
+    - "Only if the engineer explicitly chooses to split the fix into parallel chunks (separate
+       Claude Code sessions, each possibly running its own subagents): create one blackboard
+       keyed to the ticket, `python3 Tools/blackboard/blackboard.py create --id <ticket-id>
+       --chunk <orchestrator-name> --description <one line>`, and give each chunk's session the
+       id to join with."
+    - "Each chunk posts findings/status/blockers as it works:
+       `blackboard.py post --id <ticket-id> --chunk <chunk-name> --kind finding|status|question|blocker --text ...`."
+    - "Before closing or merging (step 8), the orchestrating session reads the full log:
+       `blackboard.py read --id <ticket-id>` — resolve any open blocker/question entries first."
   5_fix:
     - "Load rules by what the fix touches: CodingStandards always; ResourceManagementRules for subscriptions/timers/loads; MultyStepOperationsRules for async ordering."
     - "Smallest change that removes the cause. [SURG] — no drive-by refactors; list them as follow-ups instead."
   5b_audit:   # checkpoint — do not start step 6 until it has run
-    - "Run /audit once over every changed C# file (fix, repro/debug tooling, and later the test file) — Skill tool, it forks a fresh subagent; wait for its report. Fix or report each violation. cslint already checked the mechanical tags per edit."
+    - "Explicit checkpoint: Run /audit once over every changed C# file (fix, repro/debug tooling, and later the test file) — Skill tool, it forks a fresh subagent; wait for its report. Fix or report each violation. cslint already checked the mechanical tags per edit. ✓ Confirm audit passed before moving on."
     - "Self-review is not a substitute: applying the audit brief inline in this context counts as skipped, and /end-session flags a skipped audit as a router miss."
+    - "If the engineer detours into a SmallTask within this bug fix (e.g., building a repro tool, creating a debug command), re-record the lane change with `set --lane small_task` before starting it, then `set --lane bug_fix` when you return. That keeps metrics and the router check accurate."
   6_test:
     - "Load TestingRules.md and the host project's testing setup."
     - "Write one regression test that fails without the fix and passes with it. If the bug cannot be unit-tested (timing, platform, Editor-only), write the manual repro steps instead and say why."
@@ -53,6 +65,8 @@ steps:
     - "Ask the engineer to run the test(s) in the Unity Test Runner and the repro steps; report results as given."
   8_close:
     - "Summarise: cause · fix · test · follow-ups. Offer /end-session."
+  8b_phase4_gate:   # pre-push gate for /publish-batch workflow
+    - "Phase 4: Publish batch gate — before any new-PR push, require both `/audit` (mechanical) and `/pr-review` (async/multi-step safety) checks. The latter explicitly loads MultyStepOperationsRules.md, which `/audit` does not scope to. Example: PR #10230's root cause (a fire-and-forget StateV3 clear race) is exactly the class of finding `/pr-review` is built to catch. Run both checks; fix or document any findings before the final push."
 ```
 
 Handoff for a fresh fix session (step 4b), written to `<session folder>/bugfix_handoff.md`:

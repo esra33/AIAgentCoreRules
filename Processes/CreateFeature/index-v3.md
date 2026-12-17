@@ -26,4 +26,10 @@ phases:
 
 Register each report with `phase-report` and the current phase key. Each gate needs the registered report, `phase_completed: "Phase N — Name"`, `gate_confirmed_by`, and the exact `next_phase` above. The final gate omits `next_phase`. Before recording approval, present the report, decisions, and any remaining items with owners. The next session reloads the approved report and artifacts from state.
 
+A later stage of a completed feature (e.g. <Name>V1) gets its own folder and a delta TDD that links the parent TDD and covers only what changes.
+
 Phase 1 registers the feature use-case list. Phase 2 refines it for Gate 2 approval, and Phase 3 uses it to build the V0 test skeleton. Implementation and V0 scaffold work begin after Gate 2. Phase 3 completes behavior, boundary, JSON deserialization where applicable, and integration checks. Phase 4 compares planned and actual work and links measured LLM performance data.
+
+## Working Across Sessions
+
+A feature can be closed with `/close-feature <Name> [reason]` (status picker: abandoned, superseded, on_hold, or complete; reason appended to a `## Closed history` section) and reopened with `/reopen-feature [Name]` (not complete). Closed features are hidden from `/active-features`; `session_lifecycle.py features --closed` lists the reopenable ones.

@@ -2,7 +2,7 @@
 
 # Testing Rules
 
-> Load when: writing or modifying any test code.
+> Load when: writing or modifying any Unity/C# test code (NUnit, EditMode/PlayMode, `[UnityTest]`).
 > Rules are project-agnostic. Verify that any project-specific utility exists in the codebase before using it.
 
 ---

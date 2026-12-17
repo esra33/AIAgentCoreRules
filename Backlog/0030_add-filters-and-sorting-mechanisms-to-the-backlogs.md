@@ -4,7 +4,7 @@
 - **Effort:** Medium
 - **Lane:** small_task
 - **Depends on:** none
-- **Status:** Open
+- **Status:** Resolved
 
 ## Problem
 Add filters and sorting mechanisms to the backlogs:
@@ -113,3 +113,43 @@ constants without importing the module.
   `data-table`/row `data-*`/header `data-sort-key` attributes, with no `backlog_view.py`-specific
   logic, so a future backlog-style controller (e.g. Backlog 0029) can adopt the same table markup
   and reuse or copy this function instead of writing its own.
+
+## Resolution
+
+Built as planned, no lane escalation needed (stayed within `backlog_view.py`,
+`static/review_ui.js`, `static/review_ui.css`, and the test file — 4 files).
+
+- `Tools/dashboard/backlog_view.py`: `render_html` now emits Effort/Lane `<td>`s, per-row
+  `data-title`/`data-priority`/`data-effort`/`data-lane`/`data-status` attributes (`data-status`
+  is the existing `item['closed']` open/closed split, not the raw status string), a
+  `_toolbar_html()` toolbar (`data-table-toolbar="backlog"`, a `data-filter-text="title"` search
+  box, four `data-filter-field` selects populated from `PRIORITIES`/`EFFORTS`/`LANES` plus a
+  fixed Open/Closed pair), and `_sort_header()` buttons (`data-sort-key`, with
+  `data-sort-order="High,Medium,Low"` / `"Small,Medium,Large"` on Priority/Effort so JS ranks
+  instead of alphabetizing). The `<h2>` carries `data-table-count="backlog"
+  data-count-label="Backlog"` so JS can rewrite "Backlog (N)" to "Backlog (N of M)" without the
+  Python side knowing about filtering.
+- `Tools/dashboard/static/review_ui.js`: added `initSortableFilterableTable()`, generic over
+  `data-table` + row `data-*` + header `data-sort-key`/`data-sort-order`, wired to any
+  `data-table-toolbar`/`data-filter-text`/`data-filter-field`/`data-table-reset` found nearby. It
+  hides non-matching rows (`hidden`) and reorders via `appendChild` in sorted order — no
+  re-render, no network call, the detail iframe is untouched. Auto-initializes every
+  `table[data-table]` on the page at module load (the page's `<script type="module">` is already
+  deferred, so the DOM is parsed first). A future Markdown-backlog controller (Backlog 0029)
+  reuses or copies this one function plus the markup shape; nothing here names
+  `backlog_view.py`.
+- `Tools/dashboard/static/review_ui.css`: `.dash-toolbar`/`.dash-select`/`.dash-sort` plus an
+  `aria-sort`-driven ▲/▼ indicator; reused `.rg-toolbar`/`.rg-search`/`.rg-panel-toggle` as-is
+  since they carry no graph-specific behavior.
+- `Tools/dashboard/tests/test_dashboard_views.py`: added cases asserting the Effort/Lane columns,
+  row `data-*` attributes (including the open/closed collapse), the toolbar's filter/reset
+  attributes, the rank-ordered sort headers, and the count header's label/total — all 111 tests
+  pass (`python3 -m unittest discover -s Tools/dashboard/tests -p 'test_*.py'`).
+
+Verified: `render_html()` run against a scratch copy of this repo's real 30-item `Backlog/`
+(never the original), and separately through a live `dashboard_server.serve_dashboard()` instance
+pointed at a full scratch copy of the repo — confirmed the served page (not just the Python
+return value) carries the toolbar, `data-table="backlog"`, every `data-sort-key`/`data-sort-order`
+pair, and "Backlog (30)". The client-side filter/sort/reorder interaction itself (typing in the
+search box, clicking headers, Reset) is, per this item's own acceptance criteria, outside the
+Python test suite and left for a by-hand check in a running `/start-dashboard` session.

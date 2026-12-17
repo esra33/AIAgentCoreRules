@@ -7,14 +7,17 @@ trick project_server.py's own Home tab uses, relying on marked.js passing raw HT
 through instead of treating it as markdown source.
 """
 import functools
+import io
 import json
 import os
 import subprocess
 import sys
+from contextlib import redirect_stdout
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'doc-review'))
+import preview_control  # noqa: E402
 import review_server as view  # noqa: E402
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'session-lifecycle'))
@@ -23,7 +26,9 @@ import retro_page  # noqa: E402
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import agent_launch  # noqa: E402
+import backlog_core  # noqa: E402
 import backlog_view  # noqa: E402
+import blackboards_view  # noqa: E402
 import dashboard_projects  # noqa: E402
 import governance_view  # noqa: E402
 import graph_view  # noqa: E402
@@ -33,6 +38,7 @@ import rules_view  # noqa: E402
 import sessions_view  # noqa: E402
 import skills_view  # noqa: E402
 import tools_view  # noqa: E402
+import usage_view  # noqa: E402
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 STATIC_DIR = Path(__file__).resolve().parent / 'static'
@@ -42,6 +48,7 @@ SECTIONS = (
     ('Processes & routing', processes_view),
     ('Skills & commands', skills_view),
     ('Sessions & metrics', sessions_view),
+    ('Blackboards', blackboards_view),
     ('Retros', retros_view),
     ('Backlog', backlog_view),
     ('Tools manual', tools_view),
@@ -49,34 +56,34 @@ SECTIONS = (
     ('Routing + Governance graph', graph_view),
 )
 
+FEATURE_REVIEW_BUTTON = (
+    '<button type="button" id="open-feature-review" onclick="openFeatureReview(this)">'
+    'Feature Review</button>'
+)
 
-HEADER_ACTIONS = """
-<button type="button" id="open-feature-review">Feature Review</button>
-<script>
-(() => {
-  const button = document.getElementById('open-feature-review');
-  let review, lastUrl;
-  button.onclick = async () => {
-    const opening = !review || review.closed;
-    if (opening) review = window.open('', 'acr-feature-review');
-    if (!review) return alert('Allow pop-ups to open Feature Review.');
-    review.focus();
-    button.disabled = true;
-    try {
-      const response = await fetch('/api/feature-review', {method: 'POST'});
-      const result = await response.json();
-      if (!response.ok) throw new Error(result.error);
-      if (opening || lastUrl !== result.url) review.location.href = result.url;
-      lastUrl = result.url;
-    } catch (error) {
-      if (opening) review.close();
-      alert('Could not open Feature Review: ' + error.message);
-    } finally {
-      button.disabled = false;
+# Same fetch-then-window.open(name) pattern as review_server.py's own openMermaidEditor:
+# starting (or reusing) a managed preview_control.py server and opening it under a fixed window
+# name re-focuses an already-open tab instead of stacking a new one on every click.
+FEATURE_REVIEW_SCRIPT = """<script>
+async function openFeatureReview(button) {
+  button.disabled = true;
+  try {
+    const res = await fetch("/api/feature-review", { method: "POST" });
+    const data = await res.json();
+    if (data.error) {
+      alert("Error: " + data.error);
+    } else if (data.url) {
+      window.open(data.url, "feature-review");
     }
-  };
-})();
-</script>
+  } catch (err) {
+    alert("Failed to open the Feature Review server: " + err.message);
+  } finally {
+    button.disabled = false;
+  }
+}
+</script>"""
+
+CONFIG_DIALOG = """
 <button type="button" id="open-launch-config">Config</button>
 <dialog id="launch-config" aria-labelledby="launch-config-title">
   <h2 id="launch-config-title">Dashboard config</h2>
@@ -90,6 +97,10 @@ HEADER_ACTIONS = """
     </label>
     <label>Default Model <select name="default_model"></select></label>
     <label hidden>Custom model ID <input name="custom_model" maxlength="128"></label>
+    <label>Smallest Model <select name="smallest_model"></select></label>
+    <label hidden>Custom smallest model ID <input name="custom_smallest_model" maxlength="128"></label>
+    <label>Frontier Model <select name="frontier_model"></select></label>
+    <label hidden>Custom frontier model ID <input name="custom_frontier_model" maxlength="128"></label>
     <p role="status"></p>
     <button type="button" data-close>Cancel</button>
     <button type="submit">Save</button>
@@ -137,13 +148,15 @@ class DashboardHandler(view.ReviewRequestHandler):
                 self._send_html(view.build_page(
                     self._doc_paths, live=True, tabs=self.dashboard_tabs,
                     extra_head=graph_view.head_extra() + agent_launch.RESUME_SCRIPT + dashboard_projects.REFRESH_SCRIPT
-                    + agent_launch.COMPILE_META_RETRO_SCRIPT
+                    + agent_launch.COMPILE_META_RETRO_SCRIPT + usage_view.BANNER_SCRIPT + FEATURE_REVIEW_SCRIPT
                     + '<script defer src="/static/launch_config.js"></script>',
-                    extra_header_actions=HEADER_ACTIONS,
+                    extra_header_actions=FEATURE_REVIEW_BUTTON + CONFIG_DIALOG,
                 ))
             elif self.path == '/api/state':
                 self.dashboard_tabs = dashboard_tabs(self.repo_root)
                 self._send_json({'mtimes': view._collect_mtimes(self.dashboard_tabs)})
+            elif self.path == '/api/usage':
+                self._send_json({'current': usage_view.current_usage(self.repo_root)})
             elif self.path == '/api/sources':
                 self.dashboard_tabs = dashboard_tabs(self.repo_root)
                 self._send_json(view._collect_sources(self.dashboard_tabs))
@@ -169,6 +182,20 @@ class DashboardHandler(view.ReviewRequestHandler):
 
     def _handle_retro(self):
         params = parse_qs(urlsplit(self.path).query)
+
+        # Check for meta-retro compile report
+        is_meta = params.get('meta', [''])[0] == '1'
+        if is_meta:
+            meta_retro_path = self.repo_root / 'GitIgnoreReports' / 'MetaReviews' / '2026-12-15_MetaRetroCompile.md'
+            if not meta_retro_path.is_file():
+                self.send_error(404)
+                return
+            script_path = str(self.repo_root / 'Tools' / 'session-lifecycle' / 'session_lifecycle.py')
+            out_path = retro_page.render(str(meta_retro_path), script_path)
+            self._send_html(Path(out_path).read_text())
+            return
+
+        # Handle regular session retro
         folder = params.get('folder', [''])[0]
         folder_path = agent_launch.session_folder(self.repo_root, folder)
         retro_md = folder_path / 'retro.md' if folder_path else None
@@ -180,7 +207,10 @@ class DashboardHandler(view.ReviewRequestHandler):
         self._send_html(Path(out_path).read_text())
 
     def _get_config(self):
-        response = {"model_choices": launch_config.MODEL_CHOICES}
+        response = {
+            "model_choices": launch_config.MODEL_CHOICES,
+            "most_advanced_model": launch_config.MOST_ADVANCED_MODEL,
+        }
         try:
             response["config"] = launch_config.read()
         except ValueError:
@@ -191,7 +221,7 @@ class DashboardHandler(view.ReviewRequestHandler):
     def _handle_backlog(self):
         filename = parse_qs(urlsplit(self.path).query).get('item', [''])[0]
         try:
-            item = backlog_view.read_item(self.repo_root, filename)
+            item = backlog_core.read_item(self.repo_root, filename)
         except (ValueError, FileNotFoundError):
             self.send_error(404)
             return
@@ -244,6 +274,9 @@ class DashboardHandler(view.ReviewRequestHandler):
             return
         if self.path == '/api/exit':
             super().do_POST()
+            return
+        if self.path == '/api/feature-review':
+            self._handle_feature_review()
             return
         if self.path == '/api/implement':
             self._handle_implement()
@@ -329,6 +362,19 @@ class DashboardHandler(view.ReviewRequestHandler):
         except (ValueError, TypeError, RuntimeError) as error:
             self._send_json({'error': str(error)}, status=400)
 
+    def _handle_feature_review(self):
+        host = f"127.0.0.1:{self.server.server_address[1]}"
+        if self.headers.get("Host") != host or self.headers.get("Origin") != f"http://{host}":
+            self._send_json({"error": "Open from the dashboard page."}, status=403)
+            return
+        output = io.StringIO()
+        try:
+            with redirect_stdout(output):
+                preview_control.control('start', self.repo_root)
+            self._send_json({'url': output.getvalue().splitlines()[-1]})
+        except (OSError, RuntimeError, subprocess.SubprocessError) as error:
+            self._send_json({'error': str(error)}, status=400)
+
     def _handle_compile_meta_retro(self):
         host = f"127.0.0.1:{self.server.server_address[1]}"
         if self.headers.get("Host") != host or self.headers.get("Origin") != f"http://{host}":
@@ -362,7 +408,7 @@ class DashboardHandler(view.ReviewRequestHandler):
             body = json.loads(self.rfile.read(length))
             if not isinstance(body, dict):
                 raise ValueError("Expected a backlog item.")
-            item = backlog_view.read_item(self.repo_root, body.get('item'))
+            item = backlog_core.read_item(self.repo_root, body.get('item'))
             if item['closed']:
                 raise ValueError("This backlog item is closed.")
             self._send_json({'result': agent_launch.implement_backlog(self.repo_root, item)})
@@ -382,7 +428,7 @@ class DashboardHandler(view.ReviewRequestHandler):
             body = json.loads(self.rfile.read(length))
             if not isinstance(body, dict):
                 raise ValueError("Expected a backlog item.")
-            item = backlog_view.create_item(
+            item = backlog_core.create_item(
                 self.repo_root, body.get('title'), body.get('description'),
                 body.get('priority'), body.get('effort'), body.get('lane'),
             )
@@ -406,7 +452,7 @@ class DashboardHandler(view.ReviewRequestHandler):
             body = json.loads(self.rfile.read(length))
             if not isinstance(body, dict):
                 raise ValueError("Expected a backlog item.")
-            item = backlog_view.disregard_item(self.repo_root, body.get('item'))
+            item = backlog_core.disregard_item(self.repo_root, body.get('item'))
             self._send_json({'result': {'filename': item['filename'], 'status': item['status']}})
         except (ValueError, OSError) as error:
             self._send_json({'error': str(error)}, status=400)
@@ -424,7 +470,7 @@ class DashboardHandler(view.ReviewRequestHandler):
             body = json.loads(self.rfile.read(length))
             if not isinstance(body, dict):
                 raise ValueError("Expected a backlog item.")
-            result = backlog_view.remove_item(self.repo_root, body.get('item'))
+            result = backlog_core.remove_item(self.repo_root, body.get('item'))
             self._send_json({'result': result})
         except (ValueError, OSError) as error:
             self._send_json({'error': str(error)}, status=400)

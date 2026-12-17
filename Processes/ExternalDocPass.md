@@ -37,21 +37,52 @@ publish:
 per_call_budget: "~50K characters of body. A 145K body was cut off mid-call and replaced the live page with a truncated one; 127K happened to pass, so a past success does not prove a size is safe."
 ```
 
+## Converting Obsidian wikilinks for Confluence
+
+Before publishing to Confluence, convert repository-internal Obsidian wikilinks to plain text
+or Confluence-compatible links, since Confluence's Markdown importer cannot resolve repository
+links. Use the `wikilink-converter` tool:
+
+```bash
+python3 Tools/wikilink-converter/wikilink_converter.py <draft.md> --out <draft-converted.md>
+```
+
+By default, `[[target|label]]` becomes `label` (plain text). Optionally, with a JSON mapping
+of target→URL, emit Confluence links: `--map urls.json --as-links`.
+
+Place this conversion step in your Publish pass after building the complete page body locally,
+but before the size check and publishing to Confluence. Run the conversion on the scratch file
+(the same file you will send), review the output, then proceed to publish.
+
+See `Tools/wikilink-converter/README.md` for full usage details and examples.
+
 ## Review pass (engineer comments)
 
 One pass handles every comment that is ready. Do not fetch or update per comment.
 
 ```yaml
 review_pass:
-  1_read:     "Fetch once: the page body, its inline comments with replies, and its footer comments. That is the whole read budget for the pass."
+  1_read:     "Fetch once: the page body, its inline comments with replies, and its footer comments. For a document split across pages, also list open inline and footer comments (threads only, not bodies) on every sibling page. Pending @CLAUDE threads join the same pass. That is the whole read budget for the pass."
   2_list:     "Build the pass list: each actionable thread (per the host's resolution convention), what it asks, and where it applies. Threads still under discussion are listed as skipped."
   2b_research: "Threads that need codebase or source research go through 'Comment research' below; wording-only threads stay inline."
   3_confirm:  "Show the pass list. Ask only about items that are ambiguous or conflict with each other; do not ask per item."
-  4_apply:    "Apply every item to the local copy of the body in one go. An item that removes a question also removes every mention of it."
-  5_write:    "One update call. If the update fails on a version conflict, re-read once and re-apply; never loop."
+  4_apply:    "Keep the exact page body you will send in a local scratch file next to the local source doc. Build each pass from the last fetched HTML or locally saved copy, not from memory. Apply every item to the scratch copy in one go. An item that removes a question also removes every mention of it."
+  5_write:    "One update call: send the scratch file body. If the update fails on a version conflict, re-read once and re-apply the edits to the new version in the scratch file; never retype a ~40KB body directly into the tool call. Never loop."
   5b_verify:  "Verify the update as for a publish: check the update response first. If it does not show the body ending at its last section, do one verification fetch."
   6_report:   "Reply with: new version, threads addressed (the engineer resolves them; the agent cannot), threads skipped and why. Update sources_of_truth to the new version."
 budget:       "Per pass: at most 2 page reads for review (step 1 and one conflict retry) and 1 update. The post-write verification (5b, and Publish's verify) does not count against it — at most one fetch per page written. Exceeding the budget means the pass was split; say why in the report."
+```
+
+## Permission-error handling (review pass)
+
+On a permission-style write error (403, "app is not installed", read-only grant):
+
+```yaml
+permission_error:
+  - "Before any retry, call the connector's accessible-resources or scopes check (e.g., `getAccessibleAtlassianResources()` for Confluence, appropriate scope query for other hosts) in a single call."
+  - "Never resend the full body (~40KB or more) to diagnose the error — a scope check is cheaper and more reliable."
+  - "If the check confirms read-only access, record the finding and stop the pass. The engineer must elevate permissions before continuing."
+  - "If the check shows full access is available, the error is transient; wait and retry the update call once more."
 ```
 
 ## Comment research (any review pass)
@@ -85,6 +116,23 @@ diagrams_on_a_board:
   - "Push to the board as part of the same Publish pass as the document it illustrates (first version, or a full rewrite), per the rule above — not per local revision."
   - "Sticky-note or comment feedback left on the board is a Review pass, exactly like Confluence inline comments: read once, batch every actionable note into one local edit, push once."
   - "A frame already converted to hand-drawn shapes (not a source-rendered diagram widget) is out of scope for an automated push — read it to understand feedback, never overwrite it."
+```
+
+## Miro review pass (sticky-note feedback)
+
+One pass handles every sticky note and comment left on a Miro board. Do not fetch or update per note.
+
+```yaml
+miro_review_pass:
+  1_read:     "Fetch once: a canvas_search for stickies pinned to the board, plus any engineer screenshots showing feedback. Collect the text of each sticky and its position/grouping. That is the whole read budget for the pass."
+  2_list:     "Build the pass list: each actionable sticky (what it asks, what it refers to), mapped to the section or diagram element it annotates. Stickies still being discussed or awaiting clarification are listed as skipped."
+  2b_research: "Stickies that need codebase or source research go through 'Comment research' (see that section); sticky-only feedback stays inline with the sticky content."
+  3_confirm:  "Show the pass list. Ask only about items that are ambiguous or conflict with each other; do not ask per sticky."
+  4_apply:    "Keep the exact diagram source (`.mmd` or similar) you will send in a local scratch file next to the local source. Apply every sticky's feedback to the scratch copy in one go, in one local edit per file. An item that resolves a question also removes every mention of it from the diagram."
+  5_write:    "One update call: push the scratch file to the board, using the same mermaid-cli validation (if `.mmd`). Also update the TDD if the sticky feedback changes its content. Never loop per sticky."
+  5b_verify:  "Verify the board update rendered correctly — check that the diagram displays with the feedback applied and without parse errors."
+  6_report:   "Reply with: stickies addressed (the engineer may resolve/archive them on the board; the agent cannot), stickies skipped and why. Update sources_of_truth if the diagram version or TDD version changed."
+budget:       "Per pass: at most 1 board canvas_search, 1 local edit to the diagram source, and 1 board push. Exceeding the budget means the pass was split; say why in the report."
 ```
 
 ## Validating a local diagram

@@ -10,6 +10,7 @@ import subprocess
 import sys
 import tempfile
 import threading
+import time
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -156,6 +157,93 @@ class CompileMetaRetroRouteTests(unittest.TestCase):
             urlopen(self.request(origin))
         self.assertEqual(error.exception.code, 400)
         error.exception.close()
+
+
+class FeatureReviewRouteTests(unittest.TestCase):
+    def setUp(self):
+        self.repo = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.repo, ignore_errors=True)
+
+    def start_server(self):
+        server = dashboard_server.view._bind_server(
+            functools.partial(dashboard_server.DashboardHandler, repo_root=self.repo), None)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+        return f"http://127.0.0.1:{server.server_address[1]}"
+
+    def test_rejects_a_request_without_the_dashboard_origin(self):
+        origin = self.start_server()
+        request = Request(origin + "/api/feature-review", data=b"")
+        with self.assertRaises(HTTPError) as error:
+            urlopen(request)
+        self.assertEqual(error.exception.code, 403)
+        error.exception.close()
+
+    def test_starts_the_managed_preview_and_returns_its_url(self):
+        origin = self.start_server()
+        request = Request(origin + "/api/feature-review", data=b"",
+                           headers={"Origin": origin, "Content-Type": "application/json"})
+
+        def fake_control(action, project, target=None):
+            self.assertEqual(action, "start")
+            self.assertEqual(project, self.repo)
+            print("restarted (tool code changed)")
+            print("http://127.0.0.1:9999/")
+
+        with mock.patch.object(dashboard_server.preview_control, "control", side_effect=fake_control):
+            with urlopen(request) as response:
+                result = json.load(response)
+        self.assertEqual(result["url"], "http://127.0.0.1:9999/")
+
+    def test_a_startup_failure_is_reported_as_an_error(self):
+        origin = self.start_server()
+        request = Request(origin + "/api/feature-review", data=b"",
+                           headers={"Origin": origin, "Content-Type": "application/json"})
+        with mock.patch.object(dashboard_server.preview_control, "control",
+                                side_effect=RuntimeError("Preview startup failed")):
+            with self.assertRaises(HTTPError) as error:
+                urlopen(request)
+            self.assertEqual(error.exception.code, 400)
+            body = json.load(error.exception)
+        self.assertEqual(body["error"], "Preview startup failed")
+
+
+class UsageRouteTests(unittest.TestCase):
+    def setUp(self):
+        self.repo = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.repo, ignore_errors=True)
+        self.config_dir = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.config_dir, ignore_errors=True)
+        patcher = mock.patch.dict('os.environ', {'DASHBOARD_CONFIG_DIR': str(self.config_dir)})
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def write_plan(self, captured_at, **limits):
+        path = self.repo / 'GitIgnoreReports' / 'Sessions' / 'plan_usage.json'
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps({"captured_at": captured_at, "rate_limits": limits}))
+
+    def start_server(self):
+        server = dashboard_server.view._bind_server(
+            functools.partial(dashboard_server.DashboardHandler, repo_root=self.repo), None)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+        return f"http://127.0.0.1:{server.server_address[1]}"
+
+    def test_no_capture_reports_no_plan(self):
+        origin = self.start_server()
+        with urlopen(origin + "/api/usage") as response:
+            current = json.load(response)["current"]
+        self.assertIsNone(current["plan"])
+
+    def test_reports_the_latest_captured_plan_windows(self):
+        self.write_plan(time.time() - 60, five_hour={"used_percentage": 57.0})
+        origin = self.start_server()
+        with urlopen(origin + "/api/usage") as response:
+            current = json.load(response)["current"]
+        self.assertEqual(57.0, current["plan"]["windows"][0]["used_percentage"])
 
 
 if __name__ == "__main__":

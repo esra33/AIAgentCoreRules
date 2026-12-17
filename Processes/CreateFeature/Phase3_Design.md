@@ -34,6 +34,12 @@ Phase 2 session. Record that in the gate block's `open_items`.
 
 ## Step 2 — Design Delta
 
+### Step 1: Gather Open Questions
+
+List every open question with options; leave Decisions empty until the engineer answers. Never pre-fill an answer. For each ambiguity, present multiple viable directions and wait for explicit engineer choice before recording the decision.
+
+---
+
 Structure and contracts only. No implementation code. Fill only the keys the skip check failed on.
 
 ```yaml
