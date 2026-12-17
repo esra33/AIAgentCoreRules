@@ -23,6 +23,8 @@ from sidecar_store import SidecarStore
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "doc-drift"))
 import doc_drift_view  # noqa: E402  owns the registry/drift check; this tool only renders its model
 
+import blackboard_view  # noqa: E402  project-scoped cross-session blackboard tab
+
 MERMAID_CDN = "https://cdnjs.cloudflare.com/ajax/libs/mermaid/11.15.0/mermaid.min.js"
 MARKED_CDN = "https://cdnjs.cloudflare.com/ajax/libs/marked/18.1.1/lib/marked.umd.min.js"
 SVG_PAN_ZOOM_CDN = "https://cdn.jsdelivr.net/npm/svg-pan-zoom@3.6.1/dist/svg-pan-zoom.min.js"
@@ -135,6 +137,7 @@ PAGE_TEMPLATE = """<!doctype html>
   .copied {{ font-size: 12px; color: #5fd394; }}
 {perf_css}
 {drift_css}
+{blackboard_css}
 </style>
 </head>
 <body>
@@ -512,6 +515,7 @@ PAGE_TEMPLATE = """<!doctype html>
   }}
 {perf_script}
 {drift_script}
+{blackboard_script}
   function renderTab(id) {{
     if (tabKinds[id] === "md") {{
       renderMarkdown(id, sources[id]);
@@ -523,6 +527,8 @@ PAGE_TEMPLATE = """<!doctype html>
       renderDrift(id, sources[id]);
     }} else if (tabKinds[id] === "project-drift") {{
       renderDriftOverview(id, sources[id]);
+    }} else if (tabKinds[id] === "blackboard") {{
+      renderBlackboard(id, sources[id]);
     }} else {{
       renderedSourceFor[id] = sources[id];
       renderDiagram(id, sources[id]);
@@ -710,10 +716,10 @@ PERF_CSS = """
   .perf-scope { display: inline-flex; border: 1px solid #333944; border-radius: 6px; overflow: hidden; margin: 10px 0 0; }
   .perf-scope button { background: none; border: 0; color: #9aa3b5; font: inherit; font-size: 13px; padding: 4px 12px; cursor: pointer; }
   .perf-scope button.on { background: #333944; color: #fff; }
-  .perf-limit { margin: 8px 0; }
-  .perf-limit .row { display: flex; justify-content: space-between; gap: 10px; font-size: 13px; }
-  .perf-limit .row .pct { color: #fff; font-weight: 600; font-variant-numeric: tabular-nums; }
-  .perf-limit .bar { height: 8px; border-radius: 4px; background: #333944; overflow: hidden; margin-top: 3px; }
+  .perf-limit { display: flex; align-items: center; gap: 10px; margin: 6px 0; font-size: 13px; }
+  .perf-limit .label { flex: 1; min-width: 0; }
+  .perf-limit .pct { color: #fff; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .perf-limit .bar { flex: 0 0 110px; height: 8px; border-radius: 4px; background: #333944; overflow: hidden; }
   .perf-limit .bar span { display: block; height: 100%; background: var(--s1); }
   .perf-limit.high .bar span { background: var(--warn); }
   .perf-context { display: flex; gap: 18px; align-items: flex-start; flex-wrap: wrap; margin: 6px 0 10px; }
@@ -747,6 +753,23 @@ DRIFT_CSS = """
   .drift-rows { list-style: none; margin: 10px 0 0; padding: 0; }
   .drift-row { padding: 6px 0; border-bottom: 1px solid #2a3040; display: flex; align-items: center; gap: 8px; }
   .drift-doc { font-size: 14px; }
+"""
+
+BLACKBOARD_CSS = """
+  .blackboard-view { background: #20242e; color: #e4e6eb; max-width: 900px; margin: 0 auto; padding: 24px 32px;
+                border-radius: 8px; box-shadow: 0 1px 4px rgba(0,0,0,.4); box-sizing: border-box; line-height: 1.5; }
+  .blackboard-view h1 { margin: 0 0 4px; font-size: 20px; color: #fff; }
+  .blackboard-view h2 { margin: 18px 0 4px; font-size: 15px; color: #fff; }
+  .blackboard-status { display: inline-block; font-size: 12px; font-weight: 600; padding: 2px 10px; border-radius: 10px; margin-left: 6px; }
+  .blackboard-status.open { background: #5fd394; color: #10141c; }
+  .blackboard-status.closed { background: #454c5c; color: #e4e6eb; }
+  .blackboard-view .meta { color: #9aa3b5; font-size: 13px; margin-bottom: 8px; }
+  .blackboard-rows { list-style: none; margin: 6px 0 0; padding: 0; font-size: 13px; }
+  .blackboard-row { padding: 4px 0; border-bottom: 1px solid #2a3040; }
+  .blackboard-row .kind { display: inline-block; font-size: 11px; font-weight: 600; padding: 1px 7px;
+                           border-radius: 8px; background: #333944; color: #e4e6eb; margin-right: 6px; }
+  .blackboard-row .chunk { color: #6cb6ff; margin-right: 6px; }
+  .blackboard-row .time { color: #5c6577; margin-right: 6px; }
 """
 
 PERF_SCRIPT = """
@@ -948,26 +971,23 @@ PERF_SCRIPT = """
   function perfCurrent(current, tile) {
     if (!current) return '';
     const plan = current.plan;
-    const parts = ['<h2>Current usage</h2>'];
+    const parts = [];
     if (!plan) {
       parts.push('<div class="empty">Plan limits unavailable: no capture yet. Set up the status line once — '
         + '<code>python3 &lt;core&gt;/Tools/setup/install.py install</code> adds it automatically (skips it if '
         + 'you already have one of your own), or add it by hand per Tools/session-lifecycle/README.md. '
         + 'Needs a Pro or Max plan; starts showing after your next reply in any session.</div>');
     } else {
-      const age = Math.round(plan.age_seconds / 60);
-      parts.push('<div class="meta">Plan limits, captured ' + (age < 1 ? 'just now' : age + ' min ago')
-        + (plan.stale ? ' (stale: no reply with the status line since)' : '') + '</div>');
       if (!plan.windows.length) parts.push('<div class="empty">Every captured window has reset since.</div>');
       plan.windows.forEach((w) => {
         const pct = Math.max(0, Math.min(100, w.used_percentage));
-        const reset = w.resets_at ? 'resets ' + new Date(w.resets_at * 1000).toLocaleString(undefined,
+        const reset = w.resets_at ? ' resets ' + new Date(w.resets_at * 1000).toLocaleString(undefined,
           {weekday: 'short', hour: '2-digit', minute: '2-digit'}) : '';
         const usd = w.used_usd != null && w.limit_usd != null ? ' &middot; $' + Number(w.used_usd).toFixed(2) + ' of $'
           + Number(w.limit_usd).toFixed(0) + (w.period ? ' ' + escapeHtml(w.period) : '') : '';
-        parts.push('<div class="perf-limit' + (pct >= 80 ? ' high' : '') + '"><div class="row"><span>' + escapeHtml(w.label)
-          + ' limit <span class="meta">' + reset + usd + '</span></span><span class="pct">' + pct.toFixed(0) + '%</span></div>'
-          + '<div class="bar"><span style="width:' + pct + '%"></span></div></div>');
+        parts.push('<div class="perf-limit' + (pct >= 80 ? ' high' : '') + '"><span class="label">' + escapeHtml(w.label)
+          + ' limit' + reset + usd + ' <span class="pct">' + pct.toFixed(0) + '%</span></span>'
+          + '<span class="bar"><span style="width:' + pct + '%"></span></span></div>');
       });
     }
     const burn = current.burn;
@@ -1160,6 +1180,43 @@ DRIFT_SCRIPT = """
       feedback.textContent = "Server not reachable at this origin.";
     } finally {
       button.disabled = false;
+    }
+  }
+"""
+
+BLACKBOARD_SCRIPT = """
+  function renderBlackboard(id, src) {
+    const target = document.getElementById(id);
+    try {
+      const model = JSON.parse(src);
+      const parts = ['<h1>Blackboards</h1>',
+        '<div class="meta">' + escapeHtml(model.project || '') + '</div>'];
+      const boards = model.boards || [];
+      if (!boards.length) {
+        parts.push('<p>No blackboards recorded yet.</p>');
+      }
+      boards.forEach((board) => {
+        parts.push('<h2>' + escapeHtml(board.id) + '<span class="blackboard-status '
+          + escapeHtml(board.status || '') + '">' + escapeHtml(board.status || '') + '</span></h2>');
+        parts.push('<div class="meta">' + escapeHtml(board.description || '') + ' &middot; created by '
+          + escapeHtml(board.created_by || '') + ' &middot; ' + (board.entry_count || 0) + ' entries</div>');
+        const entries = board.entries || [];
+        if (!entries.length) {
+          parts.push('<p>No entries yet.</p>');
+        } else {
+          parts.push('<ul class="blackboard-rows">');
+          entries.forEach((entry) => {
+            parts.push('<li class="blackboard-row"><span class="time">' + escapeHtml(entry.time || '') + '</span>'
+              + '<span class="chunk">' + escapeHtml(entry.chunk || '') + '</span>'
+              + '<span class="kind">' + escapeHtml(entry.kind || '') + '</span>'
+              + escapeHtml(entry.text || '') + '</li>');
+          });
+          parts.push('</ul>');
+        }
+      });
+      target.innerHTML = parts.join("");
+    } catch (err) {
+      target.innerHTML = '<div class="error">' + escapeHtml(err && err.message ? err.message : err) + '</div>';
     }
   }
 """
@@ -1437,6 +1494,8 @@ def build_page(paths: List[Path], live: bool, tabs: Optional[List[Dict]] = None,
         perf_script=PERF_SCRIPT,
         drift_css=DRIFT_CSS,
         drift_script=DRIFT_SCRIPT,
+        blackboard_css=BLACKBOARD_CSS,
+        blackboard_script=BLACKBOARD_SCRIPT,
     )
 
 
@@ -1527,6 +1586,8 @@ def _tab_source(tab: Dict) -> str:
         data = doc_drift_view.build_project_model(tab.get("drift_project"))
         data["scope_label"] = tab.get("drift_label", "")
         return json.dumps(data)
+    if tab["kind"] == "blackboard":
+        return json.dumps(blackboard_view.build_model(tab["path"]))
     return tab["path"].read_text()
 
 
@@ -1547,6 +1608,9 @@ def _tab_mtime(tab: Dict) -> float:
     if tab["kind"] == "project-drift":
         watched = doc_drift_view.watched_paths_all(tab.get("drift_project"))
         return max((path.stat().st_mtime for path in watched), default=0.0)
+    if tab["kind"] == "blackboard":
+        watched = blackboard_view.watched_paths(tab["path"])
+        return max((path.stat().st_mtime for path in watched), default=0.0)
     return tab["path"].stat().st_mtime
 
 
@@ -1555,7 +1619,7 @@ def _mtime_key(tab: Dict) -> str:
         return tab["file"]
     # The Progress tab watches several files and may share its Progress.md path with a plain md tab,
     # so it gets its own key rather than colliding with that tab's.
-    if tab["kind"] in ("progress", "perf", "drift", "project-drift"):
+    if tab["kind"] in ("progress", "perf", "drift", "project-drift", "blackboard"):
         return str(tab["path"]) + "#" + tab["kind"]
     return str(tab["path"])
 
@@ -1563,7 +1627,8 @@ def _mtime_key(tab: Dict) -> str:
 def _panel_html(i: int, tab: Dict) -> str:
     active = " active" if i == 0 else ""
     css_class = {"md": "markdown", "progress": "progress-view", "perf": "perf-view",
-                 "drift": "drift-view", "project-drift": "drift-overview-view"}.get(tab["kind"], "diagram")
+                 "drift": "drift-view", "project-drift": "drift-overview-view",
+                 "blackboard": "blackboard-view"}.get(tab["kind"], "diagram")
     return f'<div class="panel{active}"><div class="{css_class}" id="d{i}"></div></div>'
 
 

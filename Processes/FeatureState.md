@@ -1,5 +1,7 @@
 # Shared feature-state protocol
 
+**Important:** When calling `feature_state.py batch/task/checkpoint/phase-report/gate`, these commands print the entire `state.json` to stdout—there is no `--quiet` flag. Pipe all output through a small filter (e.g., `python3 -c "import json,sys; d=json.load(sys.stdin); print(d.get('phase'))"`) to extract only the needed field. Never leave the full state dump in context.
+
 ## Workflow versions
 
 New features use `workflow_version: 3` and

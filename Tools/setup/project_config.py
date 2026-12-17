@@ -9,6 +9,13 @@ import sys
 import project_root
 
 CONFIG_NAME = "ai-agent-core.json"
+# Convention: a *storage-location* field (paths.*) locks silently to its default
+# for an existing config forever, because changing it has a migration cost the
+# installer can't safely do unattended. A *behavior-toggle* field (like
+# `publishable`) should check the raw on-disk JSON for literal key presence.
+# If not present, ask/honor-the-flag/patch it into the existing file on the
+# next install/check run. Re-running install is that field's only unattended
+# touchpoint for an already-installed project.
 DEFAULT_PATHS = {
     "features": "Assets/GitIgnoreAssets/Features",
     "design_documents": "Assets/GitIgnoreAssets/DesignDocuments",

@@ -90,6 +90,17 @@ only check a request-size cap (`0 < length <= 4096`) — unlike this repo's own 
   script/static assets) — no changes to AIAgentCoreRules' own `Tools/dashboard/backlog_view.py` or
   `dashboard_server.py` are needed or in scope.
 
+## Follow-up note (from Backlog 0039)
+
+`Backlog/0039` split `Tools/dashboard/backlog_view.py`'s file-format logic into a new,
+stdlib-only `Tools/dashboard/backlog_core.py` and shipped `Tools/dashboard/scaffold_backlog.py`,
+which copies that module (plus a same-origin route-validation recipe and the Add-item field
+template) verbatim into a target directory — no cross-repo import, satisfying this item's own
+"must stay standalone" constraint. Before hand-reimplementing `read_item`/`create_item`/
+`disregard_item`/`remove_item` locally in `docs_dashboard.py` as originally planned above, run
+`python3 Tools/dashboard/scaffold_backlog.py <target>` from this repo and adapt the copied
+`backlog_core.py`/`same_origin_check.py`/`backlog_add_fields.py` instead.
+
 ## Acceptance criteria
 
 - A new "Backlog" tab appears alongside "Action Items" and the per-doc tabs; it lists every

@@ -47,16 +47,22 @@ class LaunchConfigTests(unittest.TestCase):
                 self.assertFalse(launch_config.config_path().exists())
                 launch_config.config_path().write_text("{")
                 self.assertIn("warning", request(dashboard, "/api/config"))
-                settings = {"agent_source": "codex", "default_model": "my-model"}
+                settings = {
+                    "agent_source": "codex", "default_model": "my-model",
+                    "smallest_model": "haiku-nano", "frontier_model": "opus-max",
+                }
                 with patch.object(resume_launch, "active_features", return_value=[
                     {"feature": "Demo", "model": "sonnet"}
                 ]), patch.object(resume_launch, "spawn_terminal", return_value="launcher"):
                     before = request(review, "/api/resume-feature", {"feature": "Demo"})
                     self.assertEqual(before["result"]["model"], "sonnet")
                     launch_config.config_path().write_text(json.dumps({
-                        "agent_source": "codex", "default_model": "luna"
+                        "agent_source": "codex", "default_model": "luna",
+                        "smallest_model": "luna", "frontier_model": None,
                     }))
-                    self.assertIsNone(request(dashboard, "/api/config")["config"]["default_model"])
+                    saved = request(dashboard, "/api/config")["config"]
+                    self.assertIsNone(saved["default_model"])
+                    self.assertIsNone(saved["smallest_model"])
                     automatic = request(dashboard, "/api/resume-feature", {"feature": "Demo"})
                     self.assertEqual(automatic["result"]["command"], ["codex", "/resume-work Demo"])
                     self.assertEqual(request(dashboard, "/api/config", settings)["config"], settings)

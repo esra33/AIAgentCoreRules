@@ -5,6 +5,7 @@
 State changes in this phase use the shared feature-state CLI described in index.md.
 Progress Markdown is generated; references to writing its fields mean tool operations.
 
+**Feature folder location:** The feature working folder (Progress file, TDD, diagrams) is gitignored and must stay in the main checkout. A background session's worktree guard blocks Write there, so all doc writes go through the shell instead.
 
 Goal: Convert the GDD into a complete TDD and supporting documents. Work through every required section with the engineer. `--ignoreOptional true` skips only template sections marked Optional, with `tdd_sections[section]=not_applicable` and a specific `optional_section_reasons[section]` entry. The default is false. An explicit GDD requirement or engineer request overrides the skip.
 
@@ -58,6 +59,9 @@ pseudo_gdd:
   - "Mark each open item ⚠️ / 🔧 / 📐 / ✅."
   - Model it on an existing pseudo-GDD in the project, if one exists.
   - Save as [FeatureName]_GDD.md and confirm it with the engineer before proceeding.
+  - "Path variant: If engineering wants team review before proceeding to Phase1b, publish the
+     use-case pseudo-GDD for review and iterate on feedback. This path was used through two review
+     rounds and worked — proceed to 1b once approved."
 ```
 
 If there is no GDD and no planning material, skip to 1b and gather information through direct questions.
@@ -99,11 +103,16 @@ objective_checks:
 Ask:
 > "Do you have an architecture diagram? If not, describe the high-level components and how they interact."
 
+**For tooling features:** Data Reconciliation, CS, BI and RST rows are N/A with a stated reason (e.g., "feature is a build/editor tool, not gameplay"). Final Touches may be under 5 days; record the reason if so.
+
 ```yaml
 architecture_checks:
   - "Before drafting, load the host SystemIndex's SystemPatterns entries that match the feature
      (e.g. GemEventPattern, PrizeFlowPattern); the TDD is now the main design document, so pattern
      guidance must apply here, not only in Phase 2."
+  - "If the host's TDD convention carries member-level architecture, load ArchitecturalPrinciples and
+     the SystemPatterns the design touches (e.g., PlayerDataPattern for persistence) before proposing
+     structures. Proposing designs before the matching patterns are loaded introduces corrections later."
   - Are the main classes/systems named?
   - Are the data flow and ownership clear?
   - "Note: the TDD is the feature's only design document. Capture as much as is known here,

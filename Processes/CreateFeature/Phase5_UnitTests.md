@@ -68,6 +68,8 @@ json_test_rules:
 
 Naming: `{ConfigClass}_Deserialization`
 
+**For non-Unity tooling:** If the feature has no `[JsonProperty]` Config classes (e.g., standalone CLI tools or services), map Category 1 to the project's actual data-contract equivalent (e.g., a JSON schema, Protobuf definition, or database schema) instead of skipping it. This keeps contract testing coverage consistent across tool and game features.
+
 ---
 
 ## Category 2 — Behavior Tests

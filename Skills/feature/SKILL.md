@@ -33,3 +33,7 @@ steps:
 Load one phase file at a time. Never pass a gate without explicit engineer confirmation, and
 record each gate handoff with the state tool before closing the session. Each phase runs in
 its own session.
+
+## Feature doc generation in background jobs
+
+When running as a background job, write feature docs only under `$CLAUDE_JOB_DIR/tmp/<Feature>/` from the first write, even if a direct write to the feature folder succeeds. Hand off the final session with one copy command the engineer can run in their own terminal. Do not send shell commands (e.g. `! cp`) in messages to background jobs expecting them to execute — they will not. Offer an explicit command string the engineer can copy and paste, or run the copy operation in the foreground if the engineer explicitly requests it.

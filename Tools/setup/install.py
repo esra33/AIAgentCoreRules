@@ -90,7 +90,14 @@ def externals_dirs(root):
 
 def link_core(root, dry_run, log):
     """Link this core checkout into a project that has no core layer yet. Returns the planned
-    (name, path) layer, or None when the project already has one."""
+    (name, path) layer, or None when the project already has one.
+
+    When root IS the core checkout itself (the dogfood case: AIAgentCoreRules improving its
+    own CLAUDE.md/Skills/settings setup), there is nothing to symlink — root is already the one
+    true layer. Return it directly as the planned core layer instead of refusing; find_layers,
+    install_settings and cmd_install's CLAUDE.md import construction each recognise this (the
+    core layer's path equals root) and drop the externals indirection that would otherwise be
+    wrong here."""
     _, present = externals_dirs(root)
     externals = present[0] if present else os.path.join(root, EXTERNALS)
     if present:
@@ -101,8 +108,11 @@ def link_core(root, dry_run, log):
     core_git = project_root.git(["rev-parse", "--path-format=absolute", "--git-common-dir"], CORE_ROOT)
     core_repo = os.path.realpath(os.path.dirname(core_git)) if core_git else CORE_ROOT
     real_root = os.path.realpath(root)
-    if real_root == core_repo or os.path.commonpath([real_root, CORE_ROOT]) == CORE_ROOT:
-        raise RuntimeError(f"{root} is the {CORE_NAME} checkout itself — run from inside your project or pass --project <path>")
+    if real_root == core_repo:
+        log.append(f"core: self-hosting — {root} is the {CORE_NAME} checkout itself, no externals link needed")
+        return (CORE_NAME, root)
+    if os.path.commonpath([real_root, CORE_ROOT]) == CORE_ROOT:
+        raise RuntimeError(f"{root} is inside the {CORE_NAME} checkout ({CORE_ROOT}) — pass --project <path> to install into a separate project")
     link = os.path.join(externals, CORE_NAME)
     if os.path.lexists(link):
         raise RuntimeError(f"{link} exists but is not a directory — remove it or link {CORE_ROOT} there by hand")
@@ -147,6 +157,19 @@ def find_layers(root, planned_core=None):
     if not layers or not is_core(layers[0]):
         raise RuntimeError(f"{CORE_NAME} is not linked under {externals}")
     return layers
+
+
+def is_self_hosting(root, layers):
+    """True when the core layer's own path IS root — root is the AIAgentCoreRules checkout
+    itself, not a host project with the core linked under an externals directory."""
+    return os.path.realpath(layers[0][1]) == os.path.realpath(root)
+
+
+def core_import_prefix(root, layers):
+    """Project-relative prefix for an `@<prefix>Rules/<name>.md` import or a plain path
+    reference, empty when self-hosting (root == the core layer's own path)."""
+    relative = os.path.relpath(layers[0][1], root).replace(os.sep, "/")
+    return "" if relative == "." else f"{relative}/"
 
 
 def host_layers(layers):
@@ -292,13 +315,24 @@ def install_settings(root, layers, dry_run, log):
     settings_path = os.path.join(root, ".claude", "settings.json")
     settings = load_json(settings_path) if os.path.isfile(settings_path) else {}
     before = json.dumps(settings, sort_keys=True)
+    self_hosting = is_self_hosting(root, layers)
     for source, path in fragments(layers):
         fragment = load_json(path)
         if path == CORE_FRAGMENT:
-            externals_name = os.path.basename(os.path.dirname(layers[0][1]))
             core_abs = layers[0][1].replace(os.sep, "/")
-            fragment = json.loads(json.dumps(fragment).replace(EXTERNALS, externals_name)
-                                  .replace(CORE_ABS_PLACEHOLDER, core_abs))
+            if self_hosting:
+                # No externals indirection: "GitIgnoredExternals/AIAgentCoreRules/Tools/..."
+                # collapses to a root-relative "Tools/...", matching CLAUDE.md's imports below.
+                fragment_text = json.dumps(fragment).replace(f"{EXTERNALS}/{CORE_NAME}/", "")
+            else:
+                externals_name = os.path.basename(os.path.dirname(layers[0][1]))
+                fragment_text = json.dumps(fragment).replace(EXTERNALS, externals_name)
+            fragment = json.loads(fragment_text.replace(CORE_ABS_PLACEHOLDER, core_abs))
+            if self_hosting:
+                directories = fragment.get("worktree", {}).get("symlinkDirectories")
+                if directories is not None:
+                    # No externals dir exists to symlink into an agent worktree of this repo.
+                    fragment["worktree"]["symlinkDirectories"] = [d for d in directories if d != EXTERNALS]
         merge_value(settings, fragment, source, log)
     if json.dumps(settings, sort_keys=True) == before or dry_run:
         return
@@ -382,7 +416,7 @@ def install_agents_md(root, layers, dry_run, log):
     path = os.path.join(root, "AGENTS.md")
     if os.path.lexists(path):
         return
-    core_path = os.path.relpath(layers[0][1], root).replace(os.sep, "/")
+    core_path = core_import_prefix(root, layers)
     host_paths = [os.path.relpath(path, root).replace(os.sep, "/") for _, path in host_layers(layers)]
     host_instructions = "".join(
         f"Read `{path}/Rules/ProjectRules.md` and `{path}/SystemIndex.md` when present.\n"
@@ -394,10 +428,10 @@ def install_agents_md(root, layers, dry_run, log):
             handle.write(
                 "# Agent instructions\n\n"
                 "Before substantive work, read these source files in order:\n\n"
-                f"1. `{core_path}/Rules/MetaRouter.md`\n"
-                f"2. `{core_path}/Rules/StopAndVerify.md`\n"
-                f"3. `{core_path}/Rules/CoreTags.md`\n"
-                f"4. `{core_path}/Rules/GovernancePolicy.md`\n\n"
+                f"1. `{core_path}Rules/MetaRouter.md`\n"
+                f"2. `{core_path}Rules/StopAndVerify.md`\n"
+                f"3. `{core_path}Rules/CoreTags.md`\n"
+                f"4. `{core_path}Rules/GovernancePolicy.md`\n\n"
                 f"{host_instructions}\n"
                 "Follow the router and resolve its relative paths against its Rules directory.\n"
                 "Use available filesystem reading tools when a dedicated Read tool is absent.\n"
@@ -572,16 +606,26 @@ def setup_semantic_search(args, dry_run, log):
 def cmd_install(args, root):
     log = []
     layers = find_layers(root, link_core(root, args.dry_run, log))
-    location = choose_host_location(args, root, layers)
-    config = project_config.prepare_install(args, root)
-    layers = scaffold_host(root, layers, location, args.dry_run, log)
-    project_config.write_install(config, root, args.dry_run, log)
+    self_hosting = is_self_hosting(root, layers)
+    if self_hosting:
+        # The core checkout has no host project above it -- no AIMetaData-style host metadata
+        # layer, and no Features/DesignDocuments flow of its own (it uses Backlog/ directly).
+        # Decision recorded in Backlog/0032's resolution: skip both rather than silently
+        # scaffolding a host layer or an ai-agent-core.json that would point at paths that
+        # don't apply to the framework's own checkout.
+        log.append("host metadata: skipped — self-hosting core has no host layer of its own")
+        log.append(f"{project_config.CONFIG_NAME}: skipped — self-hosting core uses Backlog/, not the Features/DesignDocuments flow")
+    else:
+        location = choose_host_location(args, root, layers)
+        config = project_config.prepare_install(args, root)
+        layers = scaffold_host(root, layers, location, args.dry_run, log)
+        project_config.write_install(config, root, args.dry_run, log)
     agents = ("claude", "codex") if args.agent == "both" else (args.agent,)
     for agent in agents:
         if agent == "claude":
             install_settings(root, layers, args.dry_run, log)
-            core_path = os.path.relpath(layers[0][1], root).replace(os.sep, "/")
-            imports = [f"@{core_path}/Rules/{name}.md" for name in ("MetaRouter", "StopAndVerify", "CoreTags", "GovernancePolicy")]
+            core_path = core_import_prefix(root, layers)
+            imports = [f"@{core_path}Rules/{name}.md" for name in ("MetaRouter", "StopAndVerify", "CoreTags", "GovernancePolicy")]
             for _, path in host_layers(layers):
                 host_path = os.path.relpath(path, root).replace(os.sep, "/")
                 imports.extend((f"@{host_path}/Rules/ProjectRules.md", f"@{host_path}/SystemIndex.md"))

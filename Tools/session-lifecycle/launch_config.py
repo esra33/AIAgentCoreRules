@@ -5,8 +5,19 @@ import re
 import tempfile
 from pathlib import Path
 
-DEFAULT = {"agent_source": "auto", "default_model": None}
+DEFAULT = {
+    "agent_source": "auto",
+    "default_model": None,
+    "smallest_model": None,
+    "frontier_model": None,
+}
 MODEL_CHOICES = {"claude": ["haiku", "sonnet", "opus"], "codex": []}
+MODEL_FIELDS = ("default_model", "smallest_model", "frontier_model")
+
+# The most advanced preset per agent (the last, priciest entry in MODEL_CHOICES) -- what an unset
+# frontier_model means: use the best available, not "no preference". Display-only: nothing
+# resolves a launch against this yet (that's session-launch wiring, out of scope here).
+MOST_ADVANCED_MODEL = {agent: choices[-1] for agent, choices in MODEL_CHOICES.items() if choices}
 
 
 def config_path():
@@ -16,18 +27,20 @@ def config_path():
 
 def validate(data):
     if not isinstance(data, dict) or data.keys() != DEFAULT.keys():
-        raise ValueError("Expected agent_source and default_model.")
-    agent, model = data["agent_source"], data["default_model"]
+        raise ValueError("Expected agent_source, default_model, smallest_model, and frontier_model.")
+    agent = data["agent_source"]
     if agent not in ("auto", *MODEL_CHOICES):
         raise ValueError("Choose Auto, Claude Code, or Codex.")
-    if model is not None and (
-        agent == "auto" or not isinstance(model, str)
-        or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}", model)
-    ):
-        raise ValueError("Choose an explicit agent and enter a valid model ID.")
-    if agent == "codex" and model == "luna":
-        model = None
-    return {"agent_source": agent, "default_model": model}
+    result = {"agent_source": agent}
+    for field in MODEL_FIELDS:
+        model = data[field]
+        if model is not None and (
+            agent == "auto" or not isinstance(model, str)
+            or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}", model)
+        ):
+            raise ValueError("Choose an explicit agent and enter a valid model ID.")
+        result[field] = None if agent == "codex" and model == "luna" else model
+    return result
 
 
 def read():

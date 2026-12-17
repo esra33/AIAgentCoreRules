@@ -18,7 +18,7 @@ All `load` and `routing` paths below are relative to the directory containing th
 
 ```yaml
 session_lifecycle:
-  start:   "Automatic (SessionStart hook) — a 'Session tracking' block appears in context. If it is missing, run /start-session."
+  start:   "Automatic (SessionStart hook) — a 'Session tracking' block appears in context. If it is missing, run /start-session. Lane commands (/small-task, /bug-fix, /feature, /resume-work, /run-investigation-mode, /generate-meta-review) run this as step 0."
   record:  "Right after classifying the mode below, record the lane and work type with the `set` command shown in the Session tracking block."
   work_type: "bug_fix | small_feature | large_feature | feature | question | other — what the work is, not which lane ran it (definitions in ../Skills/start-session). Defaults to the lane's; pass --work-type when they differ."
   name:    "/start-session <name> names the session (folder + metrics heading). Optional."
@@ -30,6 +30,8 @@ session_lifecycle:
 
 Load rule and process files with the **Read** tool, not shell `cat`/`sed` — the router trace in
 the session metrics is exact for Read and only inferred for shell commands.
+
+**Worktree isolation note for layer repos:** Edits to a layer repo linked under `GitIgnoreExternals/` (AIAgentCoreRules, TripleMatchAiMetaData) are not isolated by `EnterWorktree` — the symlink points at the layer's main checkout. Create the worktree inside that repo: `git -C <layer> worktree add -b agent/<name> .claude/worktrees/<name> HEAD`, edit there, land with `install.py --project <layer>` / `/land-worktree`.
 
 ---
 
@@ -56,22 +58,22 @@ mode_fork:
     looks_like: "how feasible / how does X compare / where does X happen / hypothetical refactor / compile a list / /run-investigation-mode"
     output:     "a document or recommendation — NOT code"
     load:       [./InvestigationMode.md]
-  code_review:
-    looks_like: "review PR X / does this satisfy our rules / evaluate my review comments"
-    output:     "findings with file:line — NOT code"
-    load:       [./CodingStandards.md, ./ArchitecturalPrinciples.md, ./MultyStepOperationsRules.md]
-    also_load:  "the host SystemIndex entry for every system the diff touches, before reading its source"
-    first_step: "Find the real base: a stacked PR targets a feature branch, not the default branch — use git merge-base. Check whether downstream stacked branches contain the PR tip before comparing against them."
-    record_as:  "lane other, work type question — session tracking has no code_review lane"
-    skill:      "reviewing an actual open PR (by number/URL/branch, not just the mode's free-text triggers) → ../Skills/pr-review/SKILL.md runs this as a fresh adversarial-review subagent instead of inline"
   feature:
     looks_like: "implement / build / add feature X / here is the GDD / /feature <Name>"
     output:     "code, tests, integration — with the gates of the recorded workflow"
     load:       [../Processes/CreateFeature/index-v3.md]
   other:
-    looks_like: "questions, tooling/config, docs, anything not above"
+    looks_like: "questions, tooling/config, docs, anything not above / research then rewrite a single backlog/process/doc .md file (not a code change)"
     output:     "whatever was asked — routing table only"
     load:       []
+  code_review:
+    looks_like: "review PR X / does this satisfy our rules / evaluate my review comments / review this branch"
+    output:     "findings with file:line — NOT code"
+    load:       [./CodingStandards.md, ./ArchitecturalPrinciples.md, ./MultyStepOperationsRules.md, ./ResourceManagementRules.md]
+    also_load:  "the host SystemIndex entry for every system the diff touches, before reading its source"
+    first_step: "Find the real base: a stacked PR targets a feature branch, not the default branch — use git merge-base. Check whether downstream stacked branches contain the PR tip before comparing against them."
+    record_as:  "lane other, work type question — session tracking has no code_review lane"
+    skill:      "reviewing an actual open PR (by number/URL/branch, not just the mode's free-text triggers) → ../Skills/pr-review/SKILL.md runs this as a fresh adversarial-review subagent instead of inline"
 ```
 
 Never silently escalate between lanes: a small task that outgrows SmallTask's limits, a large
@@ -153,6 +155,7 @@ routing:
   write_or_modify_tests:          [./TestingRules.md]
   resource_management:            [./ResourceManagementRules.md]
   classify_files_changed:         [./ChangeClassification.md]   # TDD Architecture file/type list · File Plan · NEW/MODIFIED/DELETED diagram colors
+  author_or_review_backlog_item:  [./BacklogFormat.md]   # Backlog/*.md format · metadata · problem/build/criteria/resolution structure
   refactor_or_review:             [./CodingStandards.md, ./ArchitecturalPrinciples.md]
   new_feature_multi_system:       [./CodingStandards.md, ./ArchitecturalPrinciples.md, ./MultyStepOperationsRules.md]
 ```
@@ -198,6 +201,7 @@ commands:   # skills in ../Skills/ (project-specific ones in the host metadata r
   /stop-dashboard: "stop the single running dashboard instance"
   /audit [files]:  "judgement review (SRP, interfaces, resources, method design, host rules) in a fresh forked subagent, once per step/batch; report only. Mechanical tags: cslint hook"
   /pr-review [PR|branch]: "adversarial review of an open PR (or the current branch) against CodingStandards/ArchitecturalPrinciples/host rules, in a fresh forked subagent; every finding states why it matters and the ideal fix, severity-scored blocking/should-fix/style; report only unless --comment"
+  /pr-comment-intake [PR]: "read and address pending review comments on an open PR (agent-driven batch addressing)"
   /find-tag-candidates [file ...]: "scan rule markdown (default: the host's always-loaded CLAUDE.md import chain) for repeated/near-duplicate passages, stage [TAG] extraction candidates against CoreTags.md; rerunnable, report only, never edits source files"
   /land-worktree [name]: "merge an agent worktree into the current branch, test, then remove it (or roll back)"
   /new-session <prompt>: "open a fresh session with that prompt in a new Terminal.app window or Rider terminal tab (macOS)"

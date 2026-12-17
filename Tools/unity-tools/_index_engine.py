@@ -48,6 +48,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from _csparse import SourceParser  # noqa: E402
 from _unityproj import Project, ProjectError, find_project_root, main_checkout_of  # noqa: E402
 
+# Bump Tools/code-graph/graph_db.py SCHEMA_VERSION too (its tests check they match).
 SCHEMA_VERSION = "4"
 
 SCHEMA = """

@@ -39,6 +39,8 @@ target:
     merge into (ask if that is not obvious — do not assume develop/main).
     No argument → `gh pr view --json number,baseRefName,headRefName` for the current branch's
     open PR; if none, say so and ask for a number.
+  self_check: >
+    Reviewer must state the resolved PR number/URL as the first line of its report, then compare it against any PR number/URL literally present in `$ARGUMENTS`. On a mismatch (e.g., argued '#10223' but resolved to current branch's '#10095'), stop and report the mismatch instead of silently reviewing the wrong target.
   real_base: >
     A stacked PR targets a feature branch, not the repo's default branch — read the PR's own
     baseRefName, do not assume it. Use `git merge-base` to find the true diff start, and check

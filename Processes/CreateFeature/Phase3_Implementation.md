@@ -24,6 +24,10 @@ Use `integration-checklist` during this phase. Complete registration, generators
 
 ## Step 4 — Report and gate
 
-Write and register `<Feature>_Implementation.md` under `3_implementation`: tasks, files, PRs, the Mermaid scaffold preview outcome, test matrix, compile results, integration checklist, and open items. Present Gate 3 after implementation evidence is complete.
+Write and register `<Feature>_Implementation.md` under `3_implementation`: tasks, files, PRs, the Mermaid scaffold preview outcome, test matrix, compile results, integration checklist, and open items.
+
+Before presenting Gate 3, diff `<Name>_TaskList.md` and the TDD's own Development Plan table's status columns against the `tasks[]` state for every task, not just ones touched this session. This catches status drift that can accumulate silently across sessions.
+
+Present Gate 3 after implementation evidence is complete.
 
 Record the Mermaid scaffold preview outcome in the Implementation report. Include how the preview-generated paths compared with the approved File Plan, who owns the scaffold work, and any unsupported Mermaid constructs. Explicitly record `None` if the preview found no unsupported constructs. If a migrated feature lacks historical preview evidence, record the outcome as `Unavailable`. Use `Skipped` only when there is evidence that the preview was skipped.

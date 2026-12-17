@@ -46,6 +46,20 @@ class ProjectPreviewTests(unittest.TestCase):
         self.assertEqual(tabs[2]['file'], 'Design.md')
         self.assertIn('Pending generation', tabs[3]['content'])
 
+    def test_blackboards_tab_omitted_without_project(self):
+        tabs = project_server.project_tabs(self.root)
+        self.assertNotIn('Blackboards', [tab['title'] for tab in tabs])
+
+    def test_blackboards_tab_added_when_project_passed(self):
+        tabs = project_server.project_tabs(self.root, project=self.project)
+        blackboard_tabs = [tab for tab in tabs if tab['title'] == 'Blackboards']
+        self.assertEqual(len(blackboard_tabs), 1)
+        tab = blackboard_tabs[0]
+        self.assertEqual(tab['kind'], 'blackboard')
+        self.assertEqual(tab['path'], self.project)
+        model = json.loads(project_server.view._tab_source(tab))
+        self.assertEqual(model['boards'], [])
+
     def test_home_order_keeps_unlisted_features_in_recency_order(self):
         for name in ('Gamma', 'Closed'):
             project_server.feature_state.create_state(self.root / name, name)

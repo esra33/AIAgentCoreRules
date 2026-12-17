@@ -160,6 +160,23 @@ Start a new Claude Code session in the project. You should see a **Session track
 block in the agent's context, and `/feature`, `/end-session` and the other commands should be
 available.
 
+## Self-hosting (improving AIAgentCoreRules itself)
+
+Running the installer from inside the AIAgentCoreRules checkout itself — `python3
+Tools/setup/install.py check` (or `install`) with no `--project` — is a supported dogfood case,
+not a refusal: `link_core` recognises `root == CORE_ROOT` and treats the checkout as the one true
+layer instead of symlinking it under `GitIgnoredExternals/`. The generated `CLAUDE.md` imports the
+core rules by a path relative to the repo root (`@Rules/MetaRouter.md`, `@Rules/StopAndVerify.md`,
+`@Rules/CoreTags.md`, `@Rules/GovernancePolicy.md`), `.claude/settings.json`'s hook commands drop
+the externals indirection (`python3 Tools/session-lifecycle/session_lifecycle.py hook-start`,
+not a `GitIgnoredExternals/AIAgentCoreRules/...`-prefixed one), and `.claude/skills/` links
+directly to the repo's own `Skills/`. There is no host-metadata layer or `ai-agent-core.json` for
+this case (Backlog/0032): the framework has no project-rules/system-index equivalent of its own
+and already uses `Backlog/` directly instead of the Features/DesignDocuments flow those would
+configure — both are skipped with a log line rather than silently scaffolded. `CLAUDE.md`,
+`.claude/settings.json`, `.claude/skills/` stay local and gitignored exactly as they are for any
+other host project.
+
 ## Requirements
 
 - Claude Code (CLI, desktop or IDE extension), or Codex for the skill/instruction setup described above

@@ -71,7 +71,7 @@ def diagram_progress(state, tabs):
             if tab['kind'] == 'mmd' and tab.get('role') in by_role}
 
 
-def project_tabs(root, directory=None, drift_project=None, drift_label=None):
+def project_tabs(root, directory=None, drift_project=None, drift_label=None, project=None):
     entries = feature_state.list_features(root)
     labels = {}
     hidden = set()
@@ -173,6 +173,11 @@ def project_tabs(root, directory=None, drift_project=None, drift_label=None):
     tabs.append({'title': 'Doc Drift', 'kind': 'project-drift', 'file': '#drift', 'path': root,
                  'drift_project': drift_project, 'drift_label': drift_label or ''})
 
+    # Project-scoped cross-session blackboard feed -- only this SERVED project's boards, unlike
+    # Tools/dashboard's machine-wide aggregation across every registered project.
+    if project is not None:
+        tabs.append({'title': 'Blackboards', 'kind': 'blackboard', 'file': '#blackboards', 'path': project})
+
     for index, tab in enumerate(tabs):
         tab['id'] = 'd' + str(index)
     return tabs
@@ -196,7 +201,8 @@ class ProjectHandler(view.ReviewRequestHandler):
         self._original_query = parsed.query
         self.path = parsed.path
         self.project_tabs = project_tabs(self.features_root, self.directory, self.doc_drift_project,
-                                          f"{self.project.name}'s own Documentation/*.md pages")
+                                          f"{self.project.name}'s own Documentation/*.md pages",
+                                          project=self.project)
 
     def do_GET(self):
         try:
