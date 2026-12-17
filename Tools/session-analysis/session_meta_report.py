@@ -108,15 +108,16 @@ def area_of(text):
 def parse_turns(folder):
     turns = {}
     for path in glob.glob(os.path.join(folder, "tokens", "token-usage-*.md")):
-        body = sections(open(path, encoding="utf-8").read()).get("highest-cost turns", "")
+        with open(path, encoding="utf-8") as source:
+            body = sections(source.read()).get("highest-cost turns", "")
         for cells in table_rows(body):
             if len(cells) < 10 or not cells[0].startswith("T"):
                 continue
             total, uncached, output = number(cells[2]), number(cells[3]), number(cells[4])
-            if total is None:
+            if total is None or uncached is None or output is None:
                 continue
             turns[cells[0]] = {"turn": cells[0], "total": total,
-                               "fresh": (uncached or 0) + (output or 0),
+                               "fresh": uncached + output,
                                "category": cells[8], "tools": number(cells[9]) or 0}
     return sorted(turns.values(), key=lambda t: int(t["turn"][1:]) if t["turn"][1:].isdigit() else 0)
 
@@ -512,11 +513,11 @@ def resolve_status(proposal, applied, since, repos):
 
 
 def stats(values):
-    values = [v for v in values if v and v > 0]
+    values = [v for v in values if v is not None and v >= 0]
     if not values:
         return {"n": 0}
     logs = [math.log10(v) for v in values if v > 0]
-    mean = sum(logs) / len(logs)
+    mean = sum(logs) / len(logs) if logs else None
     sd = math.sqrt(sum((x - mean) ** 2 for x in logs) / (len(logs) - 1)) if len(logs) > 1 else 0.0
     ordered = sorted(values)
     return {"n": len(values), "mean_log": mean, "sd_log": sd, "median": ordered[len(ordered) // 2],
@@ -553,18 +554,26 @@ def analyse(sessions):
 
     proposals = [dict(p, session=s["id"], lane=s["lane"], title=s["title"], date=s["started"][:10])
                  for s in retros for p in s["retro"]["proposals"]]
+    # Keep proposal identity and dispositions attached while making source order irrelevant.
+    proposals = sort_proposals(proposals)
 
     return {"turns": turns, "heat": heat, "areas": areas, "kinds": kinds, "causes": causes,
             "proposals": proposals, "undecided": undecided_retros(retros),
             "improve": improvements(sessions, retros, heat, proposals, turns),
             "worst": worst(sessions, turns),
             "saved": savings(sessions, turns, ASSUMPTIONS_OVERRIDE),
-            "turn_stats": {"total": stats([t["total"] for t in turns]), "fresh": stats([t["fresh"] for t in turns if t["fresh"]])},
-            "session_stats": stats([s["tokens"] for s in sessions if s["tokens"]])}
+            "turn_stats": {"total": stats([t["total"] for t in turns]), "fresh": stats([t["fresh"] for t in turns])},
+            "session_stats": stats([s["tokens"] for s in sessions])}
 
 
 AVOIDABLE = ("partly avoidable", "avoidable")
 ASSUMPTIONS_OVERRIDE = {}
+
+
+def sort_proposals(proposals):
+    """Stable proposal ordering; identity, disposition and evidence remain on each record."""
+    return sorted(proposals, key=lambda p: (p.get("date", ""), p.get("session", ""),
+                                            p.get("n", 0), p.get("area", ""), p.get("change", "")))
 
 
 def worst(sessions, turns):
@@ -596,7 +605,7 @@ def worst(sessions, turns):
         for g in out.values():
             g["mean"] = g["fresh"] // g["turns"]
             g["share"] = round(100.0 * g["fresh"] / fresh_sum, 1)
-        return sorted(out.values(), key=lambda g: -g["fresh"])
+        return sorted(out.values(), key=lambda g: (-g["fresh"], g["name"].casefold(), g["name"]))
 
     return {"sessions": per_session, "categories": group("category"), "lanes": group("lane"),
             "work_types": group("work_type"),
@@ -689,8 +698,27 @@ def improvements(sessions, retros, heat, proposals, turns):
 
 # ---------------------------------------------------------------- html
 
+def coverage(sessions, turns):
+    """Keep the recorded totals separate from the subset of sampled turns."""
+    def span(rows):
+        dates = sorted(day for day in rows if day)
+        return f"{dates[0]} to {dates[-1]}" if dates else "dates unavailable"
+
+    measured = [s for s in sessions if s["tokens"] is not None]
+    total = f'{sum(s["tokens"] for s in measured):,}' if measured else "unknown"
+    summary = (f'Sessions: {len(sessions)} ({span(s["started"][:10] for s in sessions)}). '
+               f'Recorded total tokens including cache reads: {total} '
+               f'({len(measured)} of {len(sessions)} sessions measured). ')
+    if not turns:
+        return summary + "Fresh-token breakdown unavailable. Check the turn reports."
+    return (summary + f'Sampled turns: {len(turns)} ({span(t["date"] for t in turns)}), '
+            f'{sum(t["fresh"] for t in turns):,} fresh tokens. '
+            'Only highest-cost rows with complete token counts contribute. '
+            'The samples cannot establish a trend against session totals.')
+
+
 def render(sessions, result, sources):
-    data = json.dumps({"sessions": [{k: s[k] for k in ("id", "folder", "lane", "work_type", "title", "started", "tokens", "turn_count",
+    data = json.dumps({"coverage": coverage(sessions, result["turns"]), "sessions": [{k: s[k] for k in ("id", "folder", "lane", "work_type", "title", "started", "tokens", "turn_count",
                                                      "subagents", "inaccuracies", "iterations", "end_session_run")}
                                     | {"has_retro": bool(s["retro"])} for s in sessions],
                        "result": result, "generated": datetime.datetime.now().astimezone().isoformat(timespec="minutes"),
@@ -723,6 +751,7 @@ button.on{border-color:var(--accent);color:var(--accent)}svg text{fill:var(--mut
 ol li{margin-bottom:6px}.note{font-size:12px}
 </style></head><body><main>
 <h1>Session Meta-Analysis</h1>
+<p id="coverage"></p>
 <div class="muted" id="sub"></div>
 <div class="kpis" id="kpis"></div>
 
@@ -738,7 +767,7 @@ ol li{margin-bottom:6px}.note{font-size:12px}
 <h3>Heaviest turns</h3><svg id="worstbars" viewBox="0 0 900 330" width="100%" role="img" aria-label="Heaviest turns"></svg>
 <div id="worstturns"></div>
 <h3>Sessions</h3><div id="worstsessions"></div>
-<h3>By turn category</h3><div id="worstcats"></div>
+<h3>By turn category</h3><div class="note muted">Shares use fresh tokens from sampled turns. Missing attribution is unknown.</div><div id="worstcats"></div>
 <h3>By lane</h3><div id="worstlanes"></div>
 <h3>By work type</h3><div id="worstworktypes"></div>
 <h3>By feature</h3><div id="worstfeatures"></div>
@@ -772,17 +801,18 @@ ol li{margin-bottom:6px}.note{font-size:12px}
 <script>
 const D=__DATA__, R=D.result, esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const fmt=n=>n==null?"–":n>=1e6?(n/1e6).toFixed(n>=1e7?0:1)+"M":n>=1e3?Math.round(n/1e3)+"k":String(n);
-const S=D.sessions, withTok=S.filter(s=>s.tokens), retros=S.filter(s=>s.has_retro);
+document.getElementById("coverage").textContent=D.coverage;
+const S=D.sessions, withTok=S.filter(s=>s.tokens!=null), retros=S.filter(s=>s.has_retro);
 document.getElementById("sub").textContent=`${S.length} session folders · ${retros.length} retrospectives · ${R.turns.length} measured turns · generated ${D.generated}`;
 const P=R.proposals, done=P.filter(p=>p.status==="applied").length, likely=P.filter(p=>p.status==="likely applied").length;
-document.getElementById("kpis").innerHTML=[["Sessions with tokens",withTok.length+" / "+S.length],["Total tokens",fmt(withTok.reduce((a,s)=>a+s.tokens,0))],
+document.getElementById("kpis").innerHTML=[["Sessions with tokens",withTok.length+" / "+S.length],["Total tokens",withTok.length?fmt(withTok.reduce((a,s)=>a+s.tokens,0)):"Unknown"],
 ["Median session",fmt(R.session_stats.median)],["Proposals",P.length],["Applied / likely",done+" / "+likely],["Pending / open",P.filter(p=>p.status==="pending").length+" / "+P.filter(p=>p.status==="open").length],["Flagged avoidable",fmt(R.worst.avoidable)+" fresh"],["Est. saved",fmt(R.saved.total)+" fresh"]]
 .map(([k,v])=>`<div class="kpi"><span class="muted">${k}</span><b>${v}</b></div>`).join("");
 
 function bell(metric){
   const svg=document.getElementById("bell"), vals=R.turns.map(t=>t[metric]).filter(v=>v>0), st=R.turn_stats[metric];
   if(vals.length<2){svg.innerHTML='<text x="20" y="40">Not enough turns with token data yet.</text>';return}
-  const L=vals.map(Math.log10), lo=Math.floor(Math.min(...L)*2)/2, hi=Math.ceil(Math.max(...L)*2)/2, W=900,H=320,m={l:50,r:20,t:20,b:40};
+  const L=vals.map(Math.log10), lo=Math.floor(Math.min(...L)*2)/2, hi=Math.max(lo+0.5,Math.ceil(Math.max(...L)*2)/2), W=900,H=320,m={l:50,r:20,t:20,b:40};
   const bins=Math.max(6,Math.min(20,Math.round(Math.sqrt(vals.length)*2))), bw=(hi-lo)/bins, counts=Array(bins).fill(0), items=Array.from({length:bins},()=>[]);
   L.forEach((x,i)=>{const b=Math.min(bins-1,Math.floor((x-lo)/bw));counts[b]++;items[b].push(R.turns.filter(t=>t[metric]>0)[i])});
   const pdf=x=>Math.exp(-0.5*((x-st.mean_log)/st.sd_log)**2)/(st.sd_log*Math.sqrt(2*Math.PI))*vals.length*bw;
@@ -801,14 +831,14 @@ function bell(metric){
 }
 const VC={"necessary":"applied","partly avoidable":"likely","avoidable":"open","no verdict":"skipped"},VCOL={"necessary":"var(--ok)","partly avoidable":"var(--warn)","avoidable":"var(--bad)","no verdict":"var(--muted)"};
 function worst(metric){
-  const other=metric==="fresh"?"total":"fresh", top=[...R.turns].filter(t=>t[metric]>0).sort((a,b)=>b[metric]-a[metric]).slice(0,10), svg=document.getElementById("worstbars");
+  const other=metric==="fresh"?"total":"fresh", top=[...R.turns].filter(t=>t[metric]>0).sort((a,b)=>b[metric]-a[metric]||a.session.localeCompare(b.session)||a.turn.localeCompare(b.turn)).slice(0,10), svg=document.getElementById("worstbars");
   if(!top.length){svg.innerHTML='<text x="20" y="40">No turn data yet.</text>'}else{const max=top[0][metric],rowH=31;let g="";
     top.forEach((t,i)=>{const y=10+i*rowH,w=Math.max(2,t[metric]/max*560);
       g+=`<text x="0" y="${y+18}">${esc(t.session+" "+t.turn)}</text><rect x="120" y="${y+4}" width="${w}" height="20" rx="3" fill="${VCOL[t.verdict]}" opacity=".85"><title>${esc(t.title+"\n"+t.category+" · "+t.tools+" tool calls\n"+t.verdict+(t.note?": "+t.note:""))}</title></rect>`+
         `<text x="${126+w}" y="${y+18}">${fmt(t[metric])} · ${esc(t.category)}</text>`});svg.innerHTML=g}
   document.getElementById("worstturns").innerHTML='<table><tr><th>#</th><th>Session · turn</th><th>Category</th><th>'+metric+'</th><th>'+other+'</th><th>Tool calls</th><th>'+metric+' / call</th><th>Verdict</th><th>Retro note</th></tr>'+
     top.map((t,i)=>`<tr><td>${i+1}</td><td>${esc(t.date)} · ${esc(t.lane)}<br><b>${t.session} ${t.turn}</b> <span class="muted">${esc(t.title)}</span></td><td>${esc(t.category)}</td><td>${fmt(t[metric])}</td><td class="muted">${fmt(t[other])}</td><td>${t.tools}</td><td>${t.tools?fmt(Math.round(t[metric]/t.tools)):"–"}</td><td><span class="pill ${VC[t.verdict]}">${t.verdict}</span></td><td class="muted note">${esc(t.note)}</td></tr>`).join("")+'</table>';
-  const ss=[...R.worst.sessions].sort((a,b)=>b[metric]-a[metric]);
+  const ss=[...R.worst.sessions].sort((a,b)=>b[metric]-a[metric]||a.id.localeCompare(b.id));
   document.getElementById("worstsessions").innerHTML='<table><tr><th>#</th><th>Session</th><th>Lane · work type</th><th>Turns</th><th>'+metric+'</th><th>'+metric+' / turn</th><th>Flagged avoidable (fresh)</th><th>Subagents</th><th>Inacc. / iter.</th></tr>'+
     ss.map((s,i)=>`<tr><td>${i+1}</td><td>${esc(s.date)} <b>${s.id}</b><br><span class="muted">${esc(s.title)}</span></td><td>${esc(s.lane)}<br><span class="muted">${esc(s.work_type)}</span></td><td>${s.turns}</td><td>${fmt(s[metric])}</td><td>${fmt(Math.round(s[metric]/s.turns))}</td><td>${s.avoidable?fmt(s.avoidable)+" ("+Math.round(100*s.avoidable/(s.fresh||1))+"%)":"–"}</td><td>${s.subagents??"–"}</td><td>${s.inaccuracies} / ${s.iterations}</td></tr>`).join("")+'</table>';
   const grp=list=>'<table><tr><th>Name</th><th>Turns</th><th>'+metric+'</th><th>Mean / turn</th><th>Heaviest turn (fresh)</th><th>Share of fresh</th></tr>'+
@@ -833,10 +863,10 @@ bell("fresh");worst("fresh");
     '<tr><th>Assumption (override with --assumptions)</th><th>Value</th></tr>'+Object.entries(A).map(([k,v])=>`<tr><td><code>${k}</code></td><td>${v}</td></tr>`).join("")+'</table>'+
     '<p class="muted note">Knowledge docs earn full credit when a retro’s Outcome, Router check, Cost or Corrections credits them; half credit when loaded with no evidence either way or with both praise and gaps; none when the retro says they fell short (a Router check note, a Discovery gap or a Proposed change naming them). Reads in sessions whose edits were mostly to metadata files, or of a doc the same session edited, are maintenance and not credited. typecheck.py earns credit only for runs that caught compile errors. Routing and rule files are counted but not token-estimated.</p>'})();
 
-(function dots(){const svg=document.getElementById("dots"),v=withTok.map(s=>s.tokens);if(!v.length){svg.innerHTML='<text x="20" y="40">No session totals yet.</text>';return}
+(function dots(){const svg=document.getElementById("dots"),positive=withTok.filter(s=>s.tokens>0),v=positive.map(s=>s.tokens);if(!v.length){svg.innerHTML='<text x="20" y="40">No positive session totals for the log scale.</text>';return}
   const lo=Math.floor(Math.log10(Math.min(...v))),hi=Math.ceil(Math.log10(Math.max(...v))),X=x=>50+(Math.log10(x)-lo)/(hi-lo||1)*830;let g=`<line x1="50" x2="880" y1="60" y2="60" stroke="var(--line)"/>`;
   for(let e=lo;e<=hi;e++)g+=`<text x="${X(10**e)}" y="85" text-anchor="middle">${fmt(10**e)}</text>`;
-  withTok.forEach((s,i)=>g+=`<circle cx="${X(s.tokens)}" cy="${48-(i%3)*10}" r="7" fill="var(--curve)" opacity=".8"><title>${esc(s.id+" · "+s.lane+" · "+s.title+" · "+fmt(s.tokens)+" · "+s.turn_count+" turns")}</title></circle>`);
+  positive.forEach((s,i)=>g+=`<circle cx="${X(s.tokens)}" cy="${48-(i%3)*10}" r="7" fill="var(--curve)" opacity=".8"><title>${esc(s.id+" · "+s.lane+" · "+s.title+" · "+fmt(s.tokens)+" · "+s.turn_count+" turns")}</title></circle>`);
   svg.innerHTML=g+`<text x="465" y="104" text-anchor="middle">total tokens per session (log scale) · hover for details</text>`})();
 
 function shade(c,max){if(!c)return"var(--h0)";const k=Math.min(4,Math.ceil(c/max*4));return`var(--h${k})`}

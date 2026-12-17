@@ -133,9 +133,13 @@ Short retrospective — write `retro.md` in the session folder with exactly thes
 ## Cost
 <total tokens, turns, subagents from metrics.md; the 3 heaviest turns and whether each was necessary.
  Quote one total: the "Total tokens" row (each model call counted once). The breakdown shares that total.
- Rank turns by FRESH tokens (Uncached In + Output in the "Highest-Cost Turns" table of tokens/*.md),
- not Total Tokens, which is mostly cache reads. If the heaviest turn by Total is not already in the
- list, add it as a 4th. One numbered line per turn, in this shape, so the meta-analysis can read it:
+ Lead with the recorded total, number of turns and subagents. Explain the main driver and what
+ to change next, if supported. Rank the three largest turns by total tokens. Include the highest
+ fresh turn as a fourth if missing. Total includes cached reads. Fresh means uncached input plus
+ output. State how many turns are shown, sum their totals, fresh counts and calls separately,
+ and explain the difference from the headline. A partial sample does not establish waste.
+ If all turns are shown and totals differ, state the gap and percentage (when total is positive)
+ and keep the cause unknown without evidence. Preserve each necessity judgment. One numbered line per turn, in this shape, so the meta-analysis can read it:
    1. **T<n>, <fresh> fresh / <total> total, <k> tool calls:** <what the turn did>. **Necessary.** |
       **Partly necessary** — <what was avoidable>. | **Avoidable** — <why>.
  If tokens/ is missing or metrics.md marks tokens unavailable, label the list "estimated" and say why.

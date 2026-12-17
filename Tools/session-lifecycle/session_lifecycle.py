@@ -587,11 +587,28 @@ def count_by_source(items):
     return "%d (%s)" % (len(items), " · ".join("%s %d" % (s, n) for s, n in counts.items() if n))
 
 
+def markdown_literal(value):
+    """Keep untrusted record text literal when Markdown is opened as a document."""
+    return str(value).replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+
+
+def coverage_warning(total, listed):
+    """Compare like-for-like values without attributing a discrepancy to a cause."""
+    if total is None or listed is None or total == listed:
+        return None
+    gap = abs(total - listed)
+    share = f" ({gap / total:.1%} of total)" if total else ""
+    return (f"> ▲ Check coverage. The listed {listed:,} tokens differ from {total:,} "
+            f"by {gap:,}{share}. Verify the scope before interpreting the difference.")
+
+
 def highlights(state, loads):
     tokens = state.get("tokens") or {}
-    total = "{:,} tokens".format(tokens["total_tokens"] or 0) if tokens.get("available") else "Tokens unavailable"
+    value = tokens.get("total_tokens") if tokens.get("available") else None
+    total = f"{value:,} tokens" if value is not None else "Tokens unavailable"
     outcome = "Ended" if state.get("ended_at") else "In progress"
-    lines = [f"> {outcome} · {total} · {len(state['inaccuracies'])} inaccuracies"]
+    summary = f"> {outcome} · {total} · {len(state['inaccuracies'])} inaccuracies"
+    lines = []
     breakdown = state.get("breakdown") or {}
     missed = breakdown.get("missed") or {}
     ranked = [(item["tokens"], kind) for kind, item in missed.items() if item["count"]]
@@ -601,11 +618,17 @@ def highlights(state, loads):
     confirmed = {item["file"] for item in loads if item["via"].endswith("Read")}
     uncertain = [item["file"] for item in loads if item["via"].endswith("Bash") and item["file"] not in confirmed]
     if uncertain:
-        lines.append(f"> Router trace · Bash-only references (heuristic) · {len(uncertain)}. Verify {uncertain[0]}.")
+        lines.append(f"> Router trace · Bash-only references (heuristic) · {len(uncertain)}. Reference unconfirmed. Verify {markdown_literal(uncertain[0])}.")
     if tokens.get("warning") and tokens["warning"] != "healthy":
-        lines.append(f"> Token health · {tokens['warning']}. Review session details.")
+        lines.insert(0, f"> ▲ Token health · {tokens['warning']}. Review session details.")
+    categories = breakdown.get("categories")
+    if categories and breakdown.get("total") is not None:
+        warning = coverage_warning(breakdown["total"], sum(categories.values()))
+        if warning:
+            lines.insert(0, warning)
+    lines.append(summary)
     if not breakdown.get("total"):
-        lines.append("> Session-wide token attribution unavailable. Check the breakdown for coverage.")
+        lines.append("> Session-wide token attribution unavailable. Router cost is unknown.")
     elif len(lines) == 1:
         lines.append("> Review the token breakdown for cost drivers.")
     return lines
@@ -641,7 +664,8 @@ def render(folder, state, project_dir):
         "| Iterations | %s |" % count_by_source(state["iterations"]),
     ]
     if tokens.get("available"):
-        lines += ["| Total tokens | %s |" % "{:,}".format(tokens["total_tokens"] or 0),
+        value = tokens.get("total_tokens")
+        lines += ["| Total tokens | %s |" % (f"{value:,}" if value is not None else "unknown"),
                   "| Turns | %s |" % tokens.get("turns"),
                   "| Subagents | %s |" % tokens.get("subagents"),
                   "| Health | %s |" % tokens.get("warning")]
@@ -649,7 +673,7 @@ def render(folder, state, project_dir):
         lines.append("| Tokens | unavailable (%s) |" % tokens.get("reason", "not compiled yet"))
     for kind in ("inaccuracies", "iterations"):
         lines += ["", "## %s" % kind.capitalize(), ""]
-        lines += ["- `%s` %s%s" % (item["at"][11:19], item["text"],
+        lines += ["- `%s` %s%s" % (item["at"][11:19], markdown_literal(item["text"]),
                                    "" if item.get("source", "engineer") == "engineer" else " _(%s)_" % item["source"])
                   for item in state[kind]] or ["- none"]
     lines += ["", "## Lane changes", ""]
@@ -698,18 +722,24 @@ def breakdown_lines(state):
     breakdown = state.get("breakdown") or {}
     if not breakdown.get("total"):
         lines = ["", "## Token breakdown (estimated)", "",
-                 "- unavailable (%s)" % (breakdown.get("error") or "not compiled yet")]
+                 "- unavailable (%s)" % (breakdown.get("error") or "not compiled yet"),
+                 "- Router cost: unknown (not measured)."]
         return lines + missed_lines(breakdown["missed"]) if breakdown.get("missed") else lines
     total = breakdown["total"]
+    reconciled = sum(breakdown["categories"].values()) == total
+
+    def share(count):
+        return f"{count / total:.1%}" if reconciled else "withheld"
+
     lines = ["", "## Token breakdown (estimated)", "",
-             "Shares of the total tokens above, across %d model calls. A tool result costs its size × every "
-             "later call that re-reads it." % breakdown["calls"], "",
+             f"Estimated basis · {total:,} tokens across {breakdown['calls']} model calls. "
+             "A tool result costs its size × every later call that re-reads it.", "",
              "| Category | Standardized | Tokens | Share |", "| --- | --- | ---: | ---: |"]
     for name, tokens in breakdown["categories"].items():
-        lines.append("| %s | %s | %s | %.1f%% |" % (name, "yes" if name in token_breakdown.STANDARDIZED else "–",
-                                                   "{:,}".format(tokens), 100.0 * tokens / total))
-    lines.append("| **Standardized operations** | | **%s** | **%.1f%%** |"
-                 % ("{:,}".format(breakdown["standardized"]), 100.0 * breakdown["standardized"] / total))
+        standardized = "yes" if name in token_breakdown.STANDARDIZED else "–"
+        lines.append(f"| {name} | {standardized} | {tokens:,} | {share(tokens)} |")
+    count = breakdown["standardized"]
+    lines.append(f"| **Standardized operations** | | **{count:,}** | **{share(count)}** |")
     lines += ["", "| Saving mechanism | Uses | Tokens saved | Round-trips saved |", "| --- | ---: | ---: | ---: |"]
     for name, saving in sorted(breakdown["savings"].items(), key=lambda item: -item[1]["tokens"]):
         lines.append("| %s | %d | %s | %d |" % (name, saving["count"], "{:,}".format(saving["tokens"]),
@@ -739,7 +769,7 @@ def missed_lines(missed):
                                                 entry["round_trips"]))
     for kind, entry in missed.items():
         if entry["examples"]:
-            lines += ["", "%s:" % kind] + ["- %s" % example for example in entry["examples"]]
+            lines += ["", "%s:" % kind] + ["- %s" % markdown_literal(example) for example in entry["examples"]]
     return lines
 
 

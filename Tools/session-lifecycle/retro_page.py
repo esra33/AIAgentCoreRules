@@ -472,6 +472,85 @@ def proposal_cards(items, script_path, folder, retro_path=None):
         html.escape(os.path.basename(folder), quote=True), implement_all, "\n".join(cards))
 
 
+# Numbered turn records are also consumed by Session Analysis. Leave unfamiliar prose intact.
+COST_ROW = re.compile(
+    r"^\s*\d+\.\s+\*\*(T\d+),\s*([\d,]+) fresh / ([\d,]+) total, "
+    r"([\d,]+) tool calls?:\*\*\s*(.*)$")
+COUNT = r"(\d{1,3}(?:,\d{3})+|\d+)"
+
+
+def cost_report(content):
+    """Explain one retro snapshot without mixing it with later session telemetry."""
+    lines = content.splitlines()
+    turns, notes = {}, []
+    for line in lines:
+        match = COST_ROW.match(line)
+        if not match:
+            if re.match(r"^\s*\d+\.\s+\**T\d+", line):
+                return blocks(content)
+            notes.append(line)
+            continue
+        key, fresh, total, calls, reason = match.groups()
+        if key in turns or not all(re.fullmatch(COUNT, n) for n in (fresh, total, calls)):
+            return blocks(content)
+        turns[key] = (int(total.replace(",", "")), int(fresh.replace(",", "")),
+                      int(calls.replace(",", "")), reason)
+    if not turns or re.search(r"\bestimated\b", content.split("**T", 1)[0], re.I):
+        return blocks(content)
+    header = next((line for line in notes if line.strip()), "").replace("**", "")
+    headline = re.search(r"(?<![\d,.])" + COUNT + r" (?:total |reported )?tokens\b", header, re.I)
+    count = re.search(r"\b(\d+) (?:completed |reported )?turns?\b", header, re.I)
+    if not headline or any(fresh > total for total, fresh, _, _ in turns.values()):
+        return blocks(content)
+    ranked = sorted(turns, key=lambda key: (-turns[key][0], int(key[1:])))
+    listed, fresh, calls = (sum(row[i] for row in turns.values()) for i in range(3))
+    largest = turns[ranked[0]][0]
+    lead = ", ".join(key for key in ranked if turns[key][0] == largest)
+    output = []
+    total = int(headline[1].replace(",", ""))
+    gap = total - listed
+    share = f" ({abs(gap) / total:.1%})" if total else ""
+    partial = count and int(count[1]) > len(turns)
+    if gap < 0:
+        message = f"Listed turns exceed the reported total by {-gap:,} tokens. Check the records before comparing shares."
+    elif gap and partial:
+        message = f"Only {len(turns)} of {count[1]} turns are shown. {gap:,} tokens{share} fall outside this list."
+    elif gap:
+        message = f"The listed turns leave {gap:,} tokens{share} unexplained. Check the source totals before assigning a cause."
+    else:
+        message = "The listed tokens match the reported total."
+    output.append(f'<p class="cost-lead"><strong>{total:,} tokens reported.</strong> {message}</p>')
+    judgments = [row[3].lower().replace("*", "") for row in turns.values()]
+    if all(re.search(r"\.\s+necessary\.?$", reason.strip()) for reason in judgments):
+        output.append("<p>The retrospective judged all listed work necessary.</p>")
+    output.append(f'<h3>Where the tokens went</h3><p><strong>{lead} had the highest listed usage '
+                  f'({largest:,} tokens).</strong> The listed turns used {listed:,} tokens, '
+                  f'including {fresh:,} fresh tokens, and made {calls:,} tool calls.</p>')
+    output.append('<p class="muted">Total includes cached reads. Fresh counts only uncached input and output.</p>')
+    output.append('<div class="cost-scroll" tabindex="0" role="region" aria-label="Turn cost comparison"><table class="cost-table"><thead><tr><th scope="col">Turn and details</th><th scope="col">Total</th><th scope="col">Fresh</th><th scope="col">Tool uses</th><th scope="col">Comparison</th><th scope="col">Assessment</th></tr></thead><tbody>')
+    for key in ranked:
+        total, fresh, calls, reason = turns[key]
+        width = total / largest * 100 if largest else 0
+        plain = reason.lower().replace('*', '')
+        if 'partly necessary' in plain:
+            assessment, tone = 'Partly necessary', 'partial'
+        elif re.search(r'\bavoidable\b', plain):
+            assessment, tone = 'Avoidable', 'avoidable'
+        elif re.search(r'\bnecessary\b', plain):
+            assessment, tone = 'Necessary', 'necessary'
+        else:
+            assessment, tone = 'Unknown', 'unknown'
+        output.append(f'<tr><th scope="row"><details><summary>{key}</summary><p>{inline(reason)}</p>'
+                      '<p>Individual tools and their token costs are unavailable in this retrospective.</p>'
+                      f'</details></th><td>{total:,}</td><td>{fresh:,}</td><td>{calls:,}</td>'
+                      f'<td><div class="bar" aria-hidden="true"><span style="width:{width:.3f}%"></span></div></td>'
+                      f'<td><span class="cost-status {tone}">{assessment}</span></td></tr>')
+    output.append('</tbody></table></div>')
+    output.append('<h3>Reporting scope</h3>')
+    output.append(blocks("\n".join(notes)))
+    return "".join(output)
+
+
 def render(retro_path, script_path, metrics_name="metrics.md", standalone=False):
     """Write retro.html, or a matching .html for a standalone path; returns its path."""
     with open(retro_path, errors="replace") as handle:
@@ -487,12 +566,14 @@ def render(retro_path, script_path, metrics_name="metrics.md", standalone=False)
     proposed = [s for s in sections if s[0].lower() == "proposed changes"]
     others = [s for s in sections if s[0].lower() != "proposed changes"]
     split = 1 if others and others[0][0].lower() == "outcome" else 0
-    ordered = others[:split] + proposed + others[split:]
+    remaining = sorted(others[split:], key=lambda item: item[0].lower() != "cost")
+    ordered = others[:split] + proposed + remaining
     charts = token_charts(folder)
     if charts:
         cost = next((i for i, item in enumerate(ordered) if item[0].lower() == "cost"), len(ordered))
-        ordered.insert(cost, ("Token charts", None))
+        ordered.insert(cost + 1, ("Token charts", None))
     nav, body = [], []
+    has_details = False
     for index, (heading, content) in enumerate(ordered):
         anchor = "s%d" % index
         if heading.lower() == "applied":
@@ -500,11 +581,19 @@ def render(retro_path, script_path, metrics_name="metrics.md", standalone=False)
         nav.append('<a href="#%s">%s</a>' % (anchor, html.escape(heading)))
         if heading.lower() == "proposed changes":
             inner = proposal_cards(items, script_path, folder, os.path.abspath(retro_path) if standalone else None)
+        elif heading.lower() == "cost":
+            inner = cost_report(content)
         elif content is None:
             inner = charts
         else:
             inner = blocks(content) or "<p class=\"muted\">none</p>"
-        body.append('<section id="%s"><h2>%s</h2>%s</section>' % (anchor, inline(heading), inner))
+        if heading.lower() in ("token charts", "evidence", "references", "raw logs"):
+            has_details = True
+            body.append('<details class="report-detail" id="%s"><summary>%s</summary><div class="detail-body">%s'
+                        '<p class="back-overview"><a href="#report-overview">Back to overview</a></p></div></details>'
+                        % (anchor, inline(heading), inner))
+        else:
+            body.append('<section id="%s"><h2>%s</h2>%s</section>' % (anchor, inline(heading), inner))
 
     metrics_link = ('<a href="%s">metrics.md</a>' % metrics_name
                     if os.path.isfile(os.path.join(folder, metrics_name)) else "")
@@ -518,6 +607,7 @@ def render(retro_path, script_path, metrics_name="metrics.md", standalone=False)
         "{{SUMMARY}}": ("%d of %d proposals resolved · %d applied · %d skipped · %d open"
                         % (resolved, len(items), counts["applied"], counts["skipped"], counts["pending"])
                         if items else "No proposals"),
+        "{{CONTROLS}}": CONTROLS if has_details else "",
         "{{NAV}}": "".join(nav),
         "{{BODY}}": "\n".join(body),
         "{{STATE}}": json.dumps({"open": counts["pending"]}),
@@ -528,6 +618,8 @@ def render(retro_path, script_path, metrics_name="metrics.md", standalone=False)
         handle.write(page)
     return out_path
 
+
+CONTROLS = '<p class="report-controls"><button type="button" id="expand-all">Expand all</button> <button type="button" id="collapse-all">Collapse all</button></p>'
 
 TEMPLATE = """<!doctype html>
 <html lang="en">
@@ -557,6 +649,20 @@ a{color:var(--accent)}
 .bar span{display:block;height:100%;background:var(--ok)}
 nav{display:flex;flex-wrap:wrap;gap:6px 14px;margin-bottom:20px;font-size:.9rem}
 section{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:16px;margin-bottom:16px}
+.cost-lead{border-left:4px solid var(--accent);padding-left:12px}
+.cost-scroll{overflow-x:auto}.cost-table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+.cost-table th,.cost-table td{text-align:left;vertical-align:top;padding:9px;border-bottom:1px solid var(--line)}
+.cost-table td:nth-child(5){min-width:100px;width:25%}.cost-table summary{cursor:pointer}
+.cost-table details p{min-width:180px;white-space:normal;font-weight:normal}
+.cost-status{display:inline-block;border-radius:4px;padding:2px 6px;white-space:nowrap}
+.cost-status.necessary{background:var(--ok-bg);color:var(--ok)}.cost-status.partial{background:var(--open-bg);color:var(--open)}
+.cost-status.avoidable{background:#f8dddd;color:#8b1717}.cost-status.unknown{background:var(--skip-bg);color:var(--skip)}
+.cost-turn{margin:16px 0;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.cost-turn .bar span{background:var(--accent)}
+.cost-turn p{margin:6px 0}
+details.report-detail{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px 16px;margin-bottom:12px}
+details.report-detail summary{cursor:pointer;font-weight:650}details.report-detail[open] summary{margin-bottom:12px}
+details.report-detail summary:focus-visible{outline:3px solid var(--accent);outline-offset:3px;border-radius:3px}
 .scroll{overflow-x:auto}
 table{border-collapse:collapse;width:100%;font-size:.9rem}
 th,td{border-bottom:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top}
@@ -604,9 +710,10 @@ body.hide-resolved .card.applied,body.hide-resolved .card.skipped{display:none}
 </head>
 <body>
 <main>
-<h1>{{HEADING}}</h1>
+<h1 id="report-overview" tabindex="-1">{{HEADING}}</h1>
 <div class="meta">{{FOLDER}} {{METRICS}}</div>
 <div class="progress"><strong>{{SUMMARY}}</strong><div class="bar"><span style="width:{{PERCENT}}%"></span></div></div>
+{{CONTROLS}}
 <nav>{{NAV}}</nav>
 {{BODY}}
 <p class="muted">Rendered from retro.md. Mark a proposal with
@@ -615,6 +722,22 @@ body.hide-resolved .card.applied,body.hide-resolved .card.skipped{display:none}
 <script>
 (function(){
   var state={{STATE}};
+  var openEvidenceTarget=function(){
+    if(!location.hash)return;
+    var target=document.getElementById(location.hash.slice(1));
+    if(target&&target.matches("details.report-detail"))target.open=true;
+  };
+  window.addEventListener("hashchange",openEvidenceTarget);openEvidenceTarget();
+  document.querySelector("nav").addEventListener("click",function(event){
+    var link=event.target.closest("a");
+    if(link&&link.hash===location.hash)openEvidenceTarget();
+  });
+  document.getElementById("expand-all")?.addEventListener("click",function(){
+    document.querySelectorAll("details.report-detail").forEach(function(item){item.open=true;});
+  });
+  document.getElementById("collapse-all")?.addEventListener("click",function(){
+    document.querySelectorAll("details.report-detail").forEach(function(item){item.open=false;});
+  });
   var section=document.querySelector(".card")&&document.querySelector(".card").parentNode;
   if(section){
     var bar=document.createElement("div");bar.className="toolbar";

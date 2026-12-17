@@ -13,6 +13,7 @@ was actually in (session_lifecycle.py's reports_root()). See dashboard_projects.
 docstring for the full story.
 """
 import html
+import hashlib
 import json
 import sys
 from pathlib import Path
@@ -70,11 +71,18 @@ def render_html(repo_root):
     sessions = [s for s in (load_session(p) for p in dirs) if s]
 
     rows = []
-    for session in sessions:
+    for row_index, session in enumerate(sessions):
         inaccuracies = len(session.get('inaccuracies', []))
         iterations = len(session.get('iterations', []))
+        stable_id = hashlib.sha256(
+            (str(session.get('project_dir') or '') + '\0' + session['folder']).encode('utf-8')
+        ).hexdigest()[:16]
         rows.append(
-            '<tr><td>' + html.escape(session.get('title') or session['folder']) + '</td><td>'
+            '<tr id="session-' + stable_id
+            + '" data-original-index="' + str(row_index) + '" data-filter-value="'
+            + ('with-issues' if inaccuracies else 'without-issues') + '" data-sort-value="'
+            + str(inaccuracies) + '" data-sort-id="' + stable_id + '"><th scope="row">'
+            + html.escape(session.get('title') or session['folder']) + '</th><td>'
             + html.escape(project_label(session)) + '</td><td>'
             + html.escape(session.get('lane') or '') + '</td><td>' + badge(session.get('work_type'))
             + '</td><td>' + status_badge('Ended' if session.get('ended_at') else 'In progress')
@@ -83,8 +91,15 @@ def render_html(repo_root):
         )
     shown_note = f' (showing {len(sessions)} most recent of {len(all_dirs)})' if len(all_dirs) > len(sessions) else ''
     sessions_table = (
-        '<table class="dash-table"><tr><th>Title / folder</th><th>Project</th><th>Lane</th><th>Work type</th><th>Status</th>'
-        '<th>Started</th><th>Inaccuracies</th><th>Iterations</th></tr>' + ''.join(rows) + '</table>'
+        '<p><label>Filter sessions <select data-row-filter="session-table">'
+        '<option value="all">All sessions</option><option value="with-issues">With inaccuracies</option>'
+        '<option value="without-issues">Without inaccuracies</option></select></label> '
+        '<button type="button" data-row-sort="session-table">Sort by inaccuracies</button> '
+        '<button type="button" data-row-reset="session-table">Reset</button> '
+        '<span data-row-count="session-table" aria-live="polite">Showing '
+        + str(len(rows)) + ' of ' + str(len(rows)) + '</span></p>'
+        + '<table class="dash-table" id="session-table"><thead><tr><th scope="col">Title / folder</th><th scope="col">Project</th><th scope="col">Lane</th><th scope="col">Work type</th><th scope="col">Status</th>'
+        '<th scope="col">Started</th><th scope="col">Inaccuracies</th><th scope="col">Iterations</th></tr></thead><tbody>' + ''.join(rows) + '</tbody></table>'
         if rows else '<p>No sessions recorded yet.</p>'
     )
     refresh_paths = (
@@ -118,8 +133,13 @@ def render_html(repo_root):
         if report_tool.is_file() else ''
     )
 
+    inaccuracies_total = sum(len(s.get('inaccuracies', [])) for s in sessions)
+    global_note = (
+        f'<p role="status">Recorded inaccuracies across all loaded sessions ({len(sessions)}): {inaccuracies_total}.</p>'
+        if inaccuracies_total else ''
+    )
     return (
-        '<div class="dash-section"><h2>Sessions' + shown_note + '</h2>' + refresh_paths + sessions_table
-        + report_hint + '</div>'
+        '<div class="dash-section"><h2>Sessions' + shown_note + '</h2>' + global_note
+        + refresh_paths + sessions_table + report_hint + '</div>'
         + '<div class="dash-section"><h2>Active features (' + str(len(features)) + ')</h2>' + features_table + '</div>'
     )

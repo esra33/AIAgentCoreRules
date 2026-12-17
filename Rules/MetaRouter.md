@@ -187,6 +187,7 @@ commands:   # skills in ../Skills/ (project-specific ones in the host metadata r
   /bug-fix <symptom>: "enter the BugFix process (lane bug_fix), skipping classification"
   /run-investigation-mode <question>: "enter Investigation Mode (lane investigation), skipping classification"
   /generate-meta-review [time frame]: "run the MetaReview process over the sessions in the window"
+  /PresentAsReport [reply]: "../Skills/PresentAsReport/SKILL.md → render the selected or preceding reply under [REPORT], including equivalent requests; ask if the source is ambiguous; presentation only, no new evidence or rerun"
   /checkpoint:     "save mid-phase feature progress to <FeatureName>_Progress.md"
   /resume-work [Name]: "pick up a feature from its progress file in a fresh session; no name → choose from the active features"
   /active-features: "list features not yet complete: phase, status, next step, resume command"

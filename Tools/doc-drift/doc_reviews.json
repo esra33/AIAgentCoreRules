@@ -7,8 +7,8 @@
         "Rules/MetaRouter.md",
         "README.md"
       ],
-      "confirmed_sha": "1474763a7c1d855ae1a27881790bc5c770d82883",
-      "date": "2026-12-08",
+      "confirmed_sha": "e326146f9b1e85cc9539272aeaa69704e3327d8e",
+      "date": "2026-12-16",
       "note": "Nav/contents page only (no phase or process prose of its own); matches MetaRouter's mode list and README's framing."
     },
     {
@@ -18,8 +18,8 @@
         "Processes/CreateFeature/index.md",
         "Processes/CreateFeature/legacy-index.md"
       ],
-      "confirmed_sha": "1474763a7c1d855ae1a27881790bc5c770d82883",
-      "date": "2026-12-08",
+      "confirmed_sha": "e326146f9b1e85cc9539272aeaa69704e3327d8e",
+      "date": "2026-12-16",
       "note": "Already resynced to the v3 four-phase workflow by 6423ddb ('Added rework for the feature process changes for V3'), before this entry was created -- re-verified accurate against index-v3.md/index.md/legacy-index.md as of this SHA."
     },
     {
@@ -27,8 +27,8 @@
       "sources": [
         "Rules/CoreTags.md"
       ],
-      "confirmed_sha": "1474763a7c1d855ae1a27881790bc5c770d82883",
-      "date": "2026-12-08",
+      "confirmed_sha": "e326146f9b1e85cc9539272aeaa69704e3327d8e",
+      "date": "2026-12-16",
       "note": "Added the missing BEHAV row (CoreTags.md has had it since 2f0ba35); re-confirmed against CoreTags.md at this SHA."
     }
   ]

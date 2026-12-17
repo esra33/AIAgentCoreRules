@@ -178,6 +178,13 @@
       "human_judgment": "whether to post findings to GitHub at all, and never requesting changes or approving a PR unless the engineer explicitly names that outcome — 'report only. Never post to GitHub unless --comment was passed or the engineer explicitly asks.'"
     },
     {
+      "id": "PresentAsReport",
+      "type": "skill",
+      "path": "Skills/PresentAsReport/SKILL.md",
+      "kind": "advisory",
+      "human_judgment": "choosing the source reply when the selection is ambiguous and deciding what action to take on the report."
+    },
+    {
       "id": "publish-batch",
       "type": "skill",
       "path": "Skills/publish-batch/SKILL.md",

@@ -104,7 +104,11 @@ sections:
 ## Ticket format
 
 Start with the verdict and next action, then this priority-ordered table before the existing
-detail blocks. Generate both from the same records and update both on status changes.
+detail blocks. Generate Markdown and offline HTML from the same records and refresh both
+when a status changes. Link each ticket ID to its detail heading. In HTML, pair P1, P2
+and P3 with three, two and one blue bars respectively. Keep the text labels in every
+format. Priority sets review order. Only evidence of a blocking condition warrants a
+blocked verdict. Show the recorded disposition separately, including skip reasons.
 
 | Ticket ID | Priority | One-line title | Status |
 | --- | --- | --- | --- |
@@ -124,7 +128,7 @@ priority:
   P1: "Work or data at risk: a tool that silently reports wrong results, metrics that misreport"
   P2: "Recurring miss (3+ sessions) or the top cost driver in the window"
   P3: "One-off gap, documentation or comment polish, noise reduction"
-order_within_priority: "Higher frequency first, then larger token cost"
+order_within_priority: "Higher frequency first, then larger token cost, then ascending ticket ID"
 ```
 
 ## Router check (used by /end-session)

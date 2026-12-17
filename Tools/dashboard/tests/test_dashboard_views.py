@@ -4,6 +4,7 @@
 """
 import json
 import os
+import re
 import shutil
 import sys
 import tempfile
@@ -224,8 +225,23 @@ class SessionsViewTests(FixtureTestCase):
     def test_project_column_shows_project_dir_basename(self):
         self.write_session('2026-01-01_0900_small_task_aaa')
         html = sessions_view.render_html(self.root)
-        self.assertIn('<th>Project</th>', html)
+        self.assertIn('<th scope="col">Project</th>', html)
         self.assertIn(self.root.name, html)
+
+    def test_session_rows_have_stable_ids_and_global_inaccuracy_summary(self):
+        for i in range(1, 9):
+            self.write_session(f'session-{i:02}', title=f'Session {i}',
+                               inaccuracies=[{'summary': 'issue'}] if i == 4 else [])
+        rendered = sessions_view.render_html(self.root)
+        self.assertIn('Recorded inaccuracies across all loaded sessions (8): 1.', rendered)
+        self.assertIn('data-row-filter="session-table"', rendered)
+        self.assertIn('data-row-sort="session-table"', rendered)
+        self.assertIn('data-row-reset="session-table"', rendered)
+        self.assertIn('data-filter-value="with-issues"', rendered)
+        self.assertIn('data-filter-value="without-issues"', rendered)
+        ids = re.findall(r'data-sort-id="([^"]+)"', rendered)
+        self.assertEqual(len(set(ids)), 8)
+        self.assertEqual(ids, re.findall(r'data-sort-id="([^"]+)"', sessions_view.render_html(self.root)))
 
 
 class UsageViewTests(FixtureTestCase):

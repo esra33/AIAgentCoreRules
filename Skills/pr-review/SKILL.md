@@ -107,17 +107,23 @@ calibration:
 Apply [REPORT]. Lead with the verdict and next action, then one compact scorecard
 (**Blocking** N · **Should-fix** N · **Style** N · Clean areas). Order files by worst
 severity and rows within each file by blocking, should-fix, style. Keep blocking issues
-visible. Render one table per file with these columns.
+visible with the evidence and ideal fix in the overview, even when details are collapsed. Render one
+table per file with these columns. The local report and any GitHub Markdown representation use the
+same finding records: severity, file and line, tag, issue, why, ideal fix and evidence. Preserve
+finding IDs, severity, ordering and linked evidence across formats; do not let the GitHub summary
+omit or soften a blocking fix. Escape source text in rendered HTML and keep text equivalents.
 
-| Severity | File and line | Tag | Issue |
-| --- | --- | --- | --- |
-| **Blocking** | path:line | [RES] | Brief failure |
+| ID | Severity | File and line | Tag | Issue |
+| --- | --- | --- | --- | --- |
+| F1 | **Blocking** | path:line | [RES] | Brief failure |
 
 Follow each table with a native details/summary per location where supported, or a labeled
 list in plain chat. Include evidence, why and ideal_fix. Preserve this finding schema:
 
 ```yaml
 finding:
+  id:           "stable identifier reused across local and GitHub output"
+  evidence:     "source location and observed input or condition, linked when available"
   file_line:    "path:line"
   tag:          "[SRP] / [RES] / [ASYNC] / ... or 'none — general judgement'"
   issue:        "one sentence — what is wrong"

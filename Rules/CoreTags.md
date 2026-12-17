@@ -11,7 +11,7 @@ Any file that uses a tag inherits the full definition below — no re-statement 
 
 | Tag | Rule |
 |---|---|
-| **[REPORT]** | Before producing a human-facing report, read and apply [[Reporting]] (Rules/Reporting.md). |
+| **[REPORT]** | Read and apply [[Reporting]] (Rules/Reporting.md) when the user or workflow calls for a formal report or when designing automated reports. Keep ordinary replies conversational. |
 | **[CTX]** | All required dependencies must be confirmed in context before generating. If anything is missing: look it up; if it cannot be found, STOP — do not generate, request the file. Note: This rule currently has no mechanical enforcement (unlike grep → codeindex, which has a hook). A PreToolUse hook extending `cmd_hook_bash`'s regex to include multiple `codeindex.py` calls on the same type would prevent this gap from being repeatedly discovered per session. |
 | **[SIG]** | No signature guessing. Every property, method, and field must be physically located in provided source text before use. |
 | **[BEHAV]** | What an engine, library, API or CLI does at runtime is a hypothesis until grounded in its source, `--help`, docs or a run. State it as a hypothesis, with how to check it. |

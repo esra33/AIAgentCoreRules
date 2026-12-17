@@ -4,7 +4,7 @@
 - **Effort:** Large
 - **Lane:** large_task
 - **Depends on:** none
-- **Status:** Open
+- **Status:** ⚪ Partial Impl — Claude plan-mode support implemented; Codex startup support is pending a CLI version with a confirmed native option. See [Resolution](#resolution) below.
 
 ## Problem
 When triggering claude or codex we should try to always start in plan mode unless specified otherwise, this should apply to any usage of buttons in both the dashboard server and the feature review server
@@ -33,6 +33,12 @@ as a second-class adapter generally (installer flag only, no parity audit yet). 
 `spawn_terminal`/`new_session.write_launcher` (`resume_launch.py:151-162`) — an interactive TTY
 session the engineer can see and respond to, not a headless/`--print` run — so a CLI mode that
 stops and waits for plan approval is compatible with how these sessions actually run.
+
+## Status note
+
+## Resolution
+
+Claude Code supports `--permission-mode plan`, and Claude plan-mode support has been implemented. Codex CLI 0.177.4 has native Plan mode through interactive `/plan`, but `codex "/plan <prompt>"` sends the text as a normal prompt and does not switch modes. No confirmed startup flag or setting was found, so Codex support remains pending until a CLI version provides a reliable startup method.
 
 ## Build
 
