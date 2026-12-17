@@ -11,7 +11,7 @@ DEFAULT = {
     "smallest_model": None,
     "frontier_model": None,
 }
-MODEL_CHOICES = {"claude": ["haiku", "sonnet", "opus"], "codex": []}
+MODEL_CHOICES = {"claude": ["haiku", "sonnet", "opus"], "codex": ["gpt-6-luna", "gpt-6.2-sol", "gpt-6.3-astra"]}
 MODEL_FIELDS = ("default_model", "smallest_model", "frontier_model")
 
 # The most advanced preset per agent (the last, priciest entry in MODEL_CHOICES) -- what an unset
