@@ -7,8 +7,8 @@
         "Rules/MetaRouter.md",
         "README.md"
       ],
-      "confirmed_sha": "e326146f9b1e85cc9539272aeaa69704e3327d8e",
-      "date": "2026-12-16",
+      "confirmed_sha": "e1b0536568a1b512098cbcb0b8e4a720a45921f0",
+      "date": "2026-12-18",
       "note": "Nav/contents page only (no phase or process prose of its own); matches MetaRouter's mode list and README's framing."
     },
     {
@@ -27,8 +27,8 @@
       "sources": [
         "Rules/CoreTags.md"
       ],
-      "confirmed_sha": "e326146f9b1e85cc9539272aeaa69704e3327d8e",
-      "date": "2026-12-16",
+      "confirmed_sha": "e1b0536568a1b512098cbcb0b8e4a720a45921f0",
+      "date": "2026-12-18",
       "note": "Added the missing BEHAV row (CoreTags.md has had it since 2f0ba35); re-confirmed against CoreTags.md at this SHA."
     }
   ]
