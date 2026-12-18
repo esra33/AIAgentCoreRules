@@ -3,15 +3,13 @@ import argparse
 import json
 import os
 from pathlib import Path, PureWindowsPath
-import subprocess
 import sys
 
 import project_root
 
 CONFIG_NAME = "ai-agent-core.json"
-# Convention: a *storage-location* field (paths.*) locks silently to its default
-# for an existing config forever, because changing it has a migration cost the
-# installer can't safely do unattended. A *behavior-toggle* field (like
+# Convention: install preserves *storage-location* fields (paths.*) for existing
+# projects. Changing a location uses an explicit migration. A *behavior-toggle* field (like
 # `publishable`) should check the raw on-disk JSON for literal key presence.
 # If not present, ask/honor-the-flag/patch it into the existing file on the
 # next install/check run. Re-running install is that field's only unattended
@@ -31,11 +29,13 @@ DEFAULT_PUBLISHABLE = True
 EXTERNAL_LAYER_NAMES = ("GitIgnoredExternals", "GitIgnoreExternals")
 
 
-def validate_path(project, value):
+def validate_path(project, value, *, allow_project_root=False):
     """Validate portable storage paths, including existing symlink parents."""
     if not isinstance(value, str) or not value.strip() or "\\" in value or "\0" in value:
         raise RuntimeError("documentation paths must be nonempty relative paths using / separators")
     path = Path(value)
+    if path == Path(".") and allow_project_root:
+        return "."
     if path.is_absolute() or PureWindowsPath(value).drive or ".." in path.parts or path == Path("."):
         raise RuntimeError("documentation paths must be relative folders inside the project: " + value)
     root = Path(project).resolve()
@@ -74,7 +74,7 @@ def load_config(project):
         # treating every already-installed project as broken.
         if key not in paths:
             paths[key] = DEFAULT_PATHS[key]
-        validate_path(project, paths[key])
+        validate_path(project, paths[key], allow_project_root=True)
     roots = paths.get("documentation_roots")
     if not isinstance(roots, list) or not roots:
         roots = list(DEFAULT_DOCUMENTATION_ROOTS)
@@ -110,42 +110,24 @@ def resolve_documentation_roots(project, overrides=None):
     return [(Path(project) / Path(root)).resolve() for root in selected]
 
 
-def pick_directory(project, key):
-    """Native folder chooser; no GUI dependency is required for default/CLI installs."""
-    title = "Choose " + key.replace("_", " ") + " folder inside this project"
-    if sys.platform == "darwin":
-        script = ('on run argv\ntry\nreturn POSIX path of (choose folder with prompt '
-                  '(item 1 of argv) default location (POSIX file (item 2 of argv)))\n'
-                  'on error number -128\nreturn ""\nend try\nend run')
-        try:
-            result = subprocess.run(["osascript", "-e", script, title, str(Path(project).resolve())],
-                                    capture_output=True, text=True)
-        except OSError as error:
-            raise RuntimeError("folder picker unavailable; use --features-dir and --design-documents-dir") from error
-        if result.returncode:
-            raise RuntimeError("folder picker unavailable; use --features-dir and --design-documents-dir")
-        selected = result.stdout.strip()
-    else:
-        try:
-            import tkinter
-            from tkinter import filedialog
-            window = tkinter.Tk()
-            try:
-                window.withdraw()
-                selected = filedialog.askdirectory(parent=window, title=title, initialdir=str(project), mustexist=True)
-            finally:
-                window.destroy()
-        except (ImportError, RuntimeError) as error:
-            raise RuntimeError("folder picker unavailable; use --features-dir and --design-documents-dir") from error
-        except tkinter.TclError as error:
-            raise RuntimeError("folder picker unavailable; use --features-dir and --design-documents-dir") from error
-    if not selected:
-        raise RuntimeError("documentation folder selection cancelled; no configuration written")
+def pick_directory(key):
+    """Ask for a project-relative output directory on the terminal."""
+    print("Documentation target: " + key.replace("_", " "))
+    print("  1. ProjectRoot")
+    print("  2. ProjectRoot/GitIgnoreAIOutput")
+    print("  3. Enter a path")
     try:
-        relative = Path(selected).resolve().relative_to(Path(project).resolve()).as_posix()
-    except ValueError as error:
-        raise RuntimeError("choose a documentation folder inside the project") from error
-    return validate_path(project, relative)
+        while True:
+            answer = input("Choose 1, 2, or 3 [2]: ").strip()
+            if answer == "1":
+                return "."
+            if answer in ("", "2"):
+                return "GitIgnoreAIOutput"
+            if answer == "3":
+                return input("Enter a path relative to ProjectRoot: ").strip()
+            print("Enter 1, 2, or 3.")
+    except (EOFError, KeyboardInterrupt) as error:
+        raise RuntimeError("documentation folder selection cancelled") from error
 
 
 def _ask_publishable():
@@ -174,8 +156,9 @@ def prepare_install(args, project):
     if path.exists() or path.is_symlink():
         config = load_config(project)
         for key, value in options.items():
-            if value is not None and validate_path(project, value) != config["paths"][key]:
-                raise RuntimeError(CONFIG_NAME + " already defines paths." + key + "; edit the config and migrate files explicitly")
+            if value is not None and validate_path(project, value, allow_project_root=True) != config["paths"][key]:
+                raise RuntimeError(CONFIG_NAME + " already defines paths." + key
+                                   + "; use Tools/setup/migrate_output_paths.py to change it")
         if documentation_roots is not None:
             validated = [validate_path(project, root) for root in documentation_roots]
             if validated != config["paths"]["documentation_roots"]:
@@ -198,33 +181,17 @@ def prepare_install(args, project):
     paths = dict(DEFAULT_PATHS)
     for key, value in options.items():
         if value is not None:
-            paths[key] = validate_path(project, value)
+            paths[key] = validate_path(project, value, allow_project_root=True)
     paths["documentation_roots"] = [validate_path(project, root) for root in
                                      (documentation_roots or DEFAULT_DOCUMENTATION_ROOTS)]
     # documentation_roots is a list (plural search roots), not a single storage folder, so it has
     # no directory-picker prompt here -- CLI override only, defaulting silently like the others.
     interactive = not args.dry_run and sys.stdin.isatty() and not getattr(args, "defaults", False)
-    for key in options:
-        if not interactive or options[key] is not None:
+    for key, value in options.items():
+        if value is not None:
             continue
-        print("Documentation target: " + key)
-        print("  1. Keep default: " + paths[key])
-        print("  2. Choose a folder using the directory picker")
-        while True:
-            try:
-                answer = input("Choose 1 or 2 [1]: ").strip()
-            except (EOFError, KeyboardInterrupt) as error:
-                raise RuntimeError("documentation folder selection cancelled") from error
-            if answer in ("", "1"):
-                break
-            if answer == "2":
-                paths[key] = pick_directory(project, key)
-                break
-            print("Enter 1 or 2.")
-    for key, value in paths.items():
-        if key == "documentation_roots":
-            continue
-        validate_path(project, value)
+        selected = pick_directory(key) if interactive else paths[key]
+        paths[key] = validate_path(project, selected, allow_project_root=True)
     if publishable_arg is not None:
         publishable = publishable_arg == "yes"
     elif interactive:

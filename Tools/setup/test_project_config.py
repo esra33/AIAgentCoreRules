@@ -74,7 +74,7 @@ class ProjectConfigTests(unittest.TestCase):
             self.file.write_text(json.dumps(value))
             with self.assertRaises(RuntimeError):
                 config.load_config(self.root)
-        for path in ['', '.', '..', '../Outside', '/tmp/Outside', 'C:/Outside', 'C:\\Outside', 'A/../../Outside', 'Bad\0Path', 12]:
+        for path in ['', '..', '../Outside', '/tmp/Outside', 'C:/Outside', 'C:\\Outside', 'A/../../Outside', 'Bad\0Path', 12]:
             self.save(features=path)
             with self.subTest(path=path), self.assertRaises(RuntimeError):
                 config.load_config(self.root)
@@ -101,37 +101,41 @@ class ProjectConfigTests(unittest.TestCase):
             config.prepare_install(self.args, self.root)
         self.assertEqual(self.file.read_bytes(), before)
 
-    def test_dry_run_and_defaults_never_open_picker(self):
+    def test_dry_run_and_defaults_keep_legacy_paths_without_prompting(self):
         for dry_run, defaults in [(True, False), (False, True)]:
             self.args.dry_run, self.args.defaults = dry_run, defaults
             with mock.patch.object(config.sys.stdin, 'isatty', return_value=True), mock.patch('builtins.input', side_effect=AssertionError('must not prompt')):
                 value = config.prepare_install(self.args, self.root)
+            for key, path in config.DEFAULT_PATHS.items():
+                self.assertEqual(value['paths'][key], path)
             config.write_install(value, self.root, True, [])
             self.assertFalse(self.file.exists())
 
-    def test_picker_selection_saved_as_relative_and_cancel_writes_nothing(self):
-        chosen = self.root / 'Assets/Documentation'
-        chosen.mkdir(parents=True)
-        result = subprocess.CompletedProcess([], 0, str(chosen) + '\n', '')
-        with mock.patch.object(config.sys, 'platform', 'darwin'), mock.patch.object(config.subprocess, 'run', return_value=result):
-            self.assertEqual(config.pick_directory(self.root, 'features'), 'Assets/Documentation')
-        with mock.patch.object(config.sys.stdin, 'isatty', return_value=True), mock.patch('builtins.input', side_effect=['2', '1', '1', 'y']), mock.patch.object(config, 'pick_directory', return_value='Assets/Documentation'):
+    def test_picker_saves_and_resolves_all_three_output_choices(self):
+        with mock.patch.object(config.sys.stdin, 'isatty', return_value=True), \
+                mock.patch('builtins.input', side_effect=['invalid', '1', '2', '3', 'Docs/Drift Registry', 'y']):
             value = config.prepare_install(self.args, self.root)
-        self.assertEqual(value['paths']['features'], 'Assets/Documentation')
-        self.assertEqual(value['paths']['design_documents'], config.DEFAULT_PATHS['design_documents'])
-        self.assertEqual(value['paths']['doc_drift'], config.DEFAULT_PATHS['doc_drift'])
-        with mock.patch.object(config.sys, 'platform', 'darwin'), mock.patch.object(config.subprocess, 'run', return_value=subprocess.CompletedProcess([], 0, '', '')):
-            with self.assertRaisesRegex(RuntimeError, 'cancelled'):
-                config.pick_directory(self.root, 'features')
-        self.assertFalse(self.file.exists())
+        config.write_install(value, self.root, False, [])
+        for key, path in {'features': '.', 'design_documents': 'GitIgnoreAIOutput',
+                          'doc_drift': 'Docs/Drift Registry'}.items():
+            with self.subTest(key=key):
+                self.assertEqual(config.load_config(self.root)['paths'][key], path)
+                self.assertEqual(config.resolve_path(self.root, key, environ={}), self.root / path)
+        self.args.features_dir = '.'
+        with mock.patch('builtins.input', side_effect=AssertionError('must not prompt')):
+            self.assertIsNone(config.prepare_install(self.args, self.root))
 
-    def test_picker_unavailable_and_outside_project_have_actionable_errors(self):
-        with mock.patch.object(config.sys, 'platform', 'darwin'), mock.patch.object(config.subprocess, 'run', side_effect=OSError('missing')):
-            with self.assertRaisesRegex(RuntimeError, '--features-dir'):
-                config.pick_directory(self.root, 'features')
-        with mock.patch.object(config.sys, 'platform', 'darwin'), mock.patch.object(config.subprocess, 'run', return_value=subprocess.CompletedProcess([], 0, str(self.root.parent), '')):
-            with self.assertRaisesRegex(RuntimeError, 'inside the project'):
-                config.pick_directory(self.root, 'features')
+    def test_picker_invalid_path_or_cancel_leaves_config_absent(self):
+        for answers, error in [
+            (['3', '../Outside'], 'inside the project'),
+            (['3', ''], 'nonempty relative paths'),
+            ([EOFError], 'cancelled'),
+            (['3', KeyboardInterrupt], 'cancelled'),
+        ]:
+            with self.subTest(answers=answers), mock.patch.object(config.sys.stdin, 'isatty', return_value=True), \
+                    mock.patch('builtins.input', side_effect=answers), self.assertRaisesRegex(RuntimeError, error):
+                config.prepare_install(self.args, self.root)
+            self.assertFalse(self.file.exists())
 
     def test_resolution_does_not_follow_changed_cwd(self):
         self.save(features='Assets/Documentation/Features')

@@ -27,9 +27,10 @@ arguments. `INSTALL_PYTHON=<interpreter>` picks another Python for `install.sh`.
 **First install.** When the project has no `GitIgnoredExternals/` (or `GitIgnoreExternals/`)
 holding the core yet, `install` links the checkout it runs from as
 `GitIgnoredExternals/AIAgentCoreRules` (`check` reports it as `core: link`, and lists skill links
-only once the link exists). It warns when git does not ignore that folder, and refuses to run
-with the AIAgentCoreRules repository itself (or one of its worktrees) as the project — run it
-from inside the project, or pass `--project <path>`, which must be an existing folder.
+only once the link exists). It warns when git does not ignore that folder. When installing
+directly in the AIAgentCoreRules checkout, the installer uses the checkout as its core layer
+and configures agent settings and skills. The host metadata and output path prompts apply to
+host projects. Pass `--project <path>` to select an existing host project folder.
 
 ## What install does
 
@@ -118,20 +119,24 @@ uses the same document roots. Paths are relative to that project, independent of
 {
   "schema_version": 1,
   "paths": {
-    "features": "Assets/GitIgnoreAssets/Features",
-    "design_documents": "Assets/GitIgnoreAssets/DesignDocuments"
+    "features": "GitIgnoreAIOutput",
+    "design_documents": ".",
+    "doc_drift": "Documentation/AI/Drift"
   }
 }
 ```
 
-The initial defaults are always `Assets/GitIgnoreAssets/Features` and
-`Assets/GitIgnoreAssets/DesignDocuments`; installation does not choose a tracked replacement
-automatically. On an interactive first install, choose each target or accept its default.
-Choosing a folder opens the native directory picker (`osascript` on macOS, `tkinter` elsewhere).
-Selections must be existing folders inside the project; cancellation writes no configuration.
-For a tracked Unity asset location, pass custom paths as in the first example below.
-Noninteractive installs use the defaults for targets without explicit flags; `--defaults` also
-suppresses target prompts during interactive installs:
+On an interactive first install, the terminal prompts separately for features, design
+documents, and the doc-drift registry. Each prompt offers three choices.
+
+1. `ProjectRoot` stores the output directly in the project root and records the path as `.`.
+2. `ProjectRoot/GitIgnoreAIOutput` stores the output in that subfolder. Press Enter to select it.
+3. Enter a path relative to the project root. The directory may be created later by the tool
+   that writes to it.
+
+To set a target from a script, pass `--features-dir`, `--design-documents-dir`, or
+`--doc-drift-dir`. Noninteractive installs and `--defaults` use the legacy locations
+under `Assets/GitIgnoreAssets/` for any target without an explicit flag:
 
 ```bash
 python3 <core>/Tools/setup/install.py install --agent codex --features-dir Assets/Documentation/Features --design-documents-dir Assets/Documentation/DesignDocuments
@@ -143,20 +148,35 @@ python3 <core>/Tools/setup/project_config.py --project <project-root> get design
 Existing configuration is preserved on reinstall. Explicit flags that conflict with existing
 values fail rather than overwriting them. `check` and `install --dry-run` neither prompt nor
 write files. CLI feature-root overrides and `SESSION_FEATURES_ROOT` take precedence over
-configuration; without config, existing projects retain legacy behavior. Configuration requires
-both path keys and retains unknown fields on reinstall. Invalid configuration fails clearly
-when it is consulted; an explicit feature-root override bypasses config lookup and validation.
+configuration. Older configs fill missing output paths from the legacy defaults, and reinstall
+preserves unknown fields. Invalid configuration fails clearly when it is consulted. An
+explicit feature-root override bypasses config lookup and validation.
 Reports and server runtime locations are unchanged.
 
 The resolver prints an absolute path. Without `--project`, it finds the working checkout from
 its invocation directory, keeping per-worktree configuration local. Pass `--project` when
 running elsewhere or from within the shared rules repository.
 
-Configuration creation or editing does not move documents. Relocate complete feature folders
-explicitly, preserving authoritative state, comments, relative anchors, legacy backups and
-Unity `.meta` GUIDs. Let Unity create missing `.meta` files for real folders under `Assets`,
-then commit those with the documents. Ignore runtime `.feature-state.lock` files. Do not use a
-compatibility symlink as a second configured document location.
+### Migrate an existing project
+
+Run the migration to preview your new paths and the files it will move from the legacy
+`Assets/GitIgnoreAssets/` directories. Stop tools that write to these outputs before rerunning
+with `--apply`.
+
+```bash
+python3 <core>/Tools/setup/migrate_output_paths.py --project <project-root> --features-dir GitIgnoreAIOutput --design-documents-dir . --doc-drift-dir Documentation/AI/Drift
+```
+
+The migration moves complete feature folders and their existing `.meta` sidecars. It checks
+for destination collisions before moving anything and saves all three output paths in
+`ai-agent-core.json` after the moves succeed. Omitted flags use the project's current paths,
+including legacy defaults for missing keys. Run with `--apply` and no path flags to save the
+current paths without relocating output.
+
+For a custom or shared source directory, relocate the relevant files yourself, then use
+`--config-only --apply` with the destination flags. Commit `ai-agent-core.json` and any moves
+to tracked files together. For destinations under `Assets`, let Unity generate any missing
+`.meta` files and commit them with the moved files. Ignore runtime `.feature-state.lock` files.
 
 After editing feature paths or relocating feature folders, explicitly stop and start the
 persistent preview with `tools.sh feature-tracker stop`, then `tools.sh feature-tracker start`. Calling
