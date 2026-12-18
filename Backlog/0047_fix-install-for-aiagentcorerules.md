@@ -22,6 +22,8 @@ Instead, we should offer the following options per output directory target for t
 - Each preset resolves to the named directory, and a typed project-relative path can point
   to a directory that will be created later.
 - The installer persists each selection in `ai-agent-core.json` and preserves it on reinstall.
+- Existing projects can preview and apply an explicit migration from the legacy directories.
+  Migration records all three paths in `ai-agent-core.json` and preserves the other settings.
 
 ## Resolution
 
@@ -35,3 +37,12 @@ against three temporary Git projects containing copies of real repository docume
 Verified all nine target and choice combinations through the saved config and the resolver
 CLI. Also checked that preview leaves the project unconfigured, an escaping path fails before
 configuration is saved, and reinstall preserves the saved configuration byte for byte.
+
+Added `Tools/setup/migrate_output_paths.py` for older projects. It previews the proposed paths
+and relocations, moves legacy output on `--apply`, and records `paths.features`,
+`paths.design_documents`, and `paths.doc_drift` after the moves succeed. For custom or shared
+sources, `--config-only` saves the destinations after a separate relocation.
+
+The expanded setup suite passed all 87 tests and the doc-drift suite passed all 16. A
+temporary host project with copied feature state, feature documents, and a doc-drift registry
+verified preview, migration, byte-for-byte file integrity, path resolution, and reinstall.

@@ -200,8 +200,9 @@ uses the same document roots. Paths are relative to that project, independent of
 {
   "schema_version": 1,
   "paths": {
-    "features": "Assets/GitIgnoreAssets/Features",
-    "design_documents": "Assets/GitIgnoreAssets/DesignDocuments"
+    "features": "GitIgnoreAIOutput",
+    "design_documents": ".",
+    "doc_drift": "Documentation/AI/Drift"
   }
 }
 ```
@@ -228,20 +229,35 @@ python3 <core>/Tools/setup/project_config.py --project <project-root> get design
 Existing configuration is preserved on reinstall. Explicit flags that conflict with existing
 values fail rather than overwriting them. `check` and `install --dry-run` neither prompt nor
 write files. CLI feature-root overrides and `SESSION_FEATURES_ROOT` take precedence over
-configuration; without config, existing projects retain legacy behavior. Configuration requires
-both path keys and retains unknown fields on reinstall. Invalid configuration fails clearly
-when it is consulted; an explicit feature-root override bypasses config lookup and validation.
+configuration. Older configs fill missing output paths from the legacy defaults, and reinstall
+preserves unknown fields. Invalid configuration fails clearly when it is consulted. An
+explicit feature-root override bypasses config lookup and validation.
 Reports and server runtime locations are unchanged.
 
 The resolver prints an absolute path. Without `--project`, it finds the working checkout from
 its invocation directory, keeping per-worktree configuration local. Pass `--project` when
 running elsewhere or from within the shared rules repository.
 
-Configuration creation or editing does not move documents. Relocate complete feature folders
-explicitly, preserving authoritative state, comments, relative anchors, legacy backups and
-Unity `.meta` GUIDs. Let Unity create missing `.meta` files for real folders under `Assets`,
-then commit those with the documents. Ignore runtime `.feature-state.lock` files. Do not use a
-compatibility symlink as a second configured document location.
+### Migrate an existing project
+
+Run the migration to preview your new paths and the files it will move from the legacy
+`Assets/GitIgnoreAssets/` directories. Stop tools that write to these outputs before rerunning
+with `--apply`.
+
+```bash
+python3 <core>/Tools/setup/migrate_output_paths.py --project <project-root> --features-dir GitIgnoreAIOutput --design-documents-dir . --doc-drift-dir Documentation/AI/Drift
+```
+
+The migration moves complete feature folders and their existing `.meta` sidecars. It checks
+for destination collisions before moving anything and saves all three output paths in
+`ai-agent-core.json` after the moves succeed. Omitted flags use the project's current paths,
+including legacy defaults for missing keys. Run with `--apply` and no path flags to save the
+current paths without relocating output.
+
+For a custom or shared source directory, relocate the relevant files yourself, then use
+`--config-only --apply` with the destination flags. Commit `ai-agent-core.json` and any moves
+to tracked files together. For destinations under `Assets`, let Unity generate any missing
+`.meta` files and commit them with the moved files. Ignore runtime `.feature-state.lock` files.
 
 After editing feature paths or relocating feature folders, explicitly stop and start the
 persistent preview with `preview-control.sh stop`, then `preview-control.sh start`. Calling

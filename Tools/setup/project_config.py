@@ -8,9 +8,8 @@ import sys
 import project_root
 
 CONFIG_NAME = "ai-agent-core.json"
-# Convention: a *storage-location* field (paths.*) locks silently to its default
-# for an existing config forever, because changing it has a migration cost the
-# installer can't safely do unattended. A *behavior-toggle* field (like
+# Convention: install preserves *storage-location* fields (paths.*) for existing
+# projects. Changing a location uses an explicit migration. A *behavior-toggle* field (like
 # `publishable`) should check the raw on-disk JSON for literal key presence.
 # If not present, ask/honor-the-flag/patch it into the existing file on the
 # next install/check run. Re-running install is that field's only unattended
@@ -158,7 +157,8 @@ def prepare_install(args, project):
         config = load_config(project)
         for key, value in options.items():
             if value is not None and validate_path(project, value, allow_project_root=True) != config["paths"][key]:
-                raise RuntimeError(CONFIG_NAME + " already defines paths." + key + "; edit the config and migrate files explicitly")
+                raise RuntimeError(CONFIG_NAME + " already defines paths." + key
+                                   + "; use Tools/setup/migrate_output_paths.py to change it")
         if documentation_roots is not None:
             validated = [validate_path(project, root) for root in documentation_roots]
             if validated != config["paths"]["documentation_roots"]:
