@@ -3,7 +3,8 @@
 - **Priority:** Medium
 - **Effort:** Medium
 - **Lane:** small_task
-- **Status:** Open
+- **Depends on:** none
+- **Status:** Resolved
 
 ## Problem
 To cut token usage, I would configure your agents to use domain-specific shorthand, symbolic notation, or ultra-compact JSON for their internal reasoning and agent-to-agent communication, reserving full natural language only for the final user-facing output.
@@ -42,3 +43,41 @@ If you are using native reasoning models (like OpenAI's o-series or Claude with 
 • Reasoning Degradation: Extreme compression can occasionally hurt performance on complex logic or multi-hop math because models rely on token generation as "working memory." Keep compression moderate (telegraphic English or light symbols) for complex tasks.
 • Debugging Readability: Highly cryptic DSLs make human debugging harder. Keep a simple decoder script or stick to readable abbreviations (e.g., chk_auth instead of c_a).
 • Prompt Overhead: Defining a complex custom DSL in the system prompt adds input tokens. This only pays off if you use prompt caching or if your agent generates long internal traces.
+
+## Build
+
+Extend the existing shared prompt in [Stop and Verify](../Rules/StopAndVerify.md) with compact,
+readable working notes and agent handoffs. Reuse the Claude Code and Codex rule loading already
+provided by the installer. Document the behavior in [Work Modes and Routing](../Documentation/02_WorkModes.md).
+
+## Acceptance criteria
+
+- A fresh Claude Code or Codex install points to the shared rule containing the guidance.
+- The guidance covers both optional working notes and agent handoffs. It preserves required
+  schemas, exact identifiers, evidence, uncertainty and consequential constraints.
+- A compact example from a real handoff carries the same status, evidence, constraint and next
+  action in less text than the equivalent prose.
+- User-facing messages and reports retain clear natural language and their requested formats.
+
+## Resolution
+
+The shared Stop and Verify prompt now directs agents to use short, readable fields for working
+notes and handoffs. It preserves the receiving agent's schema, exact identifiers, evidence,
+constraints and uncertainty. Work Modes and Routing documents the same guidance, including
+clear natural language and the requested format for user-facing messages and reports.
+
+A fresh install into a temporary Git project using a copy of the repository generated both
+`CLAUDE.md` and `AGENTS.md`. Both entry points resolved to the updated shared rule. Review
+confirmed the rule and documentation cover optional notes, handoffs and user-facing formats.
+All 87 setup tests and 7 backlog parser tests passed.
+
+A [0048 handoff](0048_fix-aiagentcorerules-mac-specific-mechanics-to-sup.md#linux-mint-confirmation)
+excerpt went from 286 to 222 characters. It retained the status, passed-test count, desktop
+prerequisite and exact launch command.
+
+```text
+Status: In Progress | Evidence: macOS new-session tests 8/8 | Requires: logged-in Linux Mint desktop, x-terminal-emulator | Next: `python3 Tools/new-session/new_session.py --in terminal "Reply with Mint smoke test passed"`
+```
+
+Verification covered rule loading and text length. Live model adherence and model-side token
+savings remain unmeasured.
