@@ -1,4 +1,4 @@
-"""Spawn a new Terminal.app window running the project's preferred coding agent against one
+"""Open a new terminal running the project's preferred coding agent against one
 retro proposal, for the dashboard's Retros tab and retro.html's Implement buttons.
 
 The generic terminal-launch primitives (MODELS, detect_agent, build_command, run_osascript,

@@ -78,8 +78,9 @@ tracking.
   `retro.html` into an inline iframe next to the list (served from `/retro?folder=<id>` so the
   page's Implement buttons can call back into this same server) instead of navigating away; the
   most recent retro is preselected, and the title link still opens it in a new tab too.
-  "Implement" (per pending proposal) and "Implement all" open a new Terminal.app window running
-  the project's preferred coding agent — `claude --model haiku` or `codex`,
+  "Implement" (per pending proposal) and "Implement all" open a new terminal through Terminal.app
+  on macOS or `x-terminal-emulator` on Linux Mint and run the project's preferred coding agent,
+  `claude --model haiku` or `codex`,
   detected from `CLAUDE.md`/`AGENTS.md` presence at the project root, falling back to the
   session's own recorded `agent` field — against that proposal's text. Opened as a bare file
   outside the dashboard, the same buttons fall back to copying the equivalent command to the

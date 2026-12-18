@@ -57,6 +57,23 @@ class BuildCommandTests(unittest.TestCase):
                           ["codex", "do it"])
 
 
+class SpawnTerminalTests(FixtureTestCase):
+    def test_linux_uses_shared_launcher_with_server_arguments(self):
+        with mock.patch.object(sys, "platform", "linux"), \
+             mock.patch.object(new_session, "open_terminal") as open_terminal:
+            result = resume_launch.spawn_terminal(str(self.repo_root), ["codex", "Implement item 0048"])
+        launcher = Path(open_terminal.call_args.args[0])
+        self.assertTrue(result.startswith("bash "))
+        self.assertIn("exec codex 'Implement item 0048'", launcher.read_text())
+
+    def test_linux_launch_error_propagates_to_server(self):
+        with mock.patch.object(sys, "platform", "linux"), \
+             mock.patch.object(new_session, "open_terminal",
+                               side_effect=RuntimeError("No x-terminal-emulator found")):
+            with self.assertRaisesRegex(RuntimeError, "No x-terminal-emulator"):
+                resume_launch.spawn_terminal(str(self.repo_root), ["claude", "hello"])
+
+
 class ActiveFeaturesTests(FixtureTestCase):
     def test_resolves_a_foreign_host_project_with_no_tools_directory_of_its_own(self):
         # self.repo_root has no Tools/ subtree at all -- the shape of a host project that only

@@ -8,11 +8,8 @@ Tools/dashboard already depends on it (agent_launch.py imports retro_page from h
 it here adds no new dependency edge for the dashboard, and keeps the core feature-tracker tool
 (Tools/doc-review) from depending on the admin dashboard package just to spawn a terminal.
 
-Reuses new_session.py's launcher-script mechanism (write_launcher/terminal_script) rather than
-duplicating it, but not its osascript() helper: that one calls sys.exit() on failure, which is
-correct for a one-shot CLI but would kill the whole server process if reused inside a request
-handler. run_osascript() below does the same subprocess call and permission-hint lookup, and
-raises instead.
+Uses new_session.py's launcher-script and desktop backends. Failures raise exceptions so the
+server can report them to the user who clicked the button.
 """
 import json
 import os
@@ -161,26 +158,19 @@ def build_command(agent, model, prompt):
     return [*command, prompt]
 
 
-def run_osascript(script, run):
-    result = subprocess.run(["osascript", "-e", script], capture_output=True, text=True)
-    if result.returncode != 0:
-        error = result.stderr.strip()
-        hint = next((text for code, text in new_session.PERMISSION_HINTS.items() if code in error), "")
-        raise RuntimeError("osascript failed: %s%s\nRun it by hand in a new terminal: %s"
-                            % (error, "\n" + hint if hint else "", run))
+run_osascript = new_session.osascript
 
 
 def spawn_terminal(project, command, dry_run=False):
-    """Opens a new Terminal.app window running `command` in `project`. Returns the launcher's
-    shell command. Raises RuntimeError on a non-macOS host or an AppleScript failure."""
-    if not dry_run and sys.platform != "darwin":
-        raise RuntimeError("Spawning a terminal is macOS-only (Terminal.app via AppleScript).")
+    """Open a terminal running `command` in `project` and return the launcher's shell command."""
+    if not dry_run and sys.platform not in ("darwin", "linux"):
+        raise RuntimeError("Terminal sessions require macOS or a Linux desktop.")
     launcher = new_session.write_launcher(project, command)
     run = "bash " + shlex.quote(launcher)
     if dry_run:
         os.remove(launcher)
         return run
-    run_osascript(new_session.terminal_script(run), run)
+    new_session.open_terminal(launcher)
     return run
 
 

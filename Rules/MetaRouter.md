@@ -205,7 +205,7 @@ commands:   # skills in ../Skills/ (project-specific ones in the host metadata r
   /pr-comment-intake [PR]: "read and address pending review comments on an open PR (agent-driven batch addressing)"
   /find-tag-candidates [file ...]: "scan rule markdown (default: the host's always-loaded CLAUDE.md import chain) for repeated/near-duplicate passages, stage [TAG] extraction candidates against CoreTags.md; rerunnable, report only, never edits source files"
   /land-worktree [name]: "merge an agent worktree into the current branch, test, then remove it (or roll back)"
-  /new-session <prompt>: "open a fresh session with that prompt in a new Terminal.app window or Rider terminal tab (macOS)"
+  /new-session <prompt>: "open a fresh session with that prompt in a new desktop terminal on macOS or Linux Mint, or a Rider terminal tab on macOS"
   /token-usage-reports: "sanitized token-usage and session-telemetry reports (current, recent or all sessions)"
 ```
 

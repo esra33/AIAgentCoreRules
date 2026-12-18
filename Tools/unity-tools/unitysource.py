@@ -45,15 +45,17 @@ import subprocess
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from _unityproj import ProjectError, editor_version, find_project_root  # noqa: E402
+from _unityproj import (  # noqa: E402
+    ProjectError, editor_data_roots, editor_install_candidates, editor_version, find_project_root,
+)
 
 UNITY_APP_ROOTS = [
     "/Applications/Unity/Hub/Editor/{version}/Unity.app",
     "~/Applications/Unity/Hub/Editor/{version}/Unity.app",
 ]
 MANAGED_SUBDIRS = [
-    os.path.join("Contents", "Resources", "Scripting", "Managed", "UnityEngine"),  # Unity 6
-    os.path.join("Contents", "Managed", "UnityEngine"),                            # older
+    os.path.join("Resources", "Scripting", "Managed", "UnityEngine"),
+    os.path.join("Managed", "UnityEngine"),
 ]
 LISTING_KINDS = "csied"   # class, struct, interface, enum, delegate
 DEFAULT_MAX_LINES = 400
@@ -77,19 +79,16 @@ def cache_root():
 
 
 def find_managed_dir(version):
-    candidates = []
-    env = os.environ.get("UNITY_PATH")
-    if env:
-        candidates.append(os.path.expanduser(env))
-    candidates += [os.path.expanduser(p.format(version=version)) for p in UNITY_APP_ROOTS]
-    for app in candidates:
-        for sub in MANAGED_SUBDIRS:
-            path = os.path.join(app, sub)
-            if os.path.exists(os.path.join(path, "UnityEngine.CoreModule.dll")):
-                return path
+    candidates = editor_install_candidates(version, UNITY_APP_ROOTS)
+    for install in candidates:
+        for data in editor_data_roots(install):
+            for sub in MANAGED_SUBDIRS:
+                path = os.path.join(data, sub)
+                if os.path.isfile(os.path.join(path, "UnityEngine.CoreModule.dll")):
+                    return path
     raise SourceError(
         "No Unity %s install with managed modules found.\nLooked in:\n  %s\n"
-        "Set UNITY_PATH to the .app if it lives somewhere else."
+        "Set UNITY_PATH to the Linux Editor directory or the macOS Unity.app bundle."
         % (version, "\n  ".join(candidates)))
 
 

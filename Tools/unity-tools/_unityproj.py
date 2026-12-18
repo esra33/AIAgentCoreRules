@@ -14,9 +14,10 @@ import json
 import os
 import re
 import subprocess
+import sys
 import xml.etree.ElementTree as ET
 from functools import lru_cache
-from glob import glob
+from glob import escape, glob
 
 NS = "{http://schemas.microsoft.com/developer/msbuild/2003}"
 
@@ -26,6 +27,7 @@ UNITY_SEARCH_ROOTS = [
     "~/Documents/UnityInstalls/{version}/Unity.app",
     "/Applications/Unity/{version}/Unity.app",
 ]
+LINUX_UNITY_SEARCH_ROOTS = ["~/Unity/Hub/Editor/{version}/Editor"]
 
 
 class ProjectError(Exception):
@@ -97,40 +99,57 @@ def _meta_guid(meta_path):
     return None
 
 
-def find_compiler(root):
-    """Return (dotnet, csc.dll) from the Unity install matching this project."""
-    version = editor_version(root)
-
+def editor_install_candidates(version, mac_roots):
     candidates = []
     env = os.environ.get("UNITY_PATH")
     if env:
-        candidates.append(env)
-    candidates += [os.path.expanduser(p.format(version=version)) for p in UNITY_SEARCH_ROOTS]
+        candidates.append(os.path.expanduser(env))
+    roots = LINUX_UNITY_SEARCH_ROOTS if sys.platform == "linux" else mac_roots
+    return candidates + [os.path.expanduser(path.format(version=version)) for path in roots]
 
-    for app in candidates:
-        contents = os.path.join(app, "Contents")
-        # Unity 6 moved both under Contents/Resources/Scripting; older layouts keep
-        # them directly under Contents.
-        for prefix in (contents, os.path.join(contents, "Resources", "Scripting")):
-            dotnet = os.path.join(prefix, "NetCoreRuntime", "dotnet")
-            csc = os.path.join(prefix, "DotNetSdkRoslyn", "csc.dll")
-            if os.path.exists(dotnet) and os.path.exists(csc):
-                return dotnet, csc
 
-        sdk_root = os.path.join(contents, "Resources", "Scripting", "DotNetSdk")
+def editor_data_roots(install):
+    if sys.platform == "linux":
+        return (os.path.join(install, "Data"), os.path.join(install, "Editor", "Data"))
+    return (os.path.join(install, "Contents"),)
+
+
+def _bundled_compiler(data):
+    # Newer macOS versions keep the scripting tools under Resources/Scripting.
+    scripting = os.path.join(data, "Resources", "Scripting")
+    for prefix in (data, scripting):
+        dotnet = os.path.join(prefix, "NetCoreRuntime", "dotnet")
+        csc = os.path.join(prefix, "DotNetSdkRoslyn", "csc.dll")
+        if os.path.isfile(dotnet) and os.path.isfile(csc):
+            return dotnet, csc
+
+    for prefix in (scripting, data):
+        sdk_root = os.path.join(prefix, "DotNetSdk")
         dotnet = os.path.join(sdk_root, "dotnet")
-        if os.path.isfile(dotnet):
-            compilers = []
-            for csc in glob(os.path.join(sdk_root, "sdk", "*", "Roslyn", "bincore", "csc.dll")):
-                sdk_version = os.path.basename(os.path.dirname(os.path.dirname(os.path.dirname(csc))))
-                if re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", sdk_version) and os.path.isfile(csc):
-                    compilers.append((tuple(map(int, sdk_version.split("."))), csc))
-            if compilers:
-                return dotnet, max(compilers)[1]
+        if not os.path.isfile(dotnet):
+            continue
+        compilers = []
+        for csc in glob(os.path.join(escape(sdk_root), "sdk", "*", "Roslyn", "bincore", "csc.dll")):
+            sdk_version = os.path.basename(os.path.dirname(os.path.dirname(os.path.dirname(csc))))
+            if re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", sdk_version) and os.path.isfile(csc):
+                compilers.append((tuple(map(int, sdk_version.split("."))), csc))
+        if compilers:
+            return dotnet, max(compilers)[1]
+
+
+def find_compiler(root):
+    """Return (dotnet, csc.dll) from the Unity install matching this project."""
+    version = editor_version(root)
+    candidates = editor_install_candidates(version, UNITY_SEARCH_ROOTS)
+    for install in candidates:
+        for data in editor_data_roots(install):
+            compiler = _bundled_compiler(data)
+            if compiler:
+                return compiler
 
     raise ProjectError(
         "No Unity %s install found with a bundled Roslyn.\nLooked in:\n  %s\n"
-        "Set UNITY_PATH to the .app if it lives somewhere else."
+        "Set UNITY_PATH to the Linux Editor directory or the macOS Unity.app bundle."
         % (version, "\n  ".join(candidates))
     )
 

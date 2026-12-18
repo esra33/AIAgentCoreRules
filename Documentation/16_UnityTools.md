@@ -52,9 +52,11 @@ edit triggers a `typecheck.py --files` baseline, and every `.cs` edit is run thr
 Verifies a change compiles without launching Unity, using Unity's bundled Roslyn compiler and
 reporting only errors. A full project check takes roughly 7 seconds.
 
-On macOS, compiler discovery also supports the bundled `DotNetSdk` layout used by Unity
-6000.6.7f1. It uses the highest installed stable SDK version in that editor bundle that
-contains `Roslyn/bincore/csc.dll`.
+Compiler and managed source discovery use the Editor version in `ProjectVersion.txt`. Linux
+Mint discovery uses `~/Unity/Hub/Editor/<version>/Editor`. Set `UNITY_PATH` to a custom
+Linux `Editor` directory or macOS `Unity.app` bundle. For the bundled `DotNetSdk` layout
+used by Unity 6000.6.7f1, the compiler lookup selects the highest stable SDK version
+containing `Roslyn/bincore/csc.dll`.
 
 ```bash
 python3 typecheck.py                     # changed assemblies + everything referencing them

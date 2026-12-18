@@ -114,9 +114,10 @@ Two behaviours worth knowing:
 
 ### Requirements and limits
 
-- Needs the Unity install matching `ProjectVersion.txt`. Searched under
-  `/Applications/Unity/Hub/Editor` and `~/Documents/UnityInstalls`; set `UNITY_PATH` to
-  the `.app` otherwise.
+- Needs the Unity install matching `ProjectVersion.txt`. On macOS, discovery includes
+  `/Applications/Unity/Hub/Editor` and `~/Documents/UnityInstalls`. On Linux Mint it looks
+  under `~/Unity/Hub/Editor/<version>/Editor`. For a custom install, set `UNITY_PATH` to the
+  macOS `Unity.app` bundle or to the Linux `Editor` directory containing `Data`.
 - Reads the generated `.csproj` files. **If you add or delete a `.cs` file, let Unity
   refresh once first** — a new file that is not yet in a `.csproj` will not be compiled,
   and the script says so when it detects one. `--include-new` attaches such files (from
@@ -340,8 +341,9 @@ searches only what is cached — pull more in with `show` or `module`.
 - `ilspycmd` (`dotnet tool install -g ilspycmd`, run outside a Unity project folder — inside one,
   dotnet finds several project files and refuses) and a .NET runtime in `~/.dotnet`. The script
   sets `DOTNET_ROOT=~/.dotnet` itself; without it ilspycmd silently writes nothing.
-- Finds the Editor under `/Applications/Unity/Hub/Editor/<version>/`; set `UNITY_PATH` to the
-  `.app` otherwise.
+- Finds the Hub Editor under `/Applications/Unity/Hub/Editor/<version>/` on macOS or
+  `~/Unity/Hub/Editor/<version>/Editor` on Linux Mint. Set `UNITY_PATH` to the macOS
+  `Unity.app` bundle or the Linux `Editor` directory for a custom install.
 - A name is ambiguous only among modules already listed. When a simple name might exist in
   several modules, run `where <Name> --all` once.
 - **Managed side only.** Native behaviour (what a setter does in C++) is invisible here. Confirm

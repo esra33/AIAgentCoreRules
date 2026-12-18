@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Start a fresh Claude Code session in a new terminal — Terminal.app or Rider's terminal (macOS).
+"""Start a fresh Claude Code session in a new terminal on macOS or Linux.
 
     python3 new_session.py --in terminal "/small-task MR-20261016-01 from <tickets file>"
     python3 new_session.py --in rider --model sonnet "/resume-work GameProgressSave"
@@ -10,8 +10,8 @@ The prompt is never typed as keystrokes. It goes into a one-shot launcher script
 `bash <launcher>`. The launcher deletes itself when it starts.
 
 Targets:
-    terminal  a new Terminal.app window (AppleScript `do script`).
-    rider     `open -a Rider <project>` to bring that project's window forward, then UI scripting:
+    terminal  a new window via Terminal.app on macOS or x-terminal-emulator on Linux Mint.
+    rider     macOS only: `open -a Rider <project>` brings that project's window forward, then UI scripting:
               Escape (focus back to the editor, so the next shortcut opens rather than hides the
               terminal), the terminal tool window shortcut, the new-tab shortcut, then types the
               command. Shortcuts default to the "Visual Studio OSX" keymap; change them with
@@ -29,6 +29,8 @@ import os
 import shlex
 import subprocess
 import sys
+import tempfile
+import threading
 import time
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "setup"))
@@ -49,12 +51,17 @@ PERMISSION_HINTS = {
 def write_launcher(project, command):
     """Path of a one-shot script that cds to the project and execs the given argv list."""
     os.makedirs(LAUNCH_DIR, exist_ok=True)
-    path = os.path.join(LAUNCH_DIR, time.strftime("%Y%m%d-%H%M%S") + "-%d.sh" % os.getpid())
-    with open(path, "w") as handle:
-        handle.write("#!/bin/bash\nrm -f \"$0\"\ncd %s || exit 1\nexec %s\n"
-                     % (shlex.quote(project), " ".join(shlex.quote(part) for part in command)))
-    os.chmod(path, 0o700)
-    return path
+    with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", prefix="session-", suffix=".sh",
+                                     dir=LAUNCH_DIR, delete=False) as handle:
+        try:
+            handle.write("#!/bin/bash\nrm -f \"$0\"\ncd %s || exit 1\nexec %s\n"
+                         % (shlex.quote(project), shlex.join(command)))
+            os.fchmod(handle.fileno(), 0o700)
+            handle.flush()
+        except BaseException:
+            os.unlink(handle.name)
+            raise
+    return handle.name
 
 
 def applescript_string(value):
@@ -104,8 +111,49 @@ def osascript(script, run):
     if result.returncode != 0:
         error = result.stderr.strip()
         hint = next((text for code, text in PERMISSION_HINTS.items() if code in error), "")
-        sys.exit("osascript failed: %s%s\nRun it by hand in a new terminal: %s"
-                 % (error, "\n" + hint if hint else "", run))
+        raise RuntimeError("osascript failed: %s%s\nRun it by hand in a new terminal: %s"
+                           % (error, "\n" + hint if hint else "", run))
+
+
+def terminal_invocation(launcher):
+    if sys.platform == "darwin":
+        return ["osascript", "-e", terminal_script("bash " + shlex.quote(launcher))]
+    if sys.platform == "linux":
+        # Debian's alternatives interface takes separate arguments after -e.
+        return ["x-terminal-emulator", "-e", "bash", launcher]
+    raise RuntimeError("Terminal sessions require macOS or a Linux desktop.")
+
+
+def open_terminal(launcher):
+    invocation = terminal_invocation(launcher)
+    run = "bash " + shlex.quote(launcher)
+    if sys.platform == "darwin":
+        osascript(invocation[-1], run)
+        return
+
+    manual = "\nRun it by hand in a terminal: " + run
+    if not (os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY")):
+        raise RuntimeError("Start the launcher from a Linux desktop session." + manual)
+    with tempfile.TemporaryFile() as errors:
+        try:
+            process = subprocess.Popen(invocation, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                                       stderr=errors, start_new_session=True)
+        except FileNotFoundError as error:
+            raise RuntimeError("No x-terminal-emulator found. Install a terminal emulator "
+                               "that provides it." + manual) from error
+        except OSError as error:
+            raise RuntimeError(f"Could not start x-terminal-emulator: {error}" + manual) from error
+        try:
+            status = process.wait(timeout=0.25)
+        except subprocess.TimeoutExpired:
+            # Some emulators stay alive until their window closes.
+            threading.Thread(target=process.wait, daemon=True).start()
+        else:
+            if status:
+                errors.seek(0)
+                detail = errors.read().decode(errors="replace").strip()
+                raise RuntimeError(f"x-terminal-emulator exited with status {status}. {detail}".rstrip()
+                                   + manual)
 
 
 def main():
@@ -117,11 +165,13 @@ def main():
     parser.add_argument("--terminal-keys", default=RIDER_TERMINAL_KEYS, help="rider: open the terminal tool window")
     parser.add_argument("--new-tab-keys", default=RIDER_NEW_TAB_KEYS, help="rider: new terminal tab")
     parser.add_argument("--delay", type=float, default=0.8, help="rider: seconds between steps (default 0.8)")
-    parser.add_argument("--dry-run", action="store_true", help="print the launcher and AppleScript, run nothing")
+    parser.add_argument("--dry-run", action="store_true", help="print the launcher and invocation, run nothing")
     args = parser.parse_args()
 
-    if sys.platform != "darwin":
-        sys.exit("new_session.py drives Terminal.app and Rider through AppleScript: macOS only.")
+    if args.target == "rider" and sys.platform != "darwin":
+        parser.error("Rider requires macOS. Use --in terminal on Linux.")
+    if sys.platform not in ("darwin", "linux"):
+        parser.error("Terminal sessions require macOS or a Linux desktop.")
     project = os.path.abspath(args.project) if args.project else find_project_root(logical_cwd())
     if not project:
         sys.exit("No project root found from %s: pass --project." % logical_cwd())
@@ -130,27 +180,38 @@ def main():
     command = ["claude"] + (["--model", args.model] if args.model else []) + [args.prompt]
     launcher = write_launcher(project, command)
     run = "bash " + shlex.quote(launcher)
-    if args.target == "terminal":
-        steps = [terminal_script(run)]
-    else:
-        steps = [rider_script(run, args.terminal_keys, args.new_tab_keys, args.delay, in_rider_terminal())]
+    script = None
+    if args.target == "rider":
+        script = rider_script(run, args.terminal_keys, args.new_tab_keys, args.delay, in_rider_terminal())
 
     if args.dry_run:
-        with open(launcher) as handle:
-            print("launcher %s:\n%s" % (launcher, handle.read()))
-        os.remove(launcher)
-        if args.target == "rider":
-            print("open -a Rider %s\n" % shlex.quote(project))
-        print("osascript:\n%s" % steps[0])
+        try:
+            with open(launcher, encoding="utf-8") as handle:
+                print("launcher %s:\n%s" % (launcher, handle.read()))
+            if args.target == "rider":
+                print("open -a Rider %s\n" % shlex.quote(project))
+                print("osascript:\n%s" % script)
+            elif sys.platform == "darwin":
+                print("osascript:\n%s" % terminal_script(run))
+            else:
+                print(shlex.join(terminal_invocation(launcher)))
+        finally:
+            os.remove(launcher)
         return
 
     if args.target == "rider" and not in_rider_terminal():
         # From inside Rider its window is already in front; `open -a` there started a second instance.
         subprocess.run(["open", "-a", "Rider", project], check=True)
         time.sleep(args.delay * 2)                  # let the project window come to the front
-    osascript(steps[0], run)
+    try:
+        if args.target == "terminal":
+            open_terminal(launcher)
+        else:
+            osascript(script, run)
+    except RuntimeError as error:
+        sys.exit(str(error))
     print("Opened a new %s session in %s. If nothing ran, run it by hand: %s"
-          % ("Terminal.app" if args.target == "terminal" else "Rider terminal", project, run))
+          % ("terminal" if args.target == "terminal" else "Rider terminal", project, run))
 
 
 if __name__ == "__main__":

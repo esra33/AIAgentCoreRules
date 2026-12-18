@@ -182,6 +182,10 @@ other host project.
 - Claude Code (CLI, desktop or IDE extension), or Codex for the skill/instruction setup described above
 - Stock `python3` — the session-lifecycle tooling needs no third-party packages
 
+On Linux Mint, the desktop launch actions use `x-terminal-emulator` from the system terminal
+package. Popups use `notify-send` from `libnotify-bin` and dialogs use Tk from `python3-tk`.
+The optional installer folder picker also uses Tk.
+
 **Source files:** [[Tools/setup/README|setup README]] · [[Tools/session-lifecycle/README|session-lifecycle README]] · [[Skills/land-worktree/SKILL|/land-worktree]]
 
 ---
