@@ -27,9 +27,10 @@ arguments. `INSTALL_PYTHON=<interpreter>` picks another Python for `install.sh`.
 **First install.** When the project has no `GitIgnoredExternals/` (or `GitIgnoreExternals/`)
 holding the core yet, `install` links the checkout it runs from as
 `GitIgnoredExternals/AIAgentCoreRules` (`check` reports it as `core: link`, and lists skill links
-only once the link exists). It warns when git does not ignore that folder, and refuses to run
-with the AIAgentCoreRules repository itself (or one of its worktrees) as the project — run it
-from inside the project, or pass `--project <path>`, which must be an existing folder.
+only once the link exists). It warns when git does not ignore that folder. When installing
+directly in the AIAgentCoreRules checkout, the installer uses the checkout as its core layer
+and configures agent settings and skills. The host metadata and output path prompts apply to
+host projects. Pass `--project <path>` to select an existing host project folder.
 
 ## What install does
 
@@ -124,14 +125,17 @@ uses the same document roots. Paths are relative to that project, independent of
 }
 ```
 
-The initial defaults are always `Assets/GitIgnoreAssets/Features` and
-`Assets/GitIgnoreAssets/DesignDocuments`; installation does not choose a tracked replacement
-automatically. On an interactive first install, choose each target or accept its default.
-Choosing a folder opens the native directory picker (`osascript` on macOS, `tkinter` elsewhere).
-Selections must be existing folders inside the project; cancellation writes no configuration.
-For a tracked Unity asset location, pass custom paths as in the first example below.
-Noninteractive installs use the defaults for targets without explicit flags; `--defaults` also
-suppresses target prompts during interactive installs:
+On an interactive first install, the terminal prompts separately for features, design
+documents, and the doc-drift registry. Each prompt offers three choices.
+
+1. `ProjectRoot` stores the output directly in the project root and records the path as `.`.
+2. `ProjectRoot/GitIgnoreAIOutput` stores the output in that subfolder. Press Enter to select it.
+3. Enter a path relative to the project root. The directory may be created later by the tool
+   that writes to it.
+
+To set a target from a script, pass `--features-dir`, `--design-documents-dir`, or
+`--doc-drift-dir`. Noninteractive installs and `--defaults` use the legacy locations
+under `Assets/GitIgnoreAssets/` for any target without an explicit flag:
 
 ```bash
 python3 <core>/Tools/setup/install.py install --agent codex --features-dir Assets/Documentation/Features --design-documents-dir Assets/Documentation/DesignDocuments

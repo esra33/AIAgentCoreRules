@@ -184,7 +184,6 @@ other host project.
 
 On Linux Mint, the desktop launch actions use `x-terminal-emulator` from the system terminal
 package. Popups use `notify-send` from `libnotify-bin` and dialogs use Tk from `python3-tk`.
-The optional installer folder picker also uses Tk.
 
 **Source files:** [[Tools/setup/README|setup README]] · [[Tools/session-lifecycle/README|session-lifecycle README]] · [[Skills/land-worktree/SKILL|/land-worktree]]
 
@@ -207,14 +206,17 @@ uses the same document roots. Paths are relative to that project, independent of
 }
 ```
 
-The initial defaults are always `Assets/GitIgnoreAssets/Features` and
-`Assets/GitIgnoreAssets/DesignDocuments`; installation does not choose a tracked replacement
-automatically. On an interactive first install, choose each target or accept its default.
-Choosing a folder opens the native directory picker (`osascript` on macOS, `tkinter` elsewhere).
-Selections must be existing folders inside the project; cancellation writes no configuration.
-For a tracked Unity asset location, pass custom paths as in the first example below.
-Noninteractive installs use the defaults for targets without explicit flags; `--defaults` also
-suppresses target prompts during interactive installs:
+On an interactive first install, the terminal prompts separately for features, design
+documents, and the doc-drift registry. Each prompt offers three choices.
+
+1. `ProjectRoot` stores the output directly in the project root and records the path as `.`.
+2. `ProjectRoot/GitIgnoreAIOutput` stores the output in that subfolder. Press Enter to select it.
+3. Enter a path relative to the project root. The directory may be created later by the tool
+   that writes to it.
+
+To set a target from a script, pass `--features-dir`, `--design-documents-dir`, or
+`--doc-drift-dir`. Noninteractive installs and `--defaults` use the legacy locations
+under `Assets/GitIgnoreAssets/` for any target without an explicit flag:
 
 ```bash
 python3 <core>/Tools/setup/install.py install --agent codex --features-dir Assets/Documentation/Features --design-documents-dir Assets/Documentation/DesignDocuments
