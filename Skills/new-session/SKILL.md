@@ -1,6 +1,6 @@
 ---
 name: new-session
-description: Open a fresh Claude Code session in a new terminal - Terminal.app or Rider's terminal, the engineer's choice - with a first prompt such as /small-task, /resume-work or /bug-fix. Use when the engineer runs /new-session, or accepts a suggestion to continue some work in a fresh session (a ticket, a lane change, a large or idle context). macOS only.
+description: Open a fresh Claude Code session with a first prompt in a new desktop terminal on macOS or Linux Mint, or a Rider tab on macOS. Use when the engineer runs /new-session or moves a ticket, lane change, or long-running task to a fresh session.
 argument-hint: "<prompt> [--in terminal|rider] [--model <model>]"
 ---
 
@@ -15,16 +15,17 @@ MetaRouter.md). Does not change this session's lane: starting another session is
 
 ```bash
 python3 <core>/Tools/new-session/new_session.py --in <terminal|rider> [--model <model>] "<prompt>"
-python3 <core>/Tools/new-session/new_session.py --in rider --dry-run "<prompt>"   # print only
+python3 <core>/Tools/new-session/new_session.py --in terminal --dry-run "<prompt>"   # print only
 ```
 
 ```yaml
 steps:
   - "Parse $ARGUMENTS: the prompt is everything except --in <target> and --model <model>. No prompt → ask for it (offer the command this session last suggested, if any)."
-  - "No --in → ask with AskUserQuestion, one question, header 'Open in': Terminal (a new Terminal.app window) · Rider (a new tab in Rider's terminal, in this project's window). Never pick for the engineer."
+  - "No --in on Linux → use terminal. No --in on macOS → ask the engineer to choose Terminal (new Terminal.app window) or Rider (new terminal tab in the project's window)."
   - "The prompt names a file the new session must read (a tickets file, a handoff note) → check it exists in the main checkout first. A file still in $CLAUDE_JOB_DIR/tmp is invisible to the new session: say so and give the cp command instead of launching."
   - "Run the script from the host project (it resolves the main checkout itself). Pass the prompt as one quoted argument."
-  - "Report in one line: 'the script sent the keystrokes for <target> with <prompt>; confirm it opened'. Never say it opened: the script cannot see whether the keystrokes landed. The new session is independent: nothing it does reports back here."
+  - "Report the launch request in one line and ask the engineer to confirm the new session opened. The new session is independent."
+  - "Linux launch failed → relay the desktop or terminal prerequisite and the manual command from the error."
   - "osascript failed → relay the script's permission hint verbatim (Automation or Accessibility, System Settings → Privacy & Security) and the by-hand command it printed. Do not retry until the engineer has granted it."
   - "Rider opened but nothing ran → the keystrokes were dropped (Accessibility) or the keymap differs: rerun with --terminal-keys / --new-tab-keys (e.g. alt+f12 for the default macOS keymap) or a larger --delay."
 ```

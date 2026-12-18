@@ -1,7 +1,7 @@
 # new-session
 
 Starts a fresh Claude Code session in a new terminal, with a first prompt. Used by `/new-session`.
-macOS only (AppleScript).
+The terminal target supports macOS and Linux Mint. Rider is available on macOS.
 
 ```bash
 python3 Tools/new-session/new_session.py --in terminal "/small-task MR-20261016-01 from <tickets file>"
@@ -11,12 +11,14 @@ python3 Tools/new-session/new_session.py --in rider --dry-run "<prompt>"   # pri
 
 ## How it works
 
-1. Writes a one-shot launcher, `~/.claude/new-session/<stamp>.sh`: `cd <project root>`, then
+1. Writes a private one-shot script under `~/.claude/new-session/`. It runs `cd <project root>`, then
    `exec claude [--model M] '<prompt>'`. The launcher deletes itself when it starts. The prompt is
    never typed as keystrokes, so quoting and keyboard layout cannot change it.
 2. Runs `bash <launcher>` in the chosen target:
-   - **terminal:** a new Terminal.app window (`do script`).
-   - **rider:** `open -a Rider <project root>` brings that project's window to the front. System
+   - **terminal** opens a new window through Terminal.app on macOS or the system
+     `x-terminal-emulator` alternative on Linux Mint. On Mint, start the CLI or server from a
+     graphical desktop session with a terminal emulator that provides that alternative.
+   - **rider** runs `open -a Rider <project root>` to bring the project's window to the front. System
      Events then presses Escape (focus back to the editor, so the next shortcut opens the terminal
      instead of hiding it), the terminal shortcut, the new-tab shortcut, and types the command.
      Run from inside Rider's terminal (`TERMINAL_EMULATOR=JetBrains-JediTerm`, e.g. Claude Code
@@ -38,7 +40,7 @@ so a call from a worktree still opens the session in the main checkout. Override
 | `--terminal-keys` | `cmd+ctrl+1` | Rider: open the terminal tool window ("Visual Studio OSX" keymap; `alt+f12` in the default macOS keymap) |
 | `--new-tab-keys` | `cmd+t` | Rider: new terminal tab |
 | `--delay` | `0.8` | Rider: seconds between steps; raise it on a slow machine |
-| `--dry-run` | off | Print the launcher and the AppleScript, run nothing |
+| `--dry-run` | off | Print the launcher and desktop invocation without opening a window |
 
 ## Permissions
 

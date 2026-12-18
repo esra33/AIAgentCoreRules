@@ -114,7 +114,8 @@ actual selection logic — see `Backlog/0015_add-smallest-model-to-the-aiagentco
 `retro.html` (rendered by `Tools/session-lifecycle/retro_page.py`, served by this dashboard at
 `/retro?folder=<id>`) carries an "Implement" button per pending proposal and an "Implement all"
 button, wired to `POST /api/implement` (handled by `agent_launch.py`). A click opens a new
-Terminal.app window that `cd`s into the project and runs the project's preferred coding agent —
+terminal through Terminal.app on macOS or `x-terminal-emulator` on Linux Mint. The launcher
+changes to the project directory and runs the project's preferred coding agent,
 `claude --model haiku "<prompt>"` or `codex "<prompt>"` — against that
 proposal's text. Codex opens an interactive session so terminal users can respond to approval prompts. Both agents reuse `Tools/new-session/new_session.py`'s launcher-script mechanism.
 With Agent Source set to Auto, the agent is detected per project: `CLAUDE.md` present → claude, `AGENTS.md` present →
