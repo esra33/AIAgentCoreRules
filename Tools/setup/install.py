@@ -5,7 +5,7 @@ Run from anywhere inside the host project (or one of its worktrees); the project
 main checkout of the git repository you are in. Override with --project.
 
 Subcommands:
-    install            Configure Claude (default), Codex, or both with --agent.
+    install            Configure Claude and Codex by default; use --agent to select one.
                        Codex links skills into .agents/skills/ and creates AGENTS.md if missing.
                        Safe to re-run: only adds or updates what the fragments define.
     check              Same as `install --dry-run`; accepts --agent too.
@@ -17,7 +17,7 @@ Subcommands:
 The core layer lives in <project>/GitIgnoredExternals/ (or GitIgnoreExternals/). When the project has
 none, `install` links the core checkout this script runs from as GitIgnoredExternals/AIAgentCoreRules.
 Host layers may live there or in <project>/AIMetaData/. Each layer may ship:
-    Skills/<name>/SKILL.md          linked to the selected agent's skills directory
+    Skills/<name>/SKILL.md          linked to each selected agent's skills directory
     Setup/settings.host.json        merged after this layer's Tools/setup/settings.core.json
 
 Merge rules: objects merge key by key, lists of plain values are unioned, other values are set.
@@ -671,17 +671,17 @@ def main():
     parser.add_argument("--project", help="host project root (default: main checkout of the current git repo)")
     sub = parser.add_subparsers(dest="command")
     install = sub.add_parser("install", help="configure Claude, Codex, or both")
-    install.add_argument("--agent", choices=("claude", "codex", "both"), default="claude")
     install.add_argument("--dry-run", action="store_true")
     install.add_argument("--metadata-location", choices=("externals", "project"),
                          help="location for new host metadata; prompts when omitted on an interactive install")
     install.set_defaults(func=cmd_install)
     check = sub.add_parser("check", help="install --dry-run")
-    check.add_argument("--agent", choices=("claude", "codex", "both"), default="claude")
     check.add_argument("--metadata-location", choices=("externals", "project"),
                        help="preview a new host metadata location")
     check.set_defaults(func=cmd_install, dry_run=True)
     for command in (install, check):
+        command.add_argument("--agent", choices=("claude", "codex", "both"), default="both",
+                             help="which agent to configure (default: both)")
         command.add_argument("--semantic-search", choices=("yes", "no"), default=None,
                              help="install/decline the optional local Ollama embeddings backend for Tools/semantic-search non-interactively; omit to prompt on a real terminal or skip silently otherwise")
         command.add_argument("--publishable", choices=("yes", "no"), default=None,

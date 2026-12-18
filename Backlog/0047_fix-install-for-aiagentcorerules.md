@@ -24,6 +24,8 @@ Instead, we should offer the following options per output directory target for t
 - The installer persists each selection in `ai-agent-core.json` and preserves it on reinstall.
 - Existing projects can preview and apply an explicit migration from the legacy directories.
   Migration records all three paths in `ai-agent-core.json` and preserves the other settings.
+- The default installer populates and refreshes Codex skills alongside Claude skills on first
+  install and reinstall. The explicit `--agent` flag supports single-agent setup.
 
 ## Resolution
 
@@ -46,3 +48,12 @@ sources, `--config-only` saves the destinations after a separate relocation.
 The expanded setup suite passed all 87 tests and the doc-drift suite passed all 16. A
 temporary host project with copied feature state, feature documents, and a doc-drift registry
 verified preview, migration, byte-for-byte file integrity, path resolution, and reinstall.
+
+The standard `install` and `check` commands now default to both agents. The Codex installer
+links core and host skills into `.agents/skills/`, adds missing links on reinstall, and prunes
+dangling links to managed skills. It creates `AGENTS.md` if needed.
+
+All 88 setup tests and 16 doc-drift tests passed. A default self-install in a temporary
+checkout linked all 32 repository skills for both agents. Preview reported a renamed skill
+before reinstall pruned its old link and installed the new one. The host upgrade test also
+verified that existing `AGENTS.md` and local Codex skills were preserved.

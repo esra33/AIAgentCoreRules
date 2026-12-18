@@ -82,6 +82,39 @@ class MetadataInstallTests(unittest.TestCase):
         self.assertIn("dashboard: register ", result.stdout)
         self.assertEqual(self.dashboard_roots(), [])
 
+    def test_default_reinstall_populates_and_refreshes_codex_skills(self):
+        result = self.run_install("install", "--agent", "claude", "--metadata-location", "project")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertFalse((self.root / ".agents").exists())
+        instructions = self.root / "AGENTS.md"
+        instructions.write_text("# Existing project instructions\n")
+        source = self.root / "AIMetaData/Skills/host-review"
+        source.mkdir(parents=True)
+        (source / "SKILL.md").write_text("---\nname: host-review\n---\n")
+        codex_skills = self.root / ".agents/skills"
+        codex_skills.mkdir(parents=True)
+        retired = codex_skills / "retired-host"
+        retired.symlink_to("../../AIMetaData/Skills/retired-host")
+        local = codex_skills / "local-review"
+        local.mkdir()
+        (local / "SKILL.md").write_text("# Local skill\n")
+
+        preview = self.run_install("check")
+        self.assertEqual(preview.returncode, 0, preview.stderr)
+        self.assertIn("skills: prune stale retired-host", preview.stdout)
+        self.assertIn("skills: link host-review", preview.stdout)
+        self.assertTrue(retired.is_symlink())
+        self.assertFalse((codex_skills / "host-review").exists())
+
+        result = self.run_install("install")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertFalse(retired.is_symlink())
+        self.assertEqual((codex_skills / "audit").resolve(), CORE_ROOT.resolve() / "Skills/audit")
+        self.assertEqual((codex_skills / "host-review").resolve(), source.resolve())
+        self.assertEqual((self.root / ".claude/skills/host-review").resolve(), source.resolve())
+        self.assertEqual((local / "SKILL.md").read_text(), "# Local skill\n")
+        self.assertEqual(instructions.read_text(), "# Existing project instructions\n")
+
     def test_externals_location_and_check_preview(self):
         preview = self.run_install("check", "--metadata-location", "externals")
         self.assertEqual(preview.returncode, 0, preview.stderr)
@@ -148,6 +181,7 @@ class MetadataInstallTests(unittest.TestCase):
                                   "--features-dir", "Assets/Documentation/Features",
                                   "--design-documents-dir", "Assets/Documentation/DesignDocuments")
         self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertFalse((self.root / ".claude").exists())
         path = self.root / "ai-agent-core.json"
         value = json.loads(path.read_text())
         self.assertEqual(value["paths"]["features"], "Assets/Documentation/Features")
@@ -245,10 +279,13 @@ class BootstrapTests(unittest.TestCase):
         self.assertIn("core: link GitIgnoredExternals/AIAgentCoreRules", preview.stdout)
         self.assertIn("not ignored by git", preview.stdout)
         self.assertFalse(link.exists())
+        self.assertFalse((self.root / ".agents").exists())
         result = self.run_script("--metadata-location", "externals", "--defaults")
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(link.resolve(), CORE_ROOT.resolve())
         self.assertTrue((self.root / ".claude/skills/audit").exists())
+        self.assertEqual((self.root / ".agents/skills/audit").resolve(), CORE_ROOT.resolve() / "Skills/audit")
+        self.assertTrue((self.root / "AGENTS.md").is_file())
         again = self.run_script("check")
         self.assertIn("up to date", again.stdout)
 
@@ -329,7 +366,7 @@ class SelfHostingTests(unittest.TestCase):
         (self.root / "Skills" / "demo" / "SKILL.md").write_text("---\nname: demo\n---\n")
 
     def install(self, dry_run=False):
-        args = argparse.Namespace(dry_run=dry_run, agent="claude", semantic_search="no")
+        args = argparse.Namespace(dry_run=dry_run, agent="both", semantic_search="no")
         with contextlib.redirect_stdout(io.StringIO()) as output:
             returncode = self.installer.cmd_install(args, str(self.root))
         return returncode, output.getvalue()
@@ -372,9 +409,10 @@ class SelfHostingTests(unittest.TestCase):
 
     def test_self_host_links_its_own_skills(self):
         self.install()
-        link = self.root / ".claude/skills/demo"
-        self.assertTrue(link.is_symlink())
-        self.assertEqual(link.resolve(), (self.root / "Skills/demo").resolve())
+        for directory in (".claude/skills", ".agents/skills"):
+            link = self.root / directory / "demo"
+            self.assertTrue(link.is_symlink())
+            self.assertEqual(link.resolve(), (self.root / "Skills/demo").resolve())
 
     def test_self_host_check_previews_without_writing(self):
         returncode, log = self.install(dry_run=True)
