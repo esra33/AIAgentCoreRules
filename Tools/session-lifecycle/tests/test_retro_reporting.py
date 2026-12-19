@@ -68,6 +68,15 @@ class RetroReportingTests(unittest.TestCase):
         self.assertEqual(retro_page.statuses(self.source.read_text())[0]["status"], "applied")
         self.assertEqual(retro_page.statuses(self.source.read_text())[0]["detail"], "empty input guard added")
 
+    def test_metrics_evidence_link_or_unavailable_label(self):
+        output = Path(retro_page.render(str(self.source), "session_lifecycle.py"))
+        self.assertIn("Metrics evidence unavailable", output.read_text())
+        self.assertNotIn('href="metrics.md"', output.read_text())
+        (self.folder / "metrics.md").write_text("# Session metrics\n")
+        output = Path(retro_page.render(str(self.source), "session_lifecycle.py"))
+        self.assertIn('href="metrics.md"', output.read_text())
+        self.assertNotIn("Metrics evidence unavailable", output.read_text())
+
 
 class CostTests(unittest.TestCase):
     rows = ("1. **T2, 20,482 fresh / 314,114 total, 7 tool calls:** Review. **Necessary.**\n"
@@ -78,7 +87,7 @@ class CostTests(unittest.TestCase):
         result = retro_page.cost_report("1,036,153 total tokens across 3 turns.\n" + self.rows)
         for value in ("236,629 tokens (22.8%)", "799,524 tokens", "71,460 fresh", "21"):
             self.assertIn(value, result)
-        self.assertLess(result.index(">T1<"), result.index(">T2<"))
+        self.assertLess(result.index('id="cost-turn-t1"'), result.index('id="cost-turn-t2"'))
         self.assertEqual(result.count('class="cost-status necessary"'), 3)
         self.assertIn('Individual tools and their token costs are unavailable', result)
 
@@ -98,7 +107,21 @@ class CostTests(unittest.TestCase):
         for label in ("Necessary", "Partly necessary", "Avoidable"):
             self.assertIn(">" + label + "</span>", result)
         self.assertIn("narrow the reads", result)
-        self.assertIn("<summary>T2</summary>", result)
+        self.assertIn('<summary id="cost-turn-t2">T2</summary>', result)
+
+    def test_cost_calculation_links_to_source_rows(self):
+        source = "1,036,153 total tokens across 3 turns.\n" + self.rows
+        result = retro_page.cost_report(source)
+        lead, evidence = result.split('<details class="cost-evidence">', 1)
+        self.assertIn("236,629 tokens (22.8%)", lead)
+        self.assertIn("The cause is unknown.", lead)
+        self.assertTrue(all(value in source for value in ("1,036,153", "398,689", "314,114", "86,721")))
+        self.assertIn("1,036,153 − 799,524 = 236,629 tokens.", evidence)
+        self.assertIn("236,629 ÷ 1,036,153 × 100 = 22.8%", evidence)
+        for turn in ("t1", "t2", "t3"):
+            self.assertEqual(result.count(f'id="cost-turn-{turn}"'), 1)
+            self.assertIn(f'href="#cost-turn-{turn}"', evidence)
+        self.assertEqual(result.count('href="#cost-calculation"'), 3)
 
     def test_unrecognized_or_duplicate_records_keep_the_source(self):
         for text in ("Attribution unavailable.", self.rows + "\n" + self.rows,

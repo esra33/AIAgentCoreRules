@@ -234,14 +234,39 @@ class SessionsViewTests(FixtureTestCase):
                                inaccuracies=[{'summary': 'issue'}] if i == 4 else [])
         rendered = sessions_view.render_html(self.root)
         self.assertIn('Recorded inaccuracies across all loaded sessions (8): 1.', rendered)
-        self.assertIn('data-row-filter="session-table"', rendered)
-        self.assertIn('data-row-sort="session-table"', rendered)
-        self.assertIn('data-row-reset="session-table"', rendered)
-        self.assertIn('data-filter-value="with-issues"', rendered)
-        self.assertIn('data-filter-value="without-issues"', rendered)
-        ids = re.findall(r'data-sort-id="([^"]+)"', rendered)
+        self.assertLess(rendered.index('Recorded inaccuracies'), rendered.index('data-table-toolbar'))
+        self.assertIn('data-table-toolbar="session-table"', rendered)
+        self.assertIn('data-table="session-table"', rendered)
+        self.assertIn('data-table-count="session-table"', rendered)
+        self.assertIn('data-sort-key="inaccuracies" data-sort-type="number" data-sort-initial="desc"', rendered)
+        self.assertIn('data-table-reset', rendered)
+        self.assertEqual(rendered.count('data-inaccuracy-filter="with-issues" data-inaccuracies="1"'), 1)
+        self.assertEqual(rendered.count('data-inaccuracy-filter="without-issues" data-inaccuracies="0"'), 7)
+        ids = re.findall(r'<tr id="(session-[^"]+)"', rendered)
         self.assertEqual(len(set(ids)), 8)
-        self.assertEqual(ids, re.findall(r'data-sort-id="([^"]+)"', sessions_view.render_html(self.root)))
+        self.assertEqual(ids, re.findall(r'<tr id="(session-[^"]+)"', sessions_view.render_html(self.root)))
+
+    def test_cr32_dashboard_and_metrics_preserve_the_same_session_status(self):
+        import session_lifecycle
+
+        self.write_session('cr32-fixture', session_id='cr32-fixture', title='CR32 fixture',
+                           ended_at='2026-01-01T00:30:00-08:00',
+                           inaccuracies=[{'at': '2026-01-01T00:15:00-08:00', 'text': 'Missed lookup'}],
+                           tokens={'available': True, 'total_tokens': 12},
+                           breakdown={'missed': {'lookup': {'tokens': 0, 'count': 1,
+                                                           'examples': [], 'round_trips': 0}}})
+        folder = self.root / 'GitIgnoreReports' / 'Sessions' / 'cr32-fixture'
+        state = json.loads((folder / 'session.json').read_text())
+        session_lifecycle.render(folder, state, self.root)
+        for ext in ('md', 'html'):
+            metrics = (folder / f'metrics.{ext}').read_text()
+            self.assertRegex(metrics, r'Ended · 12 tokens · 1\b')
+            self.assertIn('lookup · 0 tokens lost', metrics)
+            self.assertIn('Router cost is unknown', metrics)
+        dashboard = sessions_view.render_html(self.root)
+        self.assertIn('<th scope="row">CR32 fixture</th>', dashboard)
+        self.assertIn('class="dash-pill ok">Ended</span>', dashboard)
+        self.assertIn('Recorded inaccuracies across all loaded sessions (1): 1.', dashboard)
 
 
 class UsageViewTests(FixtureTestCase):

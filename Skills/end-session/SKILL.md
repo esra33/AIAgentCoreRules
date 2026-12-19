@@ -139,7 +139,10 @@ Short retrospective — write `retro.md` in the session folder with exactly thes
  output. State how many turns are shown, sum their totals, fresh counts and calls separately,
  and explain the difference from the headline. A partial sample does not establish waste.
  If all turns are shown and totals differ, state the gap and percentage (when total is positive)
- and keep the cause unknown without evidence. Preserve each necessity judgment. One numbered line per turn, in this shape, so the meta-analysis can read it:
+ and keep the cause unknown without evidence. Show the calculation using reported total minus
+ listed total, with the reported total as the percentage denominator. Name the turn IDs in the
+ calculation so readers can find the source rows in Markdown. Preserve each necessity judgment.
+ One numbered line per turn, in this shape, so the meta-analysis can read it:
    1. **T<n>, <fresh> fresh / <total> total, <k> tool calls:** <what the turn did>. **Necessary.** |
       **Partly necessary** — <what was avoidable>. | **Avoidable** — <why>.
  If tokens/ is missing or metrics.md marks tokens unavailable, label the list "estimated" and say why.

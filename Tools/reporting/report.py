@@ -51,8 +51,7 @@ def bar(label, value, maximum, records, estimated=False, context=""):
 
 
 def finding(priority, title, evidence, impact, fix):
-    tones = {"P1": "deny", "P2": "ask", "Blocking": "deny", "Should-fix": "ask",
-             "P3": "neutral", "P4": "neutral"}
+    tones = {"Blocking": "deny", "Should-fix": "ask"}
     label = badge(priority, tones.get(priority, "neutral")) + " " + escape(_text(title))
     body = (f'<p>{escape(_text(evidence))}</p><p>{escape(_text(impact))}</p>'
             f'<p><strong>Suggested next action:</strong> {escape(_text(fix))}</p>')

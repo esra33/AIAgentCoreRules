@@ -66,3 +66,6 @@ release-build guards, config loading and similar. See the host project's documen
 ## Report presentation
 
 [REPORT] in CoreTags requires Rules/Reporting.md before producing reports. Lead with outcome and action, then comparisons and expandable evidence.
+Choose each view by the reader's decision. For new or materially changed report layouts, compare
+alternatives at desktop and phone widths using the same records. Review the decision and evidence
+tasks with readers and test collapse, filters, evidence links and cross-format facts in producers.

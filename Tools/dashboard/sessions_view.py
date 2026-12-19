@@ -71,7 +71,7 @@ def render_html(repo_root):
     sessions = [s for s in (load_session(p) for p in dirs) if s]
 
     rows = []
-    for row_index, session in enumerate(sessions):
+    for session in sessions:
         inaccuracies = len(session.get('inaccuracies', []))
         iterations = len(session.get('iterations', []))
         stable_id = hashlib.sha256(
@@ -79,9 +79,8 @@ def render_html(repo_root):
         ).hexdigest()[:16]
         rows.append(
             '<tr id="session-' + stable_id
-            + '" data-original-index="' + str(row_index) + '" data-filter-value="'
-            + ('with-issues' if inaccuracies else 'without-issues') + '" data-sort-value="'
-            + str(inaccuracies) + '" data-sort-id="' + stable_id + '"><th scope="row">'
+            + '" data-inaccuracy-filter="' + ('with-issues' if inaccuracies else 'without-issues')
+            + '" data-inaccuracies="' + str(inaccuracies) + '"><th scope="row">'
             + html.escape(session.get('title') or session['folder']) + '</th><td>'
             + html.escape(project_label(session)) + '</td><td>'
             + html.escape(session.get('lane') or '') + '</td><td>' + badge(session.get('work_type'))
@@ -91,15 +90,18 @@ def render_html(repo_root):
         )
     shown_note = f' (showing {len(sessions)} most recent of {len(all_dirs)})' if len(all_dirs) > len(sessions) else ''
     sessions_table = (
-        '<p><label>Filter sessions <select data-row-filter="session-table">'
-        '<option value="all">All sessions</option><option value="with-issues">With inaccuracies</option>'
+        '<p data-table-toolbar="session-table"><label>Filter sessions <select data-filter-field="inaccuracy-filter">'
+        '<option value="">All sessions</option><option value="with-issues">With inaccuracies</option>'
         '<option value="without-issues">Without inaccuracies</option></select></label> '
-        '<button type="button" data-row-sort="session-table">Sort by inaccuracies</button> '
-        '<button type="button" data-row-reset="session-table">Reset</button> '
-        '<span data-row-count="session-table" aria-live="polite">Showing '
-        + str(len(rows)) + ' of ' + str(len(rows)) + '</span></p>'
-        + '<table class="dash-table" id="session-table"><thead><tr><th scope="col">Title / folder</th><th scope="col">Project</th><th scope="col">Lane</th><th scope="col">Work type</th><th scope="col">Status</th>'
-        '<th scope="col">Started</th><th scope="col">Inaccuracies</th><th scope="col">Iterations</th></tr></thead><tbody>' + ''.join(rows) + '</tbody></table>'
+        '<button type="button" data-table-reset>Reset</button> '
+        '<span data-table-count="session-table" data-count-label="Sessions shown" aria-live="polite">'
+        f'Sessions shown ({len(rows)})</span></p>'
+        '<table class="dash-table" id="session-table" data-table="session-table"><thead><tr>'
+        '<th scope="col">Title / folder</th><th scope="col">Project</th><th scope="col">Lane</th>'
+        '<th scope="col">Work type</th><th scope="col">Status</th><th scope="col">Started</th>'
+        '<th scope="col"><button type="button" class="dash-sort" data-sort-key="inaccuracies"'
+        ' data-sort-type="number" data-sort-initial="desc">Inaccuracies</button></th>'
+        '<th scope="col">Iterations</th></tr></thead><tbody>' + ''.join(rows) + '</tbody></table>'
         if rows else '<p>No sessions recorded yet.</p>'
     )
     refresh_paths = (

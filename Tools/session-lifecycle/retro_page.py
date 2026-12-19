@@ -516,10 +516,18 @@ def cost_report(content):
     elif gap and partial:
         message = f"Only {len(turns)} of {count[1]} turns are shown. {gap:,} tokens{share} fall outside this list."
     elif gap:
-        message = f"The listed turns leave {gap:,} tokens{share} unexplained. Check the source totals before assigning a cause."
+        message = f"The listed turns leave {gap:,} tokens{share} unexplained. The cause is unknown."
     else:
         message = "The listed tokens match the reported total."
     output.append(f'<p class="cost-lead"><strong>{total:,} tokens reported.</strong> {message}</p>')
+    turn_values = ' + '.join(
+        f'<a href="#cost-turn-{key.lower()}">{key}</a> ({turns[key][0]:,})' for key in ranked)
+    proportion = (f'<p>{abs(gap):,} ÷ {total:,} × 100 = {abs(gap) / total:.1%} of reported tokens.</p>'
+                  if gap and total else '')
+    output.append('<details class="cost-evidence"><summary id="cost-calculation">Inspect cost calculation</summary>'
+                  f'<p>Listed tokens: {turn_values} = {listed:,}.</p>'
+                  f'<p>Reported minus listed: {total:,} − {listed:,} = {gap:,} tokens.</p>'
+                  f'{proportion}</details>')
     judgments = [row[3].lower().replace("*", "") for row in turns.values()]
     if all(re.search(r"\.\s+necessary\.?$", reason.strip()) for reason in judgments):
         output.append("<p>The retrospective judged all listed work necessary.</p>")
@@ -540,8 +548,9 @@ def cost_report(content):
             assessment, tone = 'Necessary', 'necessary'
         else:
             assessment, tone = 'Unknown', 'unknown'
-        output.append(f'<tr><th scope="row"><details><summary>{key}</summary><p>{inline(reason)}</p>'
+        output.append(f'<tr><th scope="row"><details><summary id="cost-turn-{key.lower()}">{key}</summary><p>{inline(reason)}</p>'
                       '<p>Individual tools and their token costs are unavailable in this retrospective.</p>'
+                      '<p><a href="#cost-calculation">Back to cost calculation</a></p>'
                       f'</details></th><td>{total:,}</td><td>{fresh:,}</td><td>{calls:,}</td>'
                       f'<td><div class="bar" aria-hidden="true"><span style="width:{width:.3f}%"></span></div></td>'
                       f'<td><span class="cost-status {tone}">{assessment}</span></td></tr>')
@@ -595,8 +604,8 @@ def render(retro_path, script_path, metrics_name="metrics.md", standalone=False)
         else:
             body.append('<section id="%s"><h2>%s</h2>%s</section>' % (anchor, inline(heading), inner))
 
-    metrics_link = ('<a href="%s">metrics.md</a>' % metrics_name
-                    if os.path.isfile(os.path.join(folder, metrics_name)) else "")
+    metrics_link = ('<a href="%s">metrics.md</a>' % html.escape(metrics_name)
+                    if os.path.isfile(os.path.join(folder, metrics_name)) else "· Metrics evidence unavailable")
     page = TEMPLATE
     for key, value in {
         "{{TITLE}}": html.escape(title or "Retrospective"),
@@ -631,15 +640,11 @@ TEMPLATE = """<!doctype html>
 :root{--bg:#f7f7f5;--panel:#fff;--text:#1d1d1f;--muted:#6b6b70;--line:#e3e3e0;--code:#f0f0ec;
   --ok:#1f7a4d;--ok-bg:#e3f4ea;--skip:#77767b;--skip-bg:#ececea;--open:#a35a00;--open-bg:#fdf0dc;--accent:#2f5bd3;
   --s1:#2a78d6;--s2:#eb6834;--s3:#1baf7a;--s4:#eda100;--s5:#e87ba4;--neutral:#a3a29b;--neutral-2:#d6d5ce;--neutral-3:#bcbbb3}
-@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--bg:#151517;--panel:#1e1e21;--text:#ececef;
-  --muted:#9a9aa1;--line:#2e2e33;--code:#2a2a2f;--ok:#5fd394;--ok-bg:#183424;--skip:#a3a3aa;--skip-bg:#2a2a2e;
-  --open:#f0b25a;--open-bg:#3a2a12;--accent:#8aa8ff;
-  --s1:#3987e5;--s2:#d95926;--s3:#199e70;--s4:#c98500;--s5:#d55181;--neutral:#6e6d68;--neutral-2:#3e3e3b;--neutral-3:#56554f}}
-:root[data-theme="dark"]{--bg:#151517;--panel:#1e1e21;--text:#ececef;--muted:#9a9aa1;--line:#2e2e33;--code:#2a2a2f;
+:root:not([data-theme="light"]){color-scheme:dark;--bg:#151517;--panel:#1e1e21;--text:#ececef;--muted:#9a9aa1;--line:#2e2e33;--code:#2a2a2f;
   --ok:#5fd394;--ok-bg:#183424;--skip:#a3a3aa;--skip-bg:#2a2a2e;--open:#f0b25a;--open-bg:#3a2a12;--accent:#8aa8ff;
   --s1:#3987e5;--s2:#d95926;--s3:#199e70;--s4:#c98500;--s5:#d55181;--neutral:#6e6d68;--neutral-2:#3e3e3b;--neutral-3:#56554f}
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--text);font:15px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
+body{margin:0;background:var(--bg);color:var(--text);font:15px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;overflow-wrap:anywhere}
 main{max-width:980px;margin:0 auto;padding:24px 16px 64px}
 h1{font-size:1.6rem;margin:0 0 4px}h2{font-size:1.15rem;margin:0 0 12px}h3,h4{font-size:1rem;margin:16px 0 8px}
 a{color:var(--accent)}
@@ -650,10 +655,12 @@ a{color:var(--accent)}
 nav{display:flex;flex-wrap:wrap;gap:6px 14px;margin-bottom:20px;font-size:.9rem}
 section{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:16px;margin-bottom:16px}
 .cost-lead{border-left:4px solid var(--accent);padding-left:12px}
+.cost-evidence{margin-block:12px}.cost-evidence summary{cursor:pointer;font-weight:650}
+.cost-evidence summary:focus-visible,.cost-table summary:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
 .cost-scroll{overflow-x:auto}.cost-table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
-.cost-table th,.cost-table td{text-align:left;vertical-align:top;padding:9px;border-bottom:1px solid var(--line)}
+.cost-table th,.cost-table td{text-align:left;vertical-align:top;padding:9px;border-bottom:1px solid var(--line);white-space:nowrap;overflow-wrap:normal}
 .cost-table td:nth-child(5){min-width:100px;width:25%}.cost-table summary{cursor:pointer}
-.cost-table details p{min-width:180px;white-space:normal;font-weight:normal}
+.cost-table details p{width:180px;white-space:normal;overflow-wrap:anywhere;font-weight:normal}
 .cost-status{display:inline-block;border-radius:4px;padding:2px 6px;white-space:nowrap}
 .cost-status.necessary{background:var(--ok-bg);color:var(--ok)}.cost-status.partial{background:var(--open-bg);color:var(--open)}
 .cost-status.avoidable{background:#f8dddd;color:#8b1717}.cost-status.unknown{background:var(--skip-bg);color:var(--skip)}
@@ -706,6 +713,14 @@ button:hover{border-color:var(--accent)}
   border-radius:6px;max-width:320px;display:none;z-index:9}
 @media (max-width:560px){.brow{grid-template-columns:1fr auto}.btrack{grid-column:1/-1;grid-row:2}}
 body.hide-resolved .card.applied,body.hide-resolved .card.skipped{display:none}
+@media print{
+  :root:not([data-theme="light"]){color-scheme:light;--bg:#fff;--panel:#fff;--text:#000;--muted:#333;--line:#777;--code:#eee;--accent:#000}
+  .cost-evidence::details-content,.cost-table details::details-content{content-visibility:visible}
+  .cost-scroll{overflow:visible}.cost-table th,.cost-table td{white-space:normal;overflow-wrap:anywhere}
+  .cost-table details p{width:auto}
+  .cost-status,.cost-evidence a,.cost-table a{color:#000!important;background:transparent!important}
+  .cost-table .bar{display:none}
+}
 </style>
 </head>
 <body>

@@ -57,13 +57,15 @@ class Metrics(unittest.TestCase):
             md = (Path(folder) / 'metrics.md').read_text()
             html = (Path(folder) / 'metrics.html').read_text()
         self.assertEqual(json.dumps(state, sort_keys=True), original)
-        for output in (md, html):
-            self.assertIn('Bash-only references (heuristic) · 1.', output)
-            self.assertIn('Reference unconfirmed', output)
-            self.assertIn('unknown', output.lower())
-            self.assertIn('lookup', output)
-            self.assertIn('0', output)
+        for overview in (md.split('| Field')[0], html.split('<details')[0]):
+            self.assertIn('Highest missed index cost (estimated) · lookup · 0 tokens lost', overview)
+            self.assertIn('Reference unconfirmed. Verify Unconfirmed.md.', overview)
+            self.assertIn('Router cost is unknown.', overview)
+            self.assertIn('In progress · 12 tokens · 0 inaccuracies', overview)
+        self.assertIn('| lookup | 1 | 0 | 0 |', md)
+        self.assertIn('<td>lookup</td><td>1</td><td>0</td><td>0</td>', html)
         self.assertIn('literal &lt;script&gt;alert(1)&lt;/script&gt;', md)
+        self.assertIn('literal &lt;script&gt;alert(1)&lt;/script&gt;', html)
         self.assertNotIn('<script>alert(1)</script>', html)
 
     def test_zero_missed_estimate_is_not_collapsed_as_no_observations(self):
@@ -100,6 +102,19 @@ class PilotEvidence(unittest.TestCase):
         for overview in [md.split("| Field")[0], html.split("<details")[0]]:
             self.assertLess(overview.index("advisory"), overview.index("120 tokens"))
             self.assertIn("Router cost is unknown", overview)
+
+    def test_claude_fixture_labels_complete_breakdown_as_estimated(self):
+        breakdown = dict(total=10, calls=2, categories={"Router": 4, "Other": 6},
+                         standardized=4, savings={})
+        md, html = self.render(agent="claude", ended_at="later", breakdown=breakdown,
+                               tokens=dict(available=True, total_tokens=10))
+        for output in (md, html):
+            self.assertIn("Ended · 10 tokens · 0 inaccuracies", output)
+            self.assertIn("Estimated basis · 10 tokens across 2 model calls", output)
+            self.assertIn("Token breakdown (estimated)", output)
+            self.assertIn("40.0%", output)
+        self.assertIn("| Agent | claude |", md)
+        self.assertIn("<td>Agent</td><td>claude</td>", html)
 
     def test_inconsistent_category_estimates_withhold_shares(self):
         breakdown = dict(total=10000, calls=2, categories={"A": 6000, "B": 5000},

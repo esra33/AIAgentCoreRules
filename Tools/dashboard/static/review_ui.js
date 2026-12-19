@@ -195,10 +195,7 @@ if (openBacklogAdd) {
 
 // Generic client-side filter/sort for a plain server-rendered <table data-table="id">, keyed
 // purely off that attribute plus each row's data-* attributes and each sortable header's
-// data-sort-key (optional data-sort-order="A,B,C" for a rank sort instead of alphabetical) --
-// no reference to any specific view module (e.g. backlog_view.py). A future Markdown-backlog-
-// style controller opts in by emitting the same markup shape and loading this file, or copying
-// this one function, instead of writing its own filter/sort code.
+// data-sort-key. A header can opt into a rank order or numeric comparison and start descending.
 function toDatasetKey(attribute) {
   return attribute.replace(/-([a-z])/g, (_, letter) => letter.toUpperCase());
 }
@@ -264,12 +261,18 @@ function initSortableFilterableTable(table) {
     }
     const header = table.querySelector('[data-sort-key="' + sortKey + '"]');
     const order = header && header.dataset.sortOrder ? header.dataset.sortOrder.split(',') : null;
+    const numeric = header && header.dataset.sortType === 'number';
     const field = toDatasetKey(sortKey);
     const rows = Array.from(tbody.querySelectorAll('tr'));
     rows.sort((a, b) => {
       const av = a.dataset[field] || '';
       const bv = b.dataset[field] || '';
-      const cmp = order ? order.indexOf(av) - order.indexOf(bv) : av.localeCompare(bv);
+      let cmp = av.localeCompare(bv);
+      if (order) {
+        cmp = order.indexOf(av) - order.indexOf(bv);
+      } else if (numeric) {
+        cmp = Number(av) - Number(bv);
+      }
       return sortDir === 'asc' ? cmp : -cmp;
     });
     rows.forEach((row) => tbody.appendChild(row));
@@ -282,7 +285,7 @@ function initSortableFilterableTable(table) {
         sortDir = sortDir === 'asc' ? 'desc' : 'asc';
       } else {
         sortKey = key;
-        sortDir = 'asc';
+        sortDir = button.dataset.sortInitial === 'desc' ? 'desc' : 'asc';
       }
       table.querySelectorAll('[data-sort-key]').forEach((other) => other.closest('th').removeAttribute('aria-sort'));
       button.closest('th').setAttribute('aria-sort', sortDir === 'asc' ? 'ascending' : 'descending');
