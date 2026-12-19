@@ -21,8 +21,9 @@ cd <host project>
 ```
 
 The first run links the clone as `<project>/GitIgnoredExternals/AIAgentCoreRules`, asks where
-the project's AI metadata should live, and sets up `.claude/settings.json` (session hooks,
-worktree settings), `.claude/skills/`, `CLAUDE.md` and `ai-agent-core.json`. Keep
+the project's AI metadata should live, and writes `ai-agent-core.json`. It configures Claude
+with `.claude/settings.json`, `.claude/skills/`, and `CLAUDE.md`, and Codex with
+`.agents/skills/` and `AGENTS.md`. Keep
 `GitIgnoredExternals/`, `.claude/`, `CLAUDE.md` and `GitIgnoreReports/` out of the project
 repository through your **global** gitignore (patterns `*GitIgnore*` and `*CLAUDE*`); the
 installer warns when `GitIgnoredExternals/` is not ignored. Restart Claude Code in the project afterwards.
@@ -45,7 +46,7 @@ available.
 
 - Run the script with any shell (bash, zsh, sh); do not `source` it.
 - Scripts and CI: `install.sh --metadata-location externals --defaults` never prompts.
-- Codex: add `--agent codex` (or `--agent both`).
+- For a single agent, pass `--agent claude` or `--agent codex`.
 - From elsewhere: `install.sh --project <path> …`.
 - A worktree made by hand with `git worktree add`: `install.sh prepare-worktree <path>` adds its
   symlinks.

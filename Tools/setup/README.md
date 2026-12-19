@@ -38,8 +38,9 @@ host projects. Pass `--project <path>` to select an existing host project folder
 |---|---|---|
 | Core link | the running core checkout | `GitIgnoredExternals/AIAgentCoreRules` → the checkout, only when no core layer is linked |
 | Settings | `settings.core.json`, then each layer's `Setup/settings.host.json` | merged into `.claude/settings.json` (backup: `settings.json.bak`) |
-| Skills | every `<layer>/Skills/<name>/SKILL.md` | `.claude/skills/<name>` → `../../GitIgnoredExternals/<layer>/Skills/<name>` |
+| Skills | every `<layer>/Skills/<name>/SKILL.md` | linked into `.claude/skills/` and `.agents/skills/` for the selected agents |
 | CLAUDE.md | — | created with core imports and new host imports if missing; missing imports reported, never edited |
+| AGENTS.md | — | created with the rule entry points for Codex if needed |
 | New host metadata | install picker | creates `AIMetaData/` under the externals folder or project root, with starter rules, SystemIndex, and settings |
 
 On a new install, `install` asks where to put host AI metadata. Choose the externals folder for
@@ -66,25 +67,24 @@ to its new layer in the same run instead of reported as a conflict.
 
 ## Codex setup
 
-Claude remains the default. Select Codex explicitly to link every layer's existing skill folders
-into `.agents/skills/` and create a minimal `AGENTS.md` only when it does not already exist:
+The standard install configures both agents. For Codex it links every layer's skill folders
+into `.agents/skills/` and creates a minimal `AGENTS.md` if needed.
 
 ```bash
-GitIgnoredExternals/AIAgentCoreRules/Tools/setup/install.sh check --agent codex
-GitIgnoredExternals/AIAgentCoreRules/Tools/setup/install.sh install --agent codex
+GitIgnoredExternals/AIAgentCoreRules/Tools/setup/install.sh check
+GitIgnoredExternals/AIAgentCoreRules/Tools/setup/install.sh install
 ```
 
 Use the actual externals folder spelling: both `GitIgnoredExternals/` and `GitIgnoreExternals/`
 are supported, but having both is reported as ambiguous. Pass `--project <host-root>` before the
-subcommand to select a host explicitly. `--agent both` configures both hosts; `--agent claude`
-is the default and preserves existing Claude behavior. Existing instruction files and skill
-link conflicts are preserved. `check` and `install --dry-run` do not write files.
+subcommand to select a host explicitly. Use `--agent claude` or `--agent codex` to configure
+one agent. Existing instruction files and skill link conflicts are preserved. `check` and
+`install --dry-run` do not write files.
 
 Codex invokes these skills as `$discover`, `$audit`, `$resume-work`, etc. Existing skill links
-pick up updates from the shared checkout. New skill directories need new links in the host
-project's `.agents/skills/`. After updating the shared checkout, run the installer's
-`check --agent codex` from the host project. Run `install --agent codex` if the check reports
-missing links. Restart Codex if the linked skills do not appear. See [Build skills](https://learn.chatgpt.com/docs/build-skills).
+pick up edits from the shared checkout. Rerun `install` after updating the checkout to add
+new skill links and prune dangling links from the linked layers. Restart Codex if the linked
+skills do not appear. See [Build skills](https://learn.chatgpt.com/docs/build-skills).
 
 The Codex path does not merge `.claude/settings.json`, install Claude hooks, or create CLAUDE.md.
 The shared skill instructions still contain Claude-specific assumptions: adapt tool names to
