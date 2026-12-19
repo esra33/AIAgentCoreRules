@@ -20,7 +20,7 @@ def item_url(filename):
 
 
 ADD_DIALOG = """
-<button type="button" id="open-backlog-add">+ New backlog item</button>
+<button type="button" class="dash-neutral-button" id="open-backlog-add">+ New backlog item</button>
 <dialog id="backlog-add" aria-labelledby="backlog-add-title">
   <h2 id="backlog-add-title">New backlog item</h2>
   <form>
@@ -47,9 +47,9 @@ ADD_DIALOG = """
       </select>
     </label>
     <p role="status"></p>
-    <button type="button" data-close>Cancel</button>
-    <button type="submit" data-action="submit">Submit</button>
-    <button type="submit" data-action="compliment">Compliment Using AI</button>
+    <button type="button" class="dash-neutral-button" data-close>Cancel</button>
+    <button type="submit" class="dash-neutral-button" data-action="submit">Submit</button>
+    <button type="submit" class="dash-neutral-button" data-action="compliment">Compliment Using AI</button>
   </form>
 </dialog>
 """
