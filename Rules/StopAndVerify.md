@@ -122,3 +122,14 @@ tool_output:
   - "[TRIM] Multi-round exploratory or trial-and-error work (browser automation probing, iterative debug scripts, anything that needs several retries to get right) belongs in a fork, not the main thread — see [[MetaRouter]]'s [DELEGATE] section for what should come back from it."
   - "[TRIM] Verbosity is fine when the engineer asks for it, or when the raw output is itself the deliverable (a diff under review, a stack trace being diagnosed)."
 ```
+
+## Working Notes and Agent Handoffs
+
+```yaml
+working_notes:
+  - "When a working note is needed, use short, readable fields for the goal, observed results and next action. Record decisions and evidence."
+  - "In agent handoffs, send the goal and governing constraints. Return the result, evidence, blockers and next action as applicable. Keep required schemas and exact identifiers."
+  - "Include the detail needed to convey uncertainty or explain consequential decisions. Use clear natural language and the requested format in user-facing messages and reports."
+```
+
+A setup note could read `Goal: verify setup | Result: 87 setup tests passed | Next: check generated imports`.

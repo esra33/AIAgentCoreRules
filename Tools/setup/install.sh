@@ -5,7 +5,7 @@
 # A core checkout that is not yet linked into the project is linked under GitIgnoredExternals/.
 #
 # Subcommands:
-#    install            Configure Claude (default), Codex, or both with --agent.
+#    install            Configure Claude and Codex by default; use --agent to select one.
 #                       Codex links skills into .agents/skills/ and creates AGENTS.md if missing.
 #                       Safe to re-run: only adds or updates what the fragments define.
 #    check              Same as `install --dry-run`; accepts --agent too.
