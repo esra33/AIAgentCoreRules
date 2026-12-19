@@ -57,7 +57,7 @@ SECTIONS = (
 )
 
 FEATURE_REVIEW_BUTTON = (
-    '<button type="button" id="open-feature-review" onclick="openFeatureReview(this)">'
+    '<button type="button" class="dash-neutral-button" id="open-feature-review" onclick="openFeatureReview(this)">'
     'Feature Review</button>'
 )
 
@@ -84,7 +84,7 @@ async function openFeatureReview(button) {
 </script>"""
 
 CONFIG_DIALOG = """
-<button type="button" id="open-launch-config">Config</button>
+<button type="button" class="dash-neutral-button" id="open-launch-config">Config</button>
 <dialog id="launch-config" aria-labelledby="launch-config-title">
   <h2 id="launch-config-title">Dashboard config</h2>
   <form>
@@ -102,8 +102,8 @@ CONFIG_DIALOG = """
     <label>Frontier Model <select name="frontier_model"></select></label>
     <label hidden>Custom frontier model ID <input name="custom_frontier_model" maxlength="128"></label>
     <p role="status"></p>
-    <button type="button" data-close>Cancel</button>
-    <button type="submit">Save</button>
+    <button type="button" class="dash-neutral-button" data-close>Cancel</button>
+    <button type="submit" class="dash-neutral-button">Save</button>
   </form>
 </dialog>
 """

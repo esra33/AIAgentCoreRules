@@ -4,7 +4,7 @@
 - **Effort:** Medium
 - **Lane:** large_task
 - **Depends on:** none
-- **Status:** In Progress
+- **Status:** Resolved
 
 ## Problem
 
@@ -64,3 +64,35 @@ On a Unity project with generated `.csproj` files, run `typecheck.py` and
 `unitysource.py status` from its project root. Repeat discovery with `UNITY_PATH` set to
 the installed Linux `Editor` directory. Record the Mint results here before marking the item
 Resolved.
+
+### Linux Mint 22.3 verification
+
+- The CLI, dashboard backlog action, and feature tracker resume action opened real GNOME Terminal
+  windows and delivered the expected working directories, prompts, and models to argument
+  recorders. The dry run opened no window. The missing-display error included the manual launch
+  command. Live launches passed with inherited `GNOME_TERMINAL_SCREEN` and
+  `GNOME_TERMINAL_SERVICE` cleared for the test.
+- With those inherited identifiers present, GNOME Terminal reported that it could not find the
+  screen, returned zero, and left the one-shot launchers unexecuted in the agent's test
+  environment. The agent used argument recorders because Claude Code was absent from that
+  environment.
+- The desktop notification service received the direct and armed notifications. Tk dialogs
+  returned the selected button and the specified default, and returned an empty result on
+  Escape, window close, and timeout. With the display unavailable, the Stop hook cleared the
+  armed request and exited successfully. The test used Tk packages extracted into a temporary
+  directory.
+- With Unity 6000.6.7f1, `typecheck.py --all` compiled one scratch assembly referencing the
+  installed Unity managed assemblies. `unitysource.py status` found 157 modules. Both discovery
+  paths worked with the real editor installation, through a symlink at the default Hub location
+  under a temporary home and through an explicit `UNITY_PATH`. The status command also reported
+  that the separate decompiler prerequisite `ilspycmd` was missing.
+- On Mint, all focused new-session (8), popup (8), Unity tools (49), feature resume (19),
+  dashboard agent (14), and setup (87) tests passed. The broad suites again showed two failures
+  each in lifecycle (165/167 passed), dashboard (121/123 passed), and doc-review (209/211 passed).
+
+## Resolution
+
+The Linux Mint support merged in `08a36da` adds the shared terminal launcher, native desktop
+notifications and Tk dialogs, and Linux Unity compiler and managed assembly discovery. The
+engineer confirmed that the live Mint test was the intended test of the fix, confirmed it
+worked, and approved closure. No additional launcher change was needed for this closure.

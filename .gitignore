@@ -11,3 +11,6 @@ __pycache__/
 # Claude layer worktrees
 /.claude/worktrees/
 *.meta
+
+*.claude*
+*.agents*

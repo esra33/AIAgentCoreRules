@@ -185,26 +185,28 @@ class FeatureReviewRouteTests(unittest.TestCase):
         request = Request(origin + "/api/feature-review", data=b"",
                            headers={"Origin": origin, "Content-Type": "application/json"})
 
-        def fake_control(action, project, target=None):
-            self.assertEqual(action, "start")
-            self.assertEqual(project, self.repo)
-            print("restarted (tool code changed)")
-            print("http://127.0.0.1:9999/")
-
-        with mock.patch.object(dashboard_server.preview_control, "control", side_effect=fake_control):
+        command = [
+            sys.executable, "-B", str(self.repo / "Tools" / "doc-review" / "doc_review.py"),
+            "preview", "start", "--project", str(self.repo),
+        ]
+        completed = subprocess.CompletedProcess(
+            command, 0, stdout="restarted (tool code changed)\nhttp://127.0.0.1:9999/\n",
+        )
+        with mock.patch.object(dashboard_server.subprocess, "run", return_value=completed) as launch:
             with urlopen(request) as response:
                 result = json.load(response)
+        launch.assert_called_once_with(command, capture_output=True, text=True, timeout=30, check=True)
         self.assertEqual(result["url"], "http://127.0.0.1:9999/")
 
     def test_a_startup_failure_is_reported_as_an_error(self):
         origin = self.start_server()
         request = Request(origin + "/api/feature-review", data=b"",
                            headers={"Origin": origin, "Content-Type": "application/json"})
-        with mock.patch.object(dashboard_server.preview_control, "control",
-                                side_effect=RuntimeError("Preview startup failed")):
+        failure = subprocess.CalledProcessError(1, "doc_review.py", stderr="Preview startup failed\n")
+        with mock.patch.object(dashboard_server.subprocess, "run", side_effect=failure):
             with self.assertRaises(HTTPError) as error:
                 urlopen(request)
-            self.assertEqual(error.exception.code, 400)
+            self.assertEqual(error.exception.code, 500)
             body = json.load(error.exception)
         self.assertEqual(body["error"], "Preview startup failed")
 
