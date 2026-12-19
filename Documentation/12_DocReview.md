@@ -100,13 +100,13 @@ When the project has tracked sessions (`GitIgnoreReports/Sessions/`, or `$SESSIO
 a **Performance** tab is added last, on every served doc. It reads each session's `session.json`
 breakdown: the same estimated token-by-category numbers the retrospective charts.
 
-- **Current usage.** Account-wide, whatever the feature toggle says. Plan limits (5-hour, 7-day
-  and spend windows: percentage used and reset time) from the latest status-line capture,
-  `plan_usage.json`, written by `session_lifecycle.py statusline` (see the session-lifecycle
-  README for the `statusLine` setting — `Tools/setup/install.py install` adds it automatically
-  when the project has none of its own; Pro/Max plans only). A window whose reset time has passed
-  is dropped, and a capture older than 30 minutes is marked stale. Without a capture the tab
-  names the `install.py` command to run. Then the token burn of
+- **Current usage.** Account-wide, whatever the feature toggle says. Codex supplies 5-hour and
+  7-day percentages and reset times from the latest rate-limit snapshot in the project's tracked
+  Codex rollouts. Claude Code supplies its 5-hour, 7-day and spend windows from the Pro/Max
+  `plan_usage.json` capture written by `session_lifecycle.py statusline` (see the session-lifecycle
+  README for setup). Available captures are labeled by provider. The tab drops windows that
+  have reset and marks captures older than 30 minutes as stale. If neither provider has a
+  capture, the tab explains where each provider's limits come from. Then it shows the token burn of
   tracked sessions, subagents included, over the last hour, the last 5 hours and today, plus the
   number of active sessions. Burn uses the tab's own unit (context + output per call); the plan
   percentages come from the service, not from these tokens.
