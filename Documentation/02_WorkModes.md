@@ -127,6 +127,11 @@ the engineer asks for verbosity: pipe through `tail`/`grep`/`head`, use `Read` w
 verbose result paid for once gets paid for again on every later turn that re-reads it. Added
 after a session retrospective found "ad-hoc tool calls" alone were 24% of that session's tokens.
 
+**Working notes and agent handoffs** use short, readable fields for goals, constraints, results,
+evidence, blockers and next actions where relevant. Agents keep required schemas, exact identifiers
+and enough detail to convey uncertainty or explain consequential decisions. User-facing messages
+and reports use clear natural language in the requested format.
+
 **Source files:** [[MetaRouter]] · [[StopAndVerify]] · [[CoreTags]]
 
 ---
