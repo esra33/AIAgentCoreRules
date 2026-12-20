@@ -16,10 +16,12 @@ change renames the folder). The page toggles between that view and all sessions.
 "current" is the account's usage right now, independent of the feature scope:
   - plan    the latest rate_limits (5-hour, 7-day, spend) that session_lifecycle.py statusline saved
             to <reports root>/plan_usage.json; windows whose resets_at has passed are dropped
+  - codex_plan  the latest Codex rate limits in the project's tracked Codex rollouts
   - burn    tokens of tracked sessions (main transcript plus subagents) in the last hour, the last
             5 hours and since local midnight, from each model call's timestamp
 """
 import datetime
+from functools import lru_cache
 import json
 import os
 import re
@@ -35,6 +37,7 @@ from feature_state import load_state
 sys.path.insert(0, str(TOOLS_DIR / "setup"))
 sys.path.insert(0, str(TOOLS_DIR / "session-lifecycle"))
 import project_root  # noqa: E402  shared with session_lifecycle.py, so both find the same reports root
+import codex_transcript
 import token_breakdown  # noqa: E402  owns the category names; the page colours its STANDARDIZED ones
 
 REPORTS_DIR = "GitIgnoreReports"
@@ -48,6 +51,7 @@ SESSION_FOLDER = re.compile(r'"\d{4}-\d{2}-\d{2}_[^"]*_([0-9a-f]{8})"')
 # A plan capture older than this is shown as stale: no session with the status line has replied since.
 PLAN_STALE_SECONDS = 30 * 60
 PLAN_WINDOWS = [("five_hour", "5-hour"), ("seven_day", "7-day"), ("spend_limit", "Spend")]
+CODEX_WINDOW_KEYS = {300: "five_hour", 10080: "seven_day"}
 BURN_WINDOWS = [("last_hour", "Last hour", 60 * 60), ("last_5h", "Last 5 hours", 5 * 60 * 60)]
 
 
@@ -66,10 +70,10 @@ def find_reports_root(doc_path: Path) -> Optional[Path]:
 
 
 def watched_paths(reports_root: Path) -> List[Path]:
-    """Every session.json, the plan capture (rewritten on every assistant reply, so it also refreshes
-    the burn tiles) and the root itself, whose mtime changes when a session folder appears."""
+    """Session reports, plan-limit sources, and the root where new sessions appear."""
     plan_path = reports_root / token_breakdown.PLAN_USAGE_FILE
-    return [reports_root] + _state_paths(reports_root) + ([plan_path] if plan_path.is_file() else [])
+    states = _state_paths(reports_root)
+    return [reports_root, *states, *_codex_rollouts(states)] + ([plan_path] if plan_path.is_file() else [])
 
 
 def build_model(reports_root: Path, now: Optional[float] = None, progress_path: Optional[Path] = None) -> Dict:
@@ -105,8 +109,9 @@ def context_warning(sessions: List[Dict]) -> Dict:
 
 
 def current_usage(reports_root: Path, now: float, active_sessions: int = 0) -> Dict:
-    """{"plan": latest capture or None, "burn": tokens per recent window} — see the module docstring."""
+    """Plan limits by provider and token burn per recent window."""
     return {"plan": _plan(reports_root / token_breakdown.PLAN_USAGE_FILE, now),
+            "codex_plan": _codex_plan(reports_root, now),
             "burn": _burn(reports_root, now, active_sessions)}
 
 
@@ -118,6 +123,10 @@ def _plan(path: Path, now: float) -> Optional[Dict]:
     limits = capture.get("rate_limits") if isinstance(capture, dict) else None
     if not isinstance(limits, dict):
         return None
+    return _plan_windows(limits, capture.get("captured_at") or 0, now)
+
+
+def _plan_windows(limits: Dict, captured_at: float, now: float) -> Dict:
     windows = []
     for key, label in PLAN_WINDOWS:
         window = limits.get(key)
@@ -129,9 +138,76 @@ def _plan(path: Path, now: float) -> Optional[Dict]:
         windows.append({"key": key, "label": label, "used_percentage": window["used_percentage"],
                         "resets_at": resets_at, "used_usd": window.get("used_usd"),
                         "limit_usd": window.get("limit_usd"), "period": window.get("period")})
-    captured_at = capture.get("captured_at") or 0
     return {"captured_at": captured_at, "age_seconds": max(now - captured_at, 0),
             "stale": now - captured_at > PLAN_STALE_SECONDS, "windows": windows}
+
+
+def _codex_plan(reports_root: Path, now: float) -> Optional[Dict]:
+    latest = None
+    for path in _codex_rollouts(_state_paths(reports_root)):
+        try:
+            stat = path.stat()
+            capture = _codex_capture(path, stat.st_mtime_ns, stat.st_size)
+        except OSError:
+            continue
+        if capture is not None and (latest is None or capture[0] > latest[0]):
+            latest = capture
+    if latest is None:
+        return None
+    captured_at, limits = latest
+    return _plan_windows(limits, captured_at, now)
+
+
+def _codex_rollouts(states: List[Path]):
+    for state_path in states:
+        try:
+            state = json.loads(state_path.read_text())
+            if not isinstance(state, dict) or not state.get("session_id") or not state.get("transcript_path"):
+                continue
+            path = Path(state["transcript_path"])
+            agent = state.get("agent")
+            if path.is_file() and (agent == "codex" or (agent is None and codex_transcript.is_codex(path))):
+                yield path
+        except (OSError, ValueError, TypeError):
+            continue
+
+
+@lru_cache(maxsize=128)
+def _codex_capture(path: Path, mtime_ns: int, size: int):
+    """Cache the latest usable snapshot per rollout until the file changes."""
+    latest = None
+    for event in codex_transcript.records(path):
+        payload = event.get("payload")
+        if event.get("type") != "event_msg" or not isinstance(payload, dict) or payload.get("type") != "token_count":
+            continue
+        limits = payload.get("rate_limits")
+        if not isinstance(limits, dict) or limits.get("limit_id") not in (None, "codex"):
+            continue
+        timestamp = event.get("timestamp")
+        if not isinstance(timestamp, str):
+            continue
+        try:
+            captured_at = datetime.datetime.fromisoformat(timestamp.replace("Z", "+00:00")).timestamp()
+        except (ValueError, OverflowError, OSError):
+            continue
+        if latest is not None and captured_at < latest[0]:
+            continue
+        windows = {}
+        for slot in ("primary", "secondary"):
+            window = limits.get(slot)
+            if not isinstance(window, dict):
+                continue
+            minutes = window.get("window_minutes")
+            key = CODEX_WINDOW_KEYS.get(minutes) if type(minutes) is int else None
+            percent = window.get("used_percent")
+            reset = window.get("resets_at")
+            if key and type(percent) in (int, float) and 0 <= percent <= 100 and (
+                reset is None or (type(reset) in (int, float) and 0 < reset < float("inf"))
+            ):
+                windows[key] = {"used_percentage": percent, "resets_at": reset}
+        if windows:
+            latest = (captured_at, windows)
+    return latest
 
 
 def _burn(reports_root: Path, now: float, active_sessions: int) -> Dict:

@@ -967,17 +967,17 @@ PERF_SCRIPT = """
       + 'Used: measured Miro/Confluence MCP calls in ' + d.miro_confluence.sessions + ' session(s).</div>';
   }
 
-  // Current usage (perf_view.current_usage): plan rate_limits from the statusline capture, and token burn.
+  // Current usage: provider plan limits and token burn.
   function perfCurrent(current, tile) {
     if (!current) return '';
-    const plan = current.plan;
     const parts = [];
-    if (!plan) {
-      parts.push('<div class="empty">Plan limits unavailable: no capture yet. Set up the status line once — '
-        + '<code>python3 &lt;core&gt;/Tools/setup/install.py install</code> adds it automatically (skips it if '
-        + 'you already have one of your own), or add it by hand per Tools/session-lifecycle/README.md. '
-        + 'Needs a Pro or Max plan; starts showing after your next reply in any session.</div>');
-    } else {
+    if (!current.codex_plan && !current.plan) {
+      parts.push('<div class="empty">Plan limits unavailable. Codex needs a tracked session that has reported rate limits. '
+        + 'Claude Code needs a Pro or Max status-line capture. See Tools/session-lifecycle/README.md for setup.</div>');
+    }
+    for (const [provider, plan] of [["Codex", current.codex_plan], ["Claude Code", current.plan]]) {
+      if (!plan) continue;
+      parts.push('<div class="meta">' + provider + ' plan limits' + (plan.stale ? ' (stale capture)' : '') + '</div>');
       if (!plan.windows.length) parts.push('<div class="empty">Every captured window has reset since.</div>');
       plan.windows.forEach((w) => {
         const pct = Math.max(0, Math.min(100, w.used_percentage));
