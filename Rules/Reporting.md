@@ -125,9 +125,9 @@ Rank turns by total tokens. Keep fresh counts separate. Preserve all three suppl
 ## Components
 
 Use Tools/reporting/report.py and report.css. The dashboard's .dash-section, .dash-table and
-.dash-pill are canonical. Use deny (red) for blocking or P1, drift (orange) for deviation,
-ask (amber) for pending decisions or P2, ok (green) for verified success, neutral for types
-and P3. Always include the source label. Avoid relying on color, shape or hover alone.
+.dash-pill are canonical. Use deny (red) for blockers, drift (orange) for deviations,
+ask (amber) for pending decisions, and ok (green) for verified success. Use neutral labels or
+blue rank bars for priority. Show status and priority separately, with their source labels.
 
 Use page(title, overview, body) with escaped HTML fragments, badge(label, tone) for plain labels,
 table(headers, rows) and section(label, body) for native disclosures. Escape interpolated values.
@@ -140,6 +140,29 @@ an adjacent issue disclosure. Progress opens completed and outstanding tasks. Fi
 evidence, impact and fix. Give substantial reports expand/collapse all and return navigation.
 Keep scripts optional, local and small. Use semantic headings, scoped headers, visible focus,
 keyboard controls, wrapping and locally scrollable tables.
+
+## Review a report design
+
+1. For each information group, write down the reader's question and the decision or action
+   it could change. Choose a view from the matrix above. Give the first screen to the verdict,
+   highest-impact issue and next action. Rank other issues by consequence, then frequency and
+   cost where comparable. Keep only metrics that explain the decision, give scale or lead to evidence.
+2. Give each finding or ranked item a named link or disclosure to its record or calculation.
+   Keep critical findings and material uncertainty visible through collapse and filtering.
+   Use short definitions for unfamiliar terms and units. Keep actions, exact values, caveats and
+   evidence cues usable with keyboard, touch and scripts disabled, and in Markdown.
+3. For an overview, ranking or evidence path that is new or materially changed, compare the
+   current layout (when available) and two alternatives using the same records. Start with
+   details closed at desktop width and 360 px. Give readers the same decision and evidence
+   tasks. Record wrong answers, missed actions, elapsed time and where readers lost their place.
+   Fix the affected layout and repeat with a fresh unfamiliar reader when measuring acceptance.
+   Prefer correct answers and fewer missed actions, then faster answers. Use the simpler layout
+   when results tie. Retain an approved output and a failing output with their review evidence.
+
+Apply this procedure to formal agent-written and converted reports and to materially changed
+automated layouts. Preserve the source facts and uncertainty in conversions. For routine
+producer changes, automate collapse and filter invariants, separate status and priority labels,
+resolvable evidence targets, and cross-format parity of shared facts and caveats.
 
 ## Verification
 

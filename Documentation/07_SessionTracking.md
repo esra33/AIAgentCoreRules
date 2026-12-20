@@ -364,3 +364,7 @@ For legacy features, Phase 8 publishes its seven-step investigation to `<Feature
 ## Report presentation
 
 Session metrics open as offline metrics.html with metrics.md fallback. Both highlight the largest estimated missed index category and unconfirmed Bash references. Meta Review tickets start with a priority table.
+
+Retrospectives rank turns by total tokens and show fresh tokens separately. The Cost section
+keeps gaps visible and links the HTML calculation to the turn records. The Markdown calculation
+names the source turns and uses the same reported total and listed total.

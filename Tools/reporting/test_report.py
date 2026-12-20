@@ -1,3 +1,4 @@
+from datetime import datetime, timedelta
 from pathlib import Path
 from statistics import median
 import unittest
@@ -42,9 +43,35 @@ class Components(unittest.TestCase):
     def test_bar_and_finding(self):
         self.assertIn('width:25.00%', report.bar('Costs', 1, 4, 'rows'))
         self.assertIn('est.', report.bar('Costs', 0, 0, 'rows', estimated=True))
-        html = report.finding('P1', 'A&B', 'log', 'impact', '<fix>')
-        for part in ('deny', 'A&amp;B', 'log', 'impact', '&lt;fix&gt;'):
+        html = report.finding('Blocking', 'A&B', 'log', 'impact', '<fix>')
+        for part in ('class="dash-pill deny">Blocking', 'A&amp;B', 'log', 'impact', '&lt;fix&gt;'):
             self.assertIn(part, html)
+
+    def test_finding_priority_does_not_imply_review_severity(self):
+        for priority in ('P1', 'P2', 'P3', 'P4'):
+            with self.subTest(priority=priority):
+                html = report.finding(priority, 'Investigate', 'log', 'impact', 'inspect input')
+                self.assertIn(f'class="dash-pill neutral">{priority}</span>', html)
+                self.assertNotIn('Blocking', html)
+        html = report.finding('Should-fix', 'Investigate', 'log', 'impact', 'inspect input')
+        self.assertIn('class="dash-pill ask">Should-fix</span>', html)
+
+    def test_cr06_and_cr09_blocker_action_and_evidence_survive_closed_details(self):
+        overview = (
+            '<p>Blocked · 7/8 passed · P4 failed on empty input. '
+            'Repair input handling and rerun the parser suite before publishing.</p>'
+            '<a href="#p4">Inspect P4</a>'
+        )
+        evidence = report.table(["Input", "Expected", "Observed"],
+                                [["Empty", "Empty list", "First-item lookup raised an exception"]])
+        body = report.section("P4 · Parser suite", evidence + '<p>Add an empty-input guard.</p>', anchor="p4")
+        html = report.page("Session E", overview, body)
+        header = html.split('<header id="overview">', 1)[1].split('</header>', 1)[0]
+        self.assertEqual(header, overview)
+        self.assertEqual(html.count(' id="p4"'), 1)
+        self.assertIn('<details class="dash-section"><summary id="p4">P4 · Parser suite', html)
+        self.assertIn('<td>Empty</td><td>Empty list</td><td>First-item lookup raised an exception</td>', html)
+        self.assertIn('Add an empty-input guard.', html)
 
 
 RULES = (Path(__file__).resolve().parents[2] / "Rules" / "Reporting.md").read_text(encoding="utf-8")
@@ -85,6 +112,13 @@ class ViewSelection(unittest.TestCase):
         self.assertEqual(actual, self.medians)
         self.assertEqual(list(actual.values()), [80, 50, 40, 20, 10])
         self.assertEqual(actual["Read"], 2 * actual["Test"])
+        ranked = sorted(actual.items(), key=lambda row: -row[1])
+        maximum = ranked[0][1]
+        for (name, duration), width in zip(ranked, [100, 62.5, 50, 25, 12.5]):
+            with self.subTest(operation=name):
+                html = report.bar(f"{name} (ms)", duration, maximum, "")
+                self.assertIn(f"<summary>{name} (ms) · {duration:g}", html)
+                self.assertIn(f'aria-hidden="true" class="bar" style="width:{width:.2f}%"', html)
 
     def test_cr02_inspect_variability(self):
         values = [v for row in self.runs.values() for v in row]
@@ -94,17 +128,42 @@ class ViewSelection(unittest.TestCase):
         self.assertIn("Counts are " + ", ".join(map(str, counts)), RULES)
         self.assertIn(f"median is {median(values):g} ms", RULES)
         self.assertIn(f"P90 is {sorted(values)[26]} ms", RULES)
+        html = report.histogram("Duration", values, range(0, 101, 20), "ms")
+        for i, count in enumerate(counts):
+            closing = "]" if i == 4 else ")"
+            self.assertIn(f"<td>[{i * 20}, {i * 20 + 20}{closing} ms</td><td>{count}</td>", html)
+        self.assertIn("30 measured observations", html)
+        self.assertIn("Median 40 ms · P90 (nearest rank) 79 ms", html)
 
     def test_cr03_find_recurrence(self):
         slow = [(name, i) for name, row in self.runs.items()
                 for i, value in enumerate(row, 1) if value > 75]
         self.assertEqual(slow, [("Read", i) for i in range(2, 7)])
+        html = report.heatmap(self.runs.items(), 75, "ms")
+        self.assertIn("Threshold: &gt; 75 ms", html)
+        self.assertEqual(html.count('<th scope="col">Run '), 6)
+        self.assertEqual(html.count("<tbody><tr>") + html.count("</tr><tr>"), 5)
+        self.assertEqual(html.count('class="heatmap-high"'), 5)
+        self.assertIn('<td>Read</td><td>5/6</td>', html)
+        for row in self.runs.values():
+            for duration in row:
+                self.assertIn(f">{duration} ms</span>", html)
 
     def test_cr04_compare_trends(self):
         self.assertEqual(self.runs["Read"], [70, 76, 79, 81, 84, 90])
+        html = report.trend(self.runs.items(), "ms")
+        self.assertIn("Shared scale: 0–90 ms", html)
+        self.assertEqual(html.count("<polyline"), 5)
+        self.assertEqual(html.count("<circle"), 30)
+        exact = "".join(f"<td>{value} ms</td>" for value in self.runs["Read"])
+        self.assertIn(f"</svg></td>{exact}", html)
 
     def test_cr05_look_up_a_record(self):
         self.assertEqual(self.runs["Read"][3], 81)
+        self.assertIn("Read/R4", RULES)
+        html = report.table(["Operation", "Run", "Duration", "Source ID"],
+                            [["Read", 4, f'{self.runs["Read"][3]} ms', "Read/R4"]])
+        self.assertIn("<tr><td>Read</td><td>4</td><td>81 ms</td><td>Read/R4</td></tr>", html)
 
 
 class WorkedDecision(unittest.TestCase):
@@ -126,7 +185,7 @@ class TriageAndExplanation(WorkedDecision):
         self.check_decision('Parser 3/4', 'Blocked', '7/8', 'P4', 'rerun')
 
     def test_cr07_prioritize_exceptions(self):
-        self.check_decision('147 passes', '147/150', '98%', 'blockers first', 'warning')
+        self.check_decision('147 passes', '147/150', '98%', 'blockers first', 'warning', 'one disclosure')
 
     def test_cr08_report_success(self):
         self.check_decision('All checks passed', '150/150', 'no action', 'omit')
@@ -185,13 +244,16 @@ class PlanningAndNavigation(WorkedDecision):
         self.check_decision('Circular', 'A → B', 'B → A', 'withhold')
 
     def test_cr24_reconstruct_events(self):
-        self.check_decision('Out-of-order', '09:00', '09:12 UTC · E02 · Failed', '09:14')
+        self.check_decision('Out-of-order', '09:00 E01 Start → 🔴 **09:12 UTC · E02 · Failed** → 09:14 E03 Retry')
 
     def test_cr24_ambiguous_local_time(self):
         self.check_decision('Fall-back', 'ambiguous without offsets')
 
     def test_cr24_explicit_offsets(self):
         self.check_decision('Fall-back', '−07:00', '−08:00', '10 minutes')
+        failure = datetime.fromisoformat("2026-11-01T01:55:00-07:00")
+        retry = datetime.fromisoformat("2026-11-01T01:05:00-08:00")
+        self.assertEqual(retry - failure, timedelta(minutes=10))
 
     def test_cr25_show_ownership(self):
         self.check_decision('Two projects', 'owner', 'distinct links and IDs')
@@ -260,9 +322,14 @@ class StaticViews(unittest.TestCase):
     def test_cr14_and_cr16_composition_reconciles_or_withholds(self):
         good = report.composition(10000, [("Read", 6000), ("Build", 3000), ("Verify", 1000)], "tokens")
         self.assertIn('class="composition-stack" aria-hidden="true"', good)
+        self.assertRegex(good, r"Total: 10,?000 tokens")
         self.assertIn("<td>Read</td><td>6,000 tokens</td><td>60%</td>", good)
+        self.assertIn("<td>Build</td><td>3,000 tokens</td><td>30%</td>", good)
+        self.assertIn("<td>Verify</td><td>1,000 tokens</td><td>10%</td>", good)
         bad = report.composition(10000, [("Read", 6000), ("Build", 5000)], "tokens")
         self.assertIn("Discrepancy: +1000 tokens", bad)
+        self.assertIn("<td>Read</td><td>6,000 tokens</td><td>—</td>", bad)
+        self.assertIn("<td>Build</td><td>5,000 tokens</td><td>—</td>", bad)
         self.assertIn("graphic withheld", bad)
         self.assertNotIn("composition-stack", bad)
 
