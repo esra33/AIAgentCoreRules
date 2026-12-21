@@ -1,0 +1,313 @@
+{
+  "schema_version": 1,
+  "authority": "This file is the source of truth for main architecture features, order, and dependencies. a-la-carte-backlog.json is the source of truth for selectable standalone features. Markdown briefs and the HTML report are generated views. Execution tracking will be designed later.",
+  "priority_rule": "Lower rank is earlier. AR-01 starts a local microserver with backlog operations; AR-07 completes its architecture integration. Dependencies take precedence over rank.",
+  "features": [
+    {
+      "id": "AR-01",
+      "rank": 1,
+      "horizon": "Now",
+      "kind": "foundation",
+      "title": "Plugin host and backlog microserver shell",
+      "slug": "plugin-host-backlog-shell",
+      "depends_on": [],
+      "problem": "The rework needs a local place to iterate from the beginning, plus a shared boundary for registering capabilities and exposing selected operations.",
+      "build": [
+        "Define a small versioned capability descriptor for identity, operations, dependencies, permissions, and optional adapters.",
+        "Start the local microserver with project-scoped backlog list, detail, create, edit, and reprioritize operations plus a basic HTML view; read the main and à la carte JSON backlogs distinctly.",
+        "Register one simple operation through the plugin host and report invalid or unsupported registrations clearly."
+      ],
+      "acceptance": [
+        "The local microserver starts and shows both backlogs with their priorities and dependencies.",
+        "An engineer can add, edit, and reorder an item through the microserver without editing generated Markdown or HTML.",
+        "A standalone capability registers and exposes one operation without modifying the host dispatch code.",
+        "The host rejects duplicate identifiers, missing dependencies, and invalid contracts with actionable errors.",
+        "The runtime language is chosen and recorded before dependent host-language work begins."
+      ],
+      "sources": [
+        "ArchitectureRework/Strategy.md",
+        "ArchitectureRework/backlog.json",
+        "ArchitectureRework/a-la-carte-backlog.json",
+        "Backlog/0039_add-a-standardized-backlog-mechanism.md",
+        "Tools/setup/validate_capabilities.py:74"
+      ],
+      "deliverables": [
+        {
+          "artifact": "Capability and backlog contracts",
+          "format": "JSON Schema (.schema.json)",
+          "purpose": "Define plugin registration and backlog data."
+        },
+        {
+          "artifact": "Local backlog view",
+          "format": "HTML/CSS/JavaScript (.html/.css/.js)",
+          "purpose": "List, inspect, create, edit, and reorder both backlogs."
+        },
+        {
+          "artifact": "Microserver and plugin host",
+          "format": "runtime source files; extension follows language decision",
+          "purpose": "Serve the first vertical slice."
+        },
+        {
+          "artifact": "Runtime language decision",
+          "format": "Markdown (.md)",
+          "purpose": "Record the chosen language and the HTTP/MCP integration evidence."
+        }
+      ],
+      "implementation_language": {
+        "status": "open",
+        "decision_rule": "Choose C#, Java, or C++ after a small local HTTP and MCP integration spike; favor code reviewability and iteration cost.",
+        "candidates": [
+          "C#",
+          "Java",
+          "C++"
+        ]
+      }
+    },
+    {
+      "id": "AR-02",
+      "rank": 2,
+      "horizon": "Now",
+      "kind": "foundation",
+      "title": "Minimal bootstrap and scoped instruction packs",
+      "slug": "scoped-instructions",
+      "depends_on": [],
+      "problem": "Always-loaded rules mix portable principles with language, host, and project guidance, increasing context size and coupling.",
+      "build": [
+        "Define the minimal agent bootstrap and pack metadata for core, language, workflow, capability, and project scopes.",
+        "Transfer the selected architectural, coding, resource, and evidence principles using TransferInstructions.md; keep source attribution."
+      ],
+      "acceptance": [
+        "An agent starts with only the bootstrap and can identify how to request further context.",
+        "Core principles are available without loading C#, Unity, Claude, or project-specific detail unless selected."
+      ],
+      "sources": [
+        "ArchitectureRework/SalvageAssessment.md",
+        "Rules/ArchitecturalPrinciples.md:10",
+        "Rules/CodingStandards.md:10",
+        "Rules/ResourceManagementRules.md:9"
+      ],
+      "deliverables": [
+        {
+          "artifact": "Minimal agent bootstrap",
+          "format": "Markdown (.md)",
+          "purpose": "Give project identity, safety baseline, and context-service instructions."
+        },
+        {
+          "artifact": "Scoped instruction packs",
+          "format": "Markdown (.md)",
+          "purpose": "Carry selected core, C#, workflow, and project guidance."
+        },
+        {
+          "artifact": "Pack metadata",
+          "format": "JSON (.json)",
+          "purpose": "Record scope, version, and source attribution."
+        }
+      ],
+      "implementation_language": {
+        "status": "not_applicable",
+        "decision_rule": "This item is documentation and data; no runtime implementation language is required."
+      }
+    },
+    {
+      "id": "AR-03",
+      "rank": 3,
+      "horizon": "Now",
+      "kind": "foundation",
+      "title": "Route manifest and context compiler",
+      "slug": "context-compiler",
+      "depends_on": [
+        "AR-02"
+      ],
+      "problem": "Routing is embedded in Markdown, and agents must manually determine which additional instructions and sources apply as work changes.",
+      "build": [
+        "Define one versioned route manifest and compile a compact initial context packet with provenance and reasons for selection.",
+        "Provide on-demand context resolution and compare selections with current agent loads in shadow mode."
+      ],
+      "acceptance": [
+        "A task receives the applicable mandatory material without relying solely on its self-description.",
+        "A later request returns additional scoped context with source versions and no second independently edited route table."
+      ],
+      "sources": [
+        "ArchitectureRework/Strategy.md",
+        "Rules/MetaRouter.md:132",
+        "Backlog/0036_context-composer-step.md"
+      ],
+      "deliverables": [
+        {
+          "artifact": "Route manifest",
+          "format": "JSON (.json)",
+          "purpose": "Hold the single routing definition."
+        },
+        {
+          "artifact": "Context packet contract",
+          "format": "JSON Schema (.schema.json)",
+          "purpose": "Define selected sources, versions, and reasons."
+        },
+        {
+          "artifact": "Context compiler and resolver",
+          "format": "host-language source files; extension follows AR-01",
+          "purpose": "Compile initial and on-demand context."
+        },
+        {
+          "artifact": "Shadow comparison report",
+          "format": "JSON and Markdown (.json/.md)",
+          "purpose": "Compare compiler choices with actual loads."
+        }
+      ],
+      "implementation_language": {
+        "status": "inherit_host",
+        "decision_rule": "Use the AR-01 host language unless a measured constraint justifies a separate process.",
+        "from": "AR-01"
+      }
+    },
+    {
+      "id": "AR-05",
+      "rank": 4,
+      "horizon": "Next",
+      "kind": "foundation",
+      "title": "Agent templates, workflow coordinator, and runner",
+      "slug": "agent-workflows",
+      "depends_on": [
+        "AR-01",
+        "AR-03"
+      ],
+      "problem": "Agent roles, handoffs, gates, and launches are described in prompts or host-specific commands rather than reusable, inspectable runs.",
+      "build": [
+        "Define versioned role and workflow templates, a task router, context assembler, and deterministic coordinator with bounded concurrency and retries.",
+        "Start with a simulated runner, then implement one host adapter that reports unsupported options explicitly."
+      ],
+      "acceptance": [
+        "A simulated run dispatches tasks, pauses at an approval gate, handles a failure, and records outcomes.",
+        "A live adapter launches and monitors a prepared task without taking ownership of routing or run state."
+      ],
+      "sources": [
+        "ArchitectureRework/Strategy.md",
+        "Backlog/0050_implement-a-way-to-design-agent-execution-architec.md",
+        "Tools/session-lifecycle/resume_launch.py:138"
+      ],
+      "deliverables": [
+        {
+          "artifact": "Role and workflow templates",
+          "format": "JSON (.json)",
+          "purpose": "Define roles, actions, gates, splits, joins, and limits."
+        },
+        {
+          "artifact": "Coordinator and runner adapter",
+          "format": "host-language source files; extension follows AR-01",
+          "purpose": "Dispatch and monitor prepared tasks."
+        },
+        {
+          "artifact": "Run trace contract",
+          "format": "JSON Schema (.schema.json)",
+          "purpose": "Make decisions and outcomes inspectable."
+        }
+      ],
+      "implementation_language": {
+        "status": "inherit_host",
+        "decision_rule": "Use the AR-01 host language unless the agent host requires a separate adapter process.",
+        "from": "AR-01"
+      }
+    },
+    {
+      "id": "AR-06",
+      "rank": 5,
+      "horizon": "Next",
+      "kind": "capability",
+      "title": "Per-run agent blackboard",
+      "slug": "agent-blackboard",
+      "depends_on": [
+        "AR-05"
+      ],
+      "problem": "Collaborating agents need durable, attributable findings and blockers across their separate tasks.",
+      "build": [
+        "Select create, post, filtered read, and close operations from the existing blackboard behavior.",
+        "Expose scoped MCP tools and resources for a run, with the server owning persistence and access boundaries."
+      ],
+      "acceptance": [
+        "An overseer and three executors can exchange findings through one run's board.",
+        "A second run has an isolated board, and completed entries remain inspectable."
+      ],
+      "sources": [
+        "ArchitectureRework/Strategy.md",
+        "Tools/blackboard/blackboard.py:82",
+        "Backlog/0042_cross-session-blackboard-for-parallel-work-chunks.md"
+      ],
+      "deliverables": [
+        {
+          "artifact": "Blackboard operation contract",
+          "format": "JSON Schema (.schema.json)",
+          "purpose": "Define scoped create, post, read, and close operations."
+        },
+        {
+          "artifact": "Per-run event log",
+          "format": "JSON Lines (.jsonl)",
+          "purpose": "Persist attributable findings and status."
+        },
+        {
+          "artifact": "Blackboard service and MCP adapter",
+          "format": "host-language source files; extension follows AR-01",
+          "purpose": "Expose the selected operations to agents."
+        }
+      ],
+      "implementation_language": {
+        "status": "inherit_host",
+        "decision_rule": "Use the AR-01 host language; re-evaluate persistence if concurrency evidence requires it.",
+        "from": "AR-01"
+      }
+    },
+    {
+      "id": "AR-07",
+      "rank": 6,
+      "horizon": "Next",
+      "kind": "integration",
+      "title": "Local microserver with built-in backlog",
+      "slug": "local-microserver",
+      "depends_on": [
+        "AR-01",
+        "AR-03",
+        "AR-05",
+        "AR-06"
+      ],
+      "problem": "The local microserver begins with backlog operations in AR-01; the remaining architecture pieces need to work together in that server so future capabilities can be added and exercised.",
+      "build": [
+        "Integrate the plugin host, context compiler, workflow coordinator, runner adapter, and per-run blackboard behind application services and selected MCP/web entry points.",
+        "Keep the existing backlog service as the server’s planning surface while adding task launch, context requests, run inspection, and blackboard views needed for the sample interaction.",
+        "Keep execution status tracking separate until its design is chosen after the backlog is ready."
+      ],
+      "acceptance": [
+        "The local microserver continues to show and edit the main and à la carte backlogs, including priority and dependencies.",
+        "A sample task requests context, runs through the coordinator, and records a result and blackboard entry visible through the server.",
+        "A new capability can be registered and tried without rebuilding the server architecture.",
+        "Backlog operations were present from AR-01 and remain usable after integration."
+      ],
+      "sources": [
+        "ArchitectureRework/Strategy.md",
+        "ArchitectureRework/backlog.json",
+        "Backlog/0039_add-a-standardized-backlog-mechanism.md",
+        "Tools/dashboard/dashboard_server.py:221"
+      ],
+      "deliverables": [
+        {
+          "artifact": "Integrated local microserver",
+          "format": "host-language source files; extension follows AR-01",
+          "purpose": "Combine plugin, context, workflow, runner, and blackboard services."
+        },
+        {
+          "artifact": "Local workbench view",
+          "format": "HTML/CSS/JavaScript (.html/.css/.js)",
+          "purpose": "Show backlogs, context requests, runs, and blackboard results."
+        },
+        {
+          "artifact": "Selected web and MCP contracts",
+          "format": "JSON Schema (.schema.json)",
+          "purpose": "Describe the operations exposed by the integrated server."
+        }
+      ],
+      "implementation_language": {
+        "status": "inherit_host",
+        "decision_rule": "Keep the AR-01 host language for the integrated server.",
+        "from": "AR-01"
+      }
+    }
+  ]
+}

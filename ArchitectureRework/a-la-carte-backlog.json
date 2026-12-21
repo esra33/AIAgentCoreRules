@@ -1,0 +1,387 @@
+{
+  "schema_version": 1,
+  "authority": "This file is the source of truth for selectable standalone features, their relative order, and dependencies. These capabilities are not required for the main microserver milestone.",
+  "priority_rule": "Lower rank is the preferred selection order when a capability is chosen. This is not a commitment to implement every item. Dependencies may refer to the main backlog.",
+  "features": [
+    {
+      "id": "AR-04",
+      "rank": 1,
+      "horizon": "Now",
+      "kind": "capability",
+      "title": "Standalone Feature Review",
+      "slug": "feature-review",
+      "depends_on": [
+        "AR-01",
+        "AR-03"
+      ],
+      "problem": "Feature Review is a bounded standalone capability that can validate the architecture after the local microserver foundation is working.",
+      "build": [
+        "Select document/source reads and review thread operations from OperationInventory.md.",
+        "Expose selected operations through a thin MCP adapter and add a human review view only where needed; choose the implementation language after reviewing those operations."
+      ],
+      "acceptance": [
+        "A reviewer and an agent can reach the selected review operation through their respective adapters.",
+        "Review state and decisions are owned by the capability."
+      ],
+      "sources": [
+        "ArchitectureRework/Strategy.md",
+        "Tools/doc-review/sidecar_store.py:30",
+        "Tools/doc-review/review_server.py:1263"
+      ],
+      "deliverables": [
+        {
+          "artifact": "Review operation contracts",
+          "format": "JSON Schema (.schema.json)",
+          "purpose": "Define selected read and decision operations."
+        },
+        {
+          "artifact": "Review state",
+          "format": "JSON (.json)",
+          "purpose": "Store threads, replies, and decisions."
+        },
+        {
+          "artifact": "Review adapter and service",
+          "format": "runtime source files; extension follows language decision",
+          "purpose": "Serve agent and human review operations."
+        },
+        {
+          "artifact": "Optional review view",
+          "format": "HTML/CSS/JavaScript (.html/.css/.js)",
+          "purpose": "Present sources and decisions to an engineer."
+        }
+      ],
+      "implementation_language": {
+        "status": "open",
+        "decision_rule": "Choose per standalone capability; consider C#, Java, or C++ and interoperability with the host.",
+        "candidates": [
+          "C#",
+          "Java",
+          "C++"
+        ]
+      }
+    },
+    {
+      "id": "AR-08",
+      "rank": 2,
+      "horizon": "Next",
+      "kind": "capability",
+      "title": "Feature lifecycle and state",
+      "slug": "feature-state",
+      "depends_on": [
+        "AR-01",
+        "AR-05"
+      ],
+      "problem": "Some workflows need durable task state, reports, and transitions, but current feature-state rules are tied to a particular workflow version.",
+      "build": [
+        "Choose state operations à la carte and define a capability-owned schema, transitions, evidence requirements, and revision checks.",
+        "Allow project or workflow rules to add applicable gates without placing approval authority in the context compiler."
+      ],
+      "acceptance": [
+        "A selected workflow can create, read, and transition feature state under its declared rules.",
+        "Conflicting writes are rejected and an approval is recorded only after the owning service validates it."
+      ],
+      "sources": [
+        "ArchitectureRework/SalvageAssessment.md",
+        "Tools/feature-state/feature_state.py:169",
+        "Tools/feature-state/feature_state.py:335"
+      ],
+      "deliverables": [
+        {
+          "artifact": "Feature state contract",
+          "format": "JSON Schema (.schema.json)",
+          "purpose": "Define state, revisions, transitions, and evidence references."
+        },
+        {
+          "artifact": "Feature state service",
+          "format": "runtime source files; extension follows language decision",
+          "purpose": "Own reads, writes, and transition validation."
+        },
+        {
+          "artifact": "Optional progress view",
+          "format": "Markdown (.md) or HTML (.html); select when used",
+          "purpose": "Show state only if the selected workflow needs it."
+        }
+      ],
+      "implementation_language": {
+        "status": "open",
+        "decision_rule": "Choose per capability; favor the host language when the feature runs in the same process."
+      }
+    },
+    {
+      "id": "AR-09",
+      "rank": 3,
+      "horizon": "Next",
+      "kind": "capability",
+      "title": "Document drift detection",
+      "slug": "document-drift",
+      "depends_on": [
+        "AR-01"
+      ],
+      "problem": "Review and publishing workflows may need to detect when a document no longer matches its source.",
+      "build": [
+        "Select drift check and resolution operations for project documents.",
+        "Pass drift evidence into the relevant workflow; keep any human decision with the owning capability."
+      ],
+      "acceptance": [
+        "A changed source produces an attributable drift finding.",
+        "A resolution action records the selected decision without treating context selection as approval."
+      ],
+      "sources": [
+        "Tools/doc-drift/check_drift.py:109",
+        "Tools/doc-review/project_server.py:325",
+        "ArchitectureRework/SalvageAssessment.md"
+      ],
+      "deliverables": [
+        {
+          "artifact": "Drift finding contract",
+          "format": "JSON Schema (.schema.json)",
+          "purpose": "Define source versions and differences."
+        },
+        {
+          "artifact": "Drift checker and resolution service",
+          "format": "runtime source files; extension follows language decision",
+          "purpose": "Detect drift and record selected resolution."
+        }
+      ],
+      "implementation_language": {
+        "status": "open",
+        "decision_rule": "Choose per capability and document-source integration."
+      }
+    },
+    {
+      "id": "AR-10",
+      "rank": 4,
+      "horizon": "Later",
+      "kind": "capability",
+      "title": "Document publication",
+      "slug": "document-publication",
+      "depends_on": [
+        "AR-01"
+      ],
+      "problem": "Publishing is an external effect with a distinct request, decision, and recovery boundary.",
+      "build": [
+        "Define explicit publish requests, validation, and a resumable result journal for selected destinations.",
+        "Require the selected workflow's approval before publishing and expose status for inspection."
+      ],
+      "acceptance": [
+        "A publish request is checked before any external write.",
+        "A failed or interrupted publication can be inspected and resumed without assuming completion."
+      ],
+      "sources": [
+        "Tools/publish/publish.py:44",
+        "Tools/publish/publish.py:153",
+        "ArchitectureRework/SalvageAssessment.md"
+      ],
+      "deliverables": [
+        {
+          "artifact": "Publish request and journal contracts",
+          "format": "JSON Schema (.schema.json)",
+          "purpose": "Define validated requests and resumable outcomes."
+        },
+        {
+          "artifact": "Publication journal",
+          "format": "JSON Lines (.jsonl) or SQLite (.db); decide in this item",
+          "purpose": "Record external steps for inspection and recovery."
+        },
+        {
+          "artifact": "Publisher service",
+          "format": "runtime source files; extension follows language decision",
+          "purpose": "Perform selected destination writes after approval."
+        }
+      ],
+      "implementation_language": {
+        "status": "open",
+        "decision_rule": "Choose per destination and recovery requirements; storage format is settled during this feature."
+      }
+    },
+    {
+      "id": "AR-11",
+      "rank": 5,
+      "horizon": "Later",
+      "kind": "capability",
+      "title": "Code context graph",
+      "slug": "code-context-graph",
+      "depends_on": [
+        "AR-01"
+      ],
+      "problem": "Coding agents may need targeted code structure without opening large files.",
+      "build": [
+        "Select read-only search, type detail, and relationship queries from the current graph behavior.",
+        "Provide a separately invoked refresh operation if the chosen workflow needs current index data."
+      ],
+      "acceptance": [
+        "A query returns targeted, attributable code structure with a clear stale-index signal.",
+        "The context compiler can request a selected query without embedding graph storage details."
+      ],
+      "sources": [
+        "Tools/code-graph/graph_db.py:87",
+        "Tools/code-graph/graph_server.py:44",
+        "ArchitectureRework/OperationInventory.md"
+      ],
+      "deliverables": [
+        {
+          "artifact": "Code graph index",
+          "format": "SQLite (.db)",
+          "purpose": "Store searchable structure."
+        },
+        {
+          "artifact": "Query contract",
+          "format": "JSON Schema (.schema.json)",
+          "purpose": "Define search, type detail, and relationships."
+        },
+        {
+          "artifact": "Indexer and query service",
+          "format": "runtime source files; extension follows language decision",
+          "purpose": "Build and read the graph."
+        }
+      ],
+      "implementation_language": {
+        "status": "open",
+        "decision_rule": "Choose per indexing ecosystem and selected project languages."
+      }
+    },
+    {
+      "id": "AR-12",
+      "rank": 6,
+      "horizon": "Later",
+      "kind": "capability",
+      "title": "Semantic code search",
+      "slug": "semantic-search",
+      "depends_on": [
+        "AR-03"
+      ],
+      "problem": "Exact routing and graph queries may miss concept-level searches in code and documentation.",
+      "build": [
+        "Add an optional index and query provider with replaceable backend configuration.",
+        "Return ranked results with source references and make unavailability explicit."
+      ],
+      "acceptance": [
+        "A concept query returns source-linked results when the provider is available.",
+        "Context compilation still works when the provider is absent."
+      ],
+      "sources": [
+        "Tools/semantic-search/index_build.py:30",
+        "Tools/semantic-search/_lookup_engine.py:72",
+        "ArchitectureRework/OperationInventory.md"
+      ],
+      "deliverables": [
+        {
+          "artifact": "Search result contract",
+          "format": "JSON Schema (.schema.json)",
+          "purpose": "Return ranked results with source references."
+        },
+        {
+          "artifact": "Search index",
+          "format": "provider-specific index files; decide in this item",
+          "purpose": "Store embeddings or other retrieval data."
+        },
+        {
+          "artifact": "Index and query provider",
+          "format": "runtime source files; extension follows language decision",
+          "purpose": "Provide optional concept retrieval."
+        }
+      ],
+      "implementation_language": {
+        "status": "open",
+        "decision_rule": "Choose provider and language together; document the index format before implementation."
+      }
+    },
+    {
+      "id": "AR-13",
+      "rank": 7,
+      "horizon": "Later",
+      "kind": "capability",
+      "title": "Mermaid diagram editing",
+      "slug": "mermaid-editing",
+      "depends_on": [
+        "AR-01"
+      ],
+      "problem": "Diagram workflows may need structured edits and conflict-aware saves rather than raw text replacement.",
+      "build": [
+        "Select diagram parse, edit, and save operations behind a capability boundary.",
+        "Add a browser editor only if the chosen workflow needs human visual editing."
+      ],
+      "acceptance": [
+        "A structured change updates a diagram and preserves an inspectable source file.",
+        "A stale save is rejected with a conflict that can be resolved by rereading."
+      ],
+      "sources": [
+        "Tools/mermaid-graph/diagram.py:29",
+        "Tools/mermaid-graph/server.py:151",
+        "ArchitectureRework/OperationInventory.md"
+      ],
+      "deliverables": [
+        {
+          "artifact": "Diagram source",
+          "format": "Mermaid (.mmd)",
+          "purpose": "Keep editable diagrams as text."
+        },
+        {
+          "artifact": "Diagram operation contract",
+          "format": "JSON Schema (.schema.json)",
+          "purpose": "Define parse, edit, save, and conflict responses."
+        },
+        {
+          "artifact": "Diagram service",
+          "format": "runtime source files; extension follows language decision",
+          "purpose": "Apply structured edits."
+        },
+        {
+          "artifact": "Optional visual editor",
+          "format": "HTML/CSS/JavaScript (.html/.css/.js)",
+          "purpose": "Support human editing if selected."
+        }
+      ],
+      "implementation_language": {
+        "status": "open",
+        "decision_rule": "Choose per capability; a browser editor does not determine the service language."
+      }
+    },
+    {
+      "id": "AR-14",
+      "rank": 8,
+      "horizon": "Later",
+      "kind": "capability",
+      "title": "Session and retrospective analysis",
+      "slug": "session-analysis",
+      "depends_on": [
+        "AR-05"
+      ],
+      "problem": "The new run architecture needs useful observation, while current session analysis depends on host-specific transcript formats.",
+      "build": [
+        "Select run history, usage, and retrospective measures supported by the chosen runner adapters.",
+        "Report unsupported host measures rather than inventing equivalent telemetry."
+      ],
+      "acceptance": [
+        "A completed run has an inspectable summary linked to its template and outputs.",
+        "Unavailable metrics are labeled unavailable and do not block the run."
+      ],
+      "sources": [
+        "Tools/session-analysis/session_meta_report.py:933",
+        "Tools/session-support/session_monitor.py:2234",
+        "ArchitectureRework/OperationInventory.md"
+      ],
+      "deliverables": [
+        {
+          "artifact": "Run summary contract",
+          "format": "JSON Schema (.schema.json)",
+          "purpose": "Define supported metrics and missing-data markers."
+        },
+        {
+          "artifact": "Retrospective report",
+          "format": "Markdown (.md) or HTML (.html); select when used",
+          "purpose": "Present selected run findings."
+        },
+        {
+          "artifact": "Analysis service",
+          "format": "runtime source files; extension follows language decision",
+          "purpose": "Read supported host and run data."
+        }
+      ],
+      "implementation_language": {
+        "status": "open",
+        "decision_rule": "Choose after runner telemetry and host formats are known."
+      }
+    }
+  ]
+}

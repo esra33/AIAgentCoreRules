@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1500" height="1250" viewBox="0 0 1500 1250">
+<defs><marker id="arrow" markerWidth="9" markerHeight="9" refX="7" refY="4.5" orient="auto"><path d="M1 1 L8 4.5 L1 8" fill="none" stroke="#475569" stroke-width="1.8"/></marker></defs>
+<rect width="1500" height="1250" fill="#f8fafc"/>
+<text x="750" y="55.9" text-anchor="middle" font-family="Arial, sans-serif" font-size="29" font-weight="bold" fill="#0f172a">How a routed task spawns one agent</text>
+<text x="750" y="84.8" text-anchor="middle" font-family="Arial, sans-serif" font-size="17" font-weight="normal" fill="#475569">The application prepares the task; the host adapter launches it</text>
+<rect x="510" y="119" width="480" height="73" rx="15" fill="#e2e8f0" stroke="#cbd5e1" stroke-width="2"/>
+<text x="750" y="154.1" text-anchor="middle" font-family="Arial, sans-serif" font-size="21" font-weight="bold" fill="#0f172a">Engineer request</text>
+<text x="750" y="179.1" text-anchor="middle" font-family="Arial, sans-serif" font-size="15" font-weight="normal" fill="#475569">Example: audit feature-review state handling</text>
+<rect x="510" y="249" width="480" height="111" rx="15" fill="#dcfce7" stroke="#86efac" stroke-width="2"/>
+<text x="750" y="285.1" text-anchor="middle" font-family="Arial, sans-serif" font-size="21" font-weight="bold" fill="#14532d">1  Task router</text>
+<text x="750" y="317.1" text-anchor="middle" font-family="Arial, sans-serif" font-size="15" font-weight="normal" fill="#334155">Classify request and select a route</text>
+<text x="750" y="344.1" text-anchor="middle" font-family="Arial, sans-serif" font-size="15" font-weight="normal" fill="#334155">Choose workflow template or direct task</text>
+<rect x="510" y="414" width="480" height="112" rx="15" fill="#dcfce7" stroke="#86efac" stroke-width="2"/>
+<text x="750" y="450.1" text-anchor="middle" font-family="Arial, sans-serif" font-size="21" font-weight="bold" fill="#14532d">2  Workflow coordinator</text>
+<text x="750" y="482.1" text-anchor="middle" font-family="Arial, sans-serif" font-size="15" font-weight="normal" fill="#334155">Create run; choose next task + role template</text>
+<text x="750" y="509.1" text-anchor="middle" font-family="Arial, sans-serif" font-size="15" font-weight="normal" fill="#334155">Set concurrency and retry limits</text>
+<rect x="510" y="580" width="480" height="139" rx="15" fill="#dcfce7" stroke="#86efac" stroke-width="2"/>
+<text x="750" y="616.1" text-anchor="middle" font-family="Arial, sans-serif" font-size="21" font-weight="bold" fill="#14532d">3  Context assembler</text>
+<text x="750" y="648.1" text-anchor="middle" font-family="Arial, sans-serif" font-size="15" font-weight="normal" fill="#334155">Resolve role instructions and task goal</text>
+<text x="750" y="675.1" text-anchor="middle" font-family="Arial, sans-serif" font-size="15" font-weight="normal" fill="#334155">Select relevant rules, artifacts, board refs</text>
+<text x="750" y="702.1" text-anchor="middle" font-family="Arial, sans-serif" font-size="15" font-weight="normal" fill="#334155">Return a bounded AgentTaskSpec</text>
+<rect x="510" y="775" width="480" height="110" rx="15" fill="#dcfce7" stroke="#86efac" stroke-width="2"/>
+<text x="750" y="811.1" text-anchor="middle" font-family="Arial, sans-serif" font-size="21" font-weight="bold" fill="#14532d">4  Coordinator dispatch gate</text>
+<text x="750" y="843.1" text-anchor="middle" font-family="Arial, sans-serif" font-size="15" font-weight="normal" fill="#334155">Check approvals, policy and dependencies</text>
+<text x="750" y="870.1" text-anchor="middle" font-family="Arial, sans-serif" font-size="15" font-weight="normal" fill="#334155">Persist the planned dispatch</text>
+<rect x="510" y="941" width="480" height="105" rx="15" fill="#dbeafe" stroke="#93c5fd" stroke-width="2"/>
+<text x="750" y="977.1" text-anchor="middle" font-family="Arial, sans-serif" font-size="21" font-weight="bold" fill="#1e3a8a">5  Agent Runner Adapter</text>
+<text x="750" y="1009.1" text-anchor="middle" font-family="Arial, sans-serif" font-size="15" font-weight="normal" fill="#334155">Map supported host options</text>
+<text x="750" y="1036.1" text-anchor="middle" font-family="Arial, sans-serif" font-size="15" font-weight="normal" fill="#334155">Launch and monitor the agent</text>
+<rect x="510" y="1102" width="480" height="78" rx="15" fill="#e2e8f0" stroke="#cbd5e1" stroke-width="2"/>
+<text x="750" y="1139.1" text-anchor="middle" font-family="Arial, sans-serif" font-size="21" font-weight="bold" fill="#0f172a">Child AI agent</text>
+<text x="750" y="1164.1" text-anchor="middle" font-family="Arial, sans-serif" font-size="15" font-weight="normal" fill="#475569">Host applies its baseline configuration</text>
+<path d="M750 192 L750 243" fill="none" stroke="#475569" stroke-width="2.3" marker-end="url(#arrow)"/>
+<path d="M750 360 L750 408" fill="none" stroke="#475569" stroke-width="2.3" marker-end="url(#arrow)"/>
+<path d="M750 526 L750 574" fill="none" stroke="#475569" stroke-width="2.3" marker-end="url(#arrow)"/>
+<path d="M750 719 L750 769" fill="none" stroke="#475569" stroke-width="2.3" marker-end="url(#arrow)"/>
+<path d="M750 885 L750 935" fill="none" stroke="#475569" stroke-width="2.3" marker-end="url(#arrow)"/>
+<path d="M750 1046 L750 1096" fill="none" stroke="#475569" stroke-width="2.3" marker-end="url(#arrow)"/>
+<rect x="52" y="252" width="310" height="107" rx="15" fill="#fef3c7" stroke="#fcd34d" stroke-width="2"/>
+<text x="207" y="289.5" text-anchor="middle" font-family="Arial, sans-serif" font-size="19" font-weight="bold" fill="#78350f">Template registry</text>
+<text x="207" y="318.1" text-anchor="middle" font-family="Arial, sans-serif" font-size="15" font-weight="normal" fill="#475569">Workflow + role templates</text>
+<text x="207" y="343.8" text-anchor="middle" font-family="Arial, sans-serif" font-size="14" font-weight="normal" fill="#475569">Versioned and reviewable</text>
+<path d="M362 303 L504 303" fill="none" stroke="#475569" stroke-width="2.3" marker-end="url(#arrow)"/>
+<rect x="52" y="586" width="310" height="128" rx="15" fill="#fef3c7" stroke="#fcd34d" stroke-width="2"/>
+<text x="207" y="624.5" text-anchor="middle" font-family="Arial, sans-serif" font-size="19" font-weight="bold" fill="#78350f">Role template</text>
+<text x="207" y="653.1" text-anchor="middle" font-family="Arial, sans-serif" font-size="15" font-weight="normal" fill="#475569">Instructions, tools, output</text>
+<text x="207" y="683.1" text-anchor="middle" font-family="Arial, sans-serif" font-size="15" font-weight="normal" fill="#475569">Model preference + limits</text>
+<path d="M362 650 L504 650" fill="none" stroke="#475569" stroke-width="2.3" marker-end="url(#arrow)"/>
+<rect x="1138" y="586" width="310" height="128" rx="15" fill="#fef3c7" stroke="#fcd34d" stroke-width="2"/>
+<text x="1293" y="624.5" text-anchor="middle" font-family="Arial, sans-serif" font-size="19" font-weight="bold" fill="#78350f">Project context</text>
+<text x="1293" y="653.1" text-anchor="middle" font-family="Arial, sans-serif" font-size="15" font-weight="normal" fill="#475569">Rules, artifacts, run state</text>
+<text x="1293" y="683.1" text-anchor="middle" font-family="Arial, sans-serif" font-size="15" font-weight="normal" fill="#475569">MCP resources if useful</text>
+<path d="M1138 650 L996 650" fill="none" stroke="#475569" stroke-width="2.3" marker-end="url(#arrow)"/>
+<rect x="1138" y="955" width="310" height="93" rx="15" fill="#f1f5f9" stroke="#cbd5e1" stroke-width="2"/>
+<text x="1293" y="994.5" text-anchor="middle" font-family="Arial, sans-serif" font-size="19" font-weight="bold" fill="#0f172a">Host configuration</text>
+<text x="1293" y="1023.8" text-anchor="middle" font-family="Arial, sans-serif" font-size="14" font-weight="normal" fill="#475569">Baseline instructions + policy</text>
+<path d="M1138 1000 L996 1000" fill="none" stroke="#475569" stroke-width="2.3" marker-end="url(#arrow)" stroke-dasharray="7 6"/>
+<text x="750" y="1227.4" text-anchor="middle" font-family="Arial, sans-serif" font-size="16" font-weight="normal" fill="#475569">Runner returns a handle and completion status to the coordinator; results enter run state.</text>
+</svg>

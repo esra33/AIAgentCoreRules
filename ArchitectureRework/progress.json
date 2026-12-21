@@ -1,0 +1,77 @@
+{
+  "schema_version": 1,
+  "revision": 5,
+  "events": [
+    {
+      "kind": "decision",
+      "item_id": "architecture",
+      "actor": "Engineer",
+      "evidence": [
+        "ArchitectureRework/Strategy.md"
+      ],
+      "question": "What is the target architecture?",
+      "outcome": "Plugin host, scoped context compiler, workflow coordinator, agent runner, blackboard, and local microserver",
+      "rationale": "This is the agreed incremental architecture strategy.",
+      "supersedes": null,
+      "event_id": "T-0001",
+      "at": "2026-12-21T08:15:47+00:00"
+    },
+    {
+      "kind": "decision",
+      "item_id": "architecture",
+      "actor": "Engineer",
+      "evidence": [
+        "ArchitectureRework/backlog.json",
+        "ArchitectureRework/a-la-carte-backlog.json"
+      ],
+      "question": "How are features partitioned?",
+      "outcome": "AR-01, AR-02, AR-03, AR-05, AR-06, and AR-07 are main; AR-04 and AR-08 through AR-14 are a la carte",
+      "rationale": "The main path ends with a usable local microserver; standalone capabilities can be selected later.",
+      "supersedes": null,
+      "event_id": "T-0002",
+      "at": "2026-12-21T08:15:47+00:00"
+    },
+    {
+      "kind": "decision",
+      "item_id": "AR-01",
+      "actor": "Engineer",
+      "evidence": [
+        "ArchitectureRework/backlog.json"
+      ],
+      "question": "When must the backlog mechanic exist?",
+      "outcome": "In the first local microserver slice",
+      "rationale": "The server needs a backlog surface from the start to support iteration.",
+      "supersedes": null,
+      "event_id": "T-0003",
+      "at": "2026-12-21T08:15:48+00:00"
+    },
+    {
+      "kind": "decision",
+      "item_id": "architecture",
+      "actor": "Engineer",
+      "evidence": [
+        "ArchitectureRework/SalvageAssessment.md"
+      ],
+      "question": "What is the backward compatibility policy?",
+      "outcome": "No general compatibility requirement; migrate individual data, workflows, or callers when needed",
+      "rationale": "The engineer chose custom migration over carrying old interfaces by default.",
+      "supersedes": null,
+      "event_id": "T-0004",
+      "at": "2026-12-21T08:15:48+00:00"
+    },
+    {
+      "kind": "decision",
+      "item_id": "AR-01",
+      "actor": "Engineer",
+      "evidence": [
+        "ArchitectureRework/backlog.json"
+      ],
+      "question": "How will the runtime language be chosen?",
+      "outcome": "Record deliverables now; select AR-01 runtime language after a small HTTP and MCP integration spike",
+      "rationale": "Reviewability and iteration cost matter; C#, Java, and C++ remain candidates.",
+      "supersedes": null,
+      "event_id": "T-0005",
+      "at": "2026-12-21T08:15:48+00:00"
+    }
+  ]
+}

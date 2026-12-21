@@ -1,0 +1,74 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1650" height="940" viewBox="0 0 1650 940">
+<defs><marker id="arrow" markerWidth="9" markerHeight="9" refX="7" refY="4.5" orient="auto"><path d="M1 1 L8 4.5 L1 8" fill="none" stroke="#475569" stroke-width="1.8"/></marker></defs>
+<rect width="1650" height="940" fill="#f8fafc"/>
+<text x="825" y="56.9" text-anchor="middle" font-family="Arial, sans-serif" font-size="29" font-weight="bold" fill="#0f172a">Three ways to build agent context</text>
+<text x="825" y="88.8" text-anchor="middle" font-family="Arial, sans-serif" font-size="17" font-weight="normal" fill="#475569">Keep the files as source material; avoid two independent routing decisions</text>
+<rect x="35" y="126" width="510" height="725" rx="17" fill="#fff7ed" stroke="#fdba74" stroke-width="2"/>
+<text x="290" y="172.5" text-anchor="middle" font-family="Arial, sans-serif" font-size="19" font-weight="bold" fill="#0f172a">CURRENT: AGENT ROUTES</text>
+<rect x="570" y="126" width="510" height="725" rx="17" fill="#f1f5f9" stroke="#cbd5e1" stroke-width="2"/>
+<text x="825" y="172.5" text-anchor="middle" font-family="Arial, sans-serif" font-size="19" font-weight="bold" fill="#0f172a">ONE-SHOT COMPILER</text>
+<rect x="1105" y="126" width="510" height="725" rx="17" fill="#ecfdf5" stroke="#86efac" stroke-width="2"/>
+<text x="1360" y="172.5" text-anchor="middle" font-family="Arial, sans-serif" font-size="19" font-weight="bold" fill="#0f172a">RECOMMENDED: HYBRID</text>
+<rect x="77" y="210" width="426" height="82" rx="13" fill="#ffffff" stroke="#fdba74" stroke-width="2"/>
+<text x="290" y="246.1" text-anchor="middle" font-family="Arial, sans-serif" font-size="18" font-weight="bold" fill="#172033">Host bootstrap</text>
+<text x="290" y="272.1" text-anchor="middle" font-family="Arial, sans-serif" font-size="15" font-weight="normal" fill="#475569">AGENTS.md / CLAUDE.md</text>
+<rect x="77" y="318" width="426" height="82" rx="13" fill="#ffffff" stroke="#fdba74" stroke-width="2"/>
+<text x="290" y="354.1" text-anchor="middle" font-family="Arial, sans-serif" font-size="18" font-weight="bold" fill="#172033">Always loaded core files</text>
+<text x="290" y="380.1" text-anchor="middle" font-family="Arial, sans-serif" font-size="15" font-weight="normal" fill="#475569">MetaRouter + safety + tags + governance</text>
+<rect x="77" y="426" width="426" height="82" rx="13" fill="#ffffff" stroke="#fdba74" stroke-width="2"/>
+<text x="290" y="462.1" text-anchor="middle" font-family="Arial, sans-serif" font-size="18" font-weight="bold" fill="#172033">Agent interprets router</text>
+<text x="290" y="488.1" text-anchor="middle" font-family="Arial, sans-serif" font-size="15" font-weight="normal" fill="#475569">Classifies request; selects more files</text>
+<rect x="77" y="534" width="426" height="82" rx="13" fill="#ffffff" stroke="#fdba74" stroke-width="2"/>
+<text x="290" y="570.1" text-anchor="middle" font-family="Arial, sans-serif" font-size="18" font-weight="bold" fill="#172033">Read Markdown on demand</text>
+<text x="290" y="596.1" text-anchor="middle" font-family="Arial, sans-serif" font-size="15" font-weight="normal" fill="#475569">Process, rules, skills, host entries</text>
+<rect x="77" y="642" width="426" height="82" rx="13" fill="#ffffff" stroke="#fdba74" stroke-width="2"/>
+<text x="290" y="678.1" text-anchor="middle" font-family="Arial, sans-serif" font-size="18" font-weight="bold" fill="#172033">Perform task</text>
+<text x="290" y="704.1" text-anchor="middle" font-family="Arial, sans-serif" font-size="15" font-weight="normal" fill="#475569">Agent owns load choices + trace</text>
+<path d="M290 292 L290 312" fill="none" stroke="#475569" stroke-width="2.3" marker-end="url(#arrow)"/>
+<path d="M290 400 L290 420" fill="none" stroke="#475569" stroke-width="2.3" marker-end="url(#arrow)"/>
+<path d="M290 508 L290 528" fill="none" stroke="#475569" stroke-width="2.3" marker-end="url(#arrow)"/>
+<path d="M290 616 L290 636" fill="none" stroke="#475569" stroke-width="2.3" marker-end="url(#arrow)"/>
+<text x="290" y="796.1" text-anchor="middle" font-family="Arial, sans-serif" font-size="15" font-weight="normal" fill="#9a3412">Flexible, but routing depends on compliance</text>
+<text x="290" y="822.1" text-anchor="middle" font-family="Arial, sans-serif" font-size="15" font-weight="normal" fill="#9a3412">and files loaded can drift across hosts.</text>
+<rect x="612" y="210" width="426" height="82" rx="13" fill="#ffffff" stroke="#cbd5e1" stroke-width="2"/>
+<text x="825" y="257.1" text-anchor="middle" font-family="Arial, sans-serif" font-size="18" font-weight="bold" fill="#172033">Task + role input</text>
+<rect x="612" y="318" width="426" height="82" rx="13" fill="#ffffff" stroke="#cbd5e1" stroke-width="2"/>
+<text x="825" y="354.1" text-anchor="middle" font-family="Arial, sans-serif" font-size="18" font-weight="bold" fill="#172033">Compiler selects initial route</text>
+<text x="825" y="380.1" text-anchor="middle" font-family="Arial, sans-serif" font-size="15" font-weight="normal" fill="#475569">Resolves files before launch</text>
+<rect x="612" y="426" width="426" height="82" rx="13" fill="#ffffff" stroke="#cbd5e1" stroke-width="2"/>
+<text x="825" y="462.1" text-anchor="middle" font-family="Arial, sans-serif" font-size="18" font-weight="bold" fill="#172033">Fixed context bundle</text>
+<text x="825" y="488.1" text-anchor="middle" font-family="Arial, sans-serif" font-size="15" font-weight="normal" fill="#475569">Prompt contains selected material</text>
+<rect x="612" y="534" width="426" height="82" rx="13" fill="#ffffff" stroke="#cbd5e1" stroke-width="2"/>
+<text x="825" y="570.1" text-anchor="middle" font-family="Arial, sans-serif" font-size="18" font-weight="bold" fill="#172033">Agent performs task</text>
+<text x="825" y="596.1" text-anchor="middle" font-family="Arial, sans-serif" font-size="15" font-weight="normal" fill="#475569">No on-demand route resolution</text>
+<rect x="612" y="642" width="426" height="82" rx="13" fill="#ffffff" stroke="#cbd5e1" stroke-width="2"/>
+<text x="825" y="689.1" text-anchor="middle" font-family="Arial, sans-serif" font-size="18" font-weight="bold" fill="#172033">Results + run log</text>
+<path d="M825 292 L825 312" fill="none" stroke="#475569" stroke-width="2.3" marker-end="url(#arrow)"/>
+<path d="M825 400 L825 420" fill="none" stroke="#475569" stroke-width="2.3" marker-end="url(#arrow)"/>
+<path d="M825 508 L825 528" fill="none" stroke="#475569" stroke-width="2.3" marker-end="url(#arrow)"/>
+<path d="M825 616 L825 636" fill="none" stroke="#475569" stroke-width="2.3" marker-end="url(#arrow)"/>
+<text x="825" y="796.1" text-anchor="middle" font-family="Arial, sans-serif" font-size="15" font-weight="normal" fill="#475569">Predictable initial load; can miss context</text>
+<text x="825" y="822.1" text-anchor="middle" font-family="Arial, sans-serif" font-size="15" font-weight="normal" fill="#475569">discovered during the task.</text>
+<rect x="1147" y="210" width="426" height="82" rx="13" fill="#ffffff" stroke="#86efac" stroke-width="2"/>
+<text x="1360" y="246.1" text-anchor="middle" font-family="Arial, sans-serif" font-size="18" font-weight="bold" fill="#172033">Host bootstrap</text>
+<text x="1360" y="272.1" text-anchor="middle" font-family="Arial, sans-serif" font-size="15" font-weight="normal" fill="#475569">Minimal fixed safety + entry instructions</text>
+<rect x="1147" y="318" width="426" height="82" rx="13" fill="#ffffff" stroke="#86efac" stroke-width="2"/>
+<text x="1360" y="354.1" text-anchor="middle" font-family="Arial, sans-serif" font-size="18" font-weight="bold" fill="#172033">One route manifest</text>
+<text x="1360" y="380.1" text-anchor="middle" font-family="Arial, sans-serif" font-size="15" font-weight="normal" fill="#475569">Markdown rules / processes stay source</text>
+<rect x="1147" y="426" width="426" height="82" rx="13" fill="#ffffff" stroke="#86efac" stroke-width="2"/>
+<text x="1360" y="462.1" text-anchor="middle" font-family="Arial, sans-serif" font-size="18" font-weight="bold" fill="#172033">Compiler prepares initial packet</text>
+<text x="1360" y="488.1" text-anchor="middle" font-family="Arial, sans-serif" font-size="15" font-weight="normal" fill="#475569">Task, role, selected refs + versions</text>
+<rect x="1147" y="534" width="426" height="82" rx="13" fill="#ffffff" stroke="#86efac" stroke-width="2"/>
+<text x="1360" y="570.1" text-anchor="middle" font-family="Arial, sans-serif" font-size="18" font-weight="bold" fill="#172033">Agent works + requests more</text>
+<text x="1360" y="596.1" text-anchor="middle" font-family="Arial, sans-serif" font-size="15" font-weight="normal" fill="#475569">Resolver supplies on-demand sources</text>
+<rect x="1147" y="642" width="426" height="82" rx="13" fill="#ffffff" stroke="#86efac" stroke-width="2"/>
+<text x="1360" y="678.1" text-anchor="middle" font-family="Arial, sans-serif" font-size="18" font-weight="bold" fill="#172033">Trace and validate loads</text>
+<text x="1360" y="704.1" text-anchor="middle" font-family="Arial, sans-serif" font-size="15" font-weight="normal" fill="#475569">Record route, sources, and exceptions</text>
+<path d="M1360 292 L1360 312" fill="none" stroke="#475569" stroke-width="2.3" marker-end="url(#arrow)"/>
+<path d="M1360 400 L1360 420" fill="none" stroke="#475569" stroke-width="2.3" marker-end="url(#arrow)"/>
+<path d="M1360 508 L1360 528" fill="none" stroke="#475569" stroke-width="2.3" marker-end="url(#arrow)"/>
+<path d="M1360 616 L1360 636" fill="none" stroke="#475569" stroke-width="2.3" marker-end="url(#arrow)"/>
+<text x="1360" y="796.1" text-anchor="middle" font-family="Arial, sans-serif" font-size="15" font-weight="normal" fill="#166534">Deterministic start, adaptive depth,</text>
+<text x="1360" y="822.1" text-anchor="middle" font-family="Arial, sans-serif" font-size="15" font-weight="normal" fill="#166534">one routing source for both paths.</text>
+<text x="825" y="905.4" text-anchor="middle" font-family="Arial, sans-serif" font-size="16" font-weight="normal" fill="#475569">Transition: run compiler in shadow mode, compare its selections with actual agent loads, then promote one routing source.</text>
+</svg>

@@ -1,0 +1,78 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1400" height="1130" viewBox="0 0 1400 1130">
+<defs><marker id="arrow" markerWidth="9" markerHeight="9" refX="7" refY="4.5" orient="auto"><path d="M1 1 L8 4.5 L1 8" fill="none" stroke="#475569" stroke-width="1.8"/></marker></defs>
+<rect width="1400" height="1130" fill="#f8fafc"/>
+<text x="700" y="57.5" text-anchor="middle" font-family="Arial, sans-serif" font-size="28" font-weight="bold" fill="#0f172a">Capability architecture with reusable agent templates</text>
+<text x="700" y="84.8" text-anchor="middle" font-family="Arial, sans-serif" font-size="17" font-weight="normal" fill="#475569">Routing and context assembly live in the application; host adapters launch agents</text>
+<rect x="90" y="113" width="280" height="70" rx="14" fill="#e2e8f0" stroke="#cbd5e1" stroke-width="2"/>
+<text x="230" y="149.5" text-anchor="middle" font-family="Arial, sans-serif" font-size="19" font-weight="bold" fill="#0f172a">Human user</text>
+<text x="230" y="170.8" text-anchor="middle" font-family="Arial, sans-serif" font-size="14" font-weight="normal" fill="#475569">Browser</text>
+<rect x="560" y="113" width="280" height="70" rx="14" fill="#e2e8f0" stroke="#cbd5e1" stroke-width="2"/>
+<text x="700" y="149.5" text-anchor="middle" font-family="Arial, sans-serif" font-size="19" font-weight="bold" fill="#0f172a">AI agent (client)</text>
+<text x="700" y="170.8" text-anchor="middle" font-family="Arial, sans-serif" font-size="14" font-weight="normal" fill="#475569">MCP client in host</text>
+<rect x="1030" y="113" width="280" height="70" rx="14" fill="#e2e8f0" stroke="#cbd5e1" stroke-width="2"/>
+<text x="1170" y="149.5" text-anchor="middle" font-family="Arial, sans-serif" font-size="19" font-weight="bold" fill="#0f172a">Scripts / engineer</text>
+<text x="1170" y="170.8" text-anchor="middle" font-family="Arial, sans-serif" font-size="14" font-weight="normal" fill="#475569">Terminal or automation</text>
+<rect x="90" y="235" width="280" height="118" rx="14" fill="#dbeafe" stroke="#93c5fd" stroke-width="2"/>
+<text x="230" y="274.8" text-anchor="middle" font-family="Arial, sans-serif" font-size="20" font-weight="bold" fill="#1e3a8a">Web adapter</text>
+<text x="230" y="307.1" text-anchor="middle" font-family="Arial, sans-serif" font-size="15" font-weight="normal" fill="#334155">HTTP + HTML/CSS/JS</text>
+<text x="230" y="335.1" text-anchor="middle" font-family="Arial, sans-serif" font-size="15" font-weight="normal" fill="#334155">Python renderer optional</text>
+<rect x="560" y="235" width="280" height="118" rx="14" fill="#dbeafe" stroke="#93c5fd" stroke-width="2"/>
+<text x="700" y="274.8" text-anchor="middle" font-family="Arial, sans-serif" font-size="20" font-weight="bold" fill="#1e3a8a">MCP adapter</text>
+<text x="700" y="307.1" text-anchor="middle" font-family="Arial, sans-serif" font-size="15" font-weight="normal" fill="#334155">Tools / resources / prompts</text>
+<text x="700" y="335.1" text-anchor="middle" font-family="Arial, sans-serif" font-size="15" font-weight="normal" fill="#334155">Protocol + schema handling</text>
+<rect x="1030" y="235" width="280" height="118" rx="14" fill="#dbeafe" stroke="#93c5fd" stroke-width="2"/>
+<text x="1170" y="274.8" text-anchor="middle" font-family="Arial, sans-serif" font-size="20" font-weight="bold" fill="#1e3a8a">CLI adapter</text>
+<text x="1170" y="307.1" text-anchor="middle" font-family="Arial, sans-serif" font-size="15" font-weight="normal" fill="#334155">Commands + structured output</text>
+<text x="1170" y="335.1" text-anchor="middle" font-family="Arial, sans-serif" font-size="15" font-weight="normal" fill="#334155">Automation entry point</text>
+<path d="M230 183 L230 229" fill="none" stroke="#475569" stroke-width="2.2" marker-end="url(#arrow)"/>
+<path d="M230 353 L230 403" fill="none" stroke="#475569" stroke-width="2.2" marker-end="url(#arrow)"/>
+<path d="M700 183 L700 229" fill="none" stroke="#475569" stroke-width="2.2" marker-end="url(#arrow)"/>
+<path d="M700 353 L700 403" fill="none" stroke="#475569" stroke-width="2.2" marker-end="url(#arrow)"/>
+<path d="M1170 183 L1170 229" fill="none" stroke="#475569" stroke-width="2.2" marker-end="url(#arrow)"/>
+<path d="M1170 353 L1170 403" fill="none" stroke="#475569" stroke-width="2.2" marker-end="url(#arrow)"/>
+<rect x="80" y="410" width="1240" height="333" rx="14" fill="#dcfce7" stroke="#86efac" stroke-width="2"/>
+<text x="700" y="448.2" text-anchor="middle" font-family="Arial, sans-serif" font-size="24" font-weight="bold" fill="#14532d">Application services + domain model</text>
+<rect x="115" y="478" width="360" height="128" rx="14" fill="#f0fdf4" stroke="#86efac" stroke-width="2"/>
+<text x="295" y="517.8" text-anchor="middle" font-family="Arial, sans-serif" font-size="20" font-weight="bold" fill="#14532d">Task router</text>
+<text x="295" y="551.4" text-anchor="middle" font-family="Arial, sans-serif" font-size="16" font-weight="normal" fill="#166534">Choose task route</text>
+<text x="295" y="581.1" text-anchor="middle" font-family="Arial, sans-serif" font-size="15" font-weight="normal" fill="#166534">Select role or workflow template</text>
+<rect x="520" y="478" width="360" height="128" rx="14" fill="#f0fdf4" stroke="#86efac" stroke-width="2"/>
+<text x="700" y="517.8" text-anchor="middle" font-family="Arial, sans-serif" font-size="20" font-weight="bold" fill="#14532d">Workflow coordinator</text>
+<text x="700" y="551.4" text-anchor="middle" font-family="Arial, sans-serif" font-size="16" font-weight="normal" fill="#166534">Decide dispatch, joins, retries</text>
+<text x="700" y="581.1" text-anchor="middle" font-family="Arial, sans-serif" font-size="15" font-weight="normal" fill="#166534">Apply limits and approval gates</text>
+<rect x="925" y="478" width="360" height="128" rx="14" fill="#f0fdf4" stroke="#86efac" stroke-width="2"/>
+<text x="1105" y="517.8" text-anchor="middle" font-family="Arial, sans-serif" font-size="20" font-weight="bold" fill="#14532d">Context assembler</text>
+<text x="1105" y="551.4" text-anchor="middle" font-family="Arial, sans-serif" font-size="16" font-weight="normal" fill="#166534">Select rules, artifacts, state</text>
+<text x="1105" y="581.1" text-anchor="middle" font-family="Arial, sans-serif" font-size="15" font-weight="normal" fill="#166534">Prepare a bounded agent task</text>
+<path d="M475 542 L513 542" fill="none" stroke="#475569" stroke-width="2.2" marker-end="url(#arrow)"/>
+<path d="M880 542 L918 542" fill="none" stroke="#475569" stroke-width="2.2" marker-end="url(#arrow)"/>
+<rect x="115" y="634" width="1170" height="78" rx="14" fill="#f0fdf4" stroke="#86efac" stroke-width="2"/>
+<text x="700" y="665.8" text-anchor="middle" font-family="Arial, sans-serif" font-size="20" font-weight="bold" fill="#14532d">Domain operations</text>
+<text x="700" y="694.4" text-anchor="middle" font-family="Arial, sans-serif" font-size="16" font-weight="normal" fill="#166534">Feature state  •  reviews  •  search  •  workflow run state</text>
+<rect x="40" y="808" width="300" height="143" rx="14" fill="#fef3c7" stroke="#fcd34d" stroke-width="2"/>
+<text x="190" y="852.1" text-anchor="middle" font-family="Arial, sans-serif" font-size="18" font-weight="bold" fill="#78350f">Persistence + templates</text>
+<text x="190" y="890.1" text-anchor="middle" font-family="Arial, sans-serif" font-size="15" font-weight="normal" fill="#475569">Role and workflow templates</text>
+<text x="190" y="925.1" text-anchor="middle" font-family="Arial, sans-serif" font-size="15" font-weight="normal" fill="#475569">Feature and run state</text>
+<rect x="390" y="808" width="300" height="143" rx="14" fill="#fef3c7" stroke="#fcd34d" stroke-width="2"/>
+<text x="540" y="852.1" text-anchor="middle" font-family="Arial, sans-serif" font-size="18" font-weight="bold" fill="#78350f">Context sources</text>
+<text x="540" y="890.1" text-anchor="middle" font-family="Arial, sans-serif" font-size="15" font-weight="normal" fill="#475569">Rules / artifacts / resources</text>
+<text x="540" y="925.1" text-anchor="middle" font-family="Arial, sans-serif" font-size="15" font-weight="normal" fill="#475569">Selected per task</text>
+<rect x="740" y="808" width="300" height="143" rx="14" fill="#fef3c7" stroke="#fcd34d" stroke-width="2"/>
+<text x="890" y="852.1" text-anchor="middle" font-family="Arial, sans-serif" font-size="18" font-weight="bold" fill="#78350f">Jobs + external tools</text>
+<text x="890" y="890.1" text-anchor="middle" font-family="Arial, sans-serif" font-size="15" font-weight="normal" fill="#475569">Builds / Git / scheduled jobs</text>
+<text x="890" y="925.1" text-anchor="middle" font-family="Arial, sans-serif" font-size="15" font-weight="normal" fill="#475569">Bounded execution</text>
+<rect x="1090" y="808" width="300" height="143" rx="14" fill="#fef3c7" stroke="#fcd34d" stroke-width="2"/>
+<text x="1240" y="852.1" text-anchor="middle" font-family="Arial, sans-serif" font-size="18" font-weight="bold" fill="#78350f">Agent runner adapter</text>
+<text x="1240" y="890.1" text-anchor="middle" font-family="Arial, sans-serif" font-size="15" font-weight="normal" fill="#475569">Map host options; launch / monitor</text>
+<text x="1240" y="925.1" text-anchor="middle" font-family="Arial, sans-serif" font-size="15" font-weight="normal" fill="#475569">Host owns baseline config</text>
+<path d="M190 743 L190 802" fill="none" stroke="#475569" stroke-width="2.2" marker-end="url(#arrow)"/>
+<path d="M540 743 L540 802" fill="none" stroke="#475569" stroke-width="2.2" marker-end="url(#arrow)"/>
+<path d="M890 743 L890 802" fill="none" stroke="#475569" stroke-width="2.2" marker-end="url(#arrow)"/>
+<path d="M1240 743 L1240 802" fill="none" stroke="#475569" stroke-width="2.2" marker-end="url(#arrow)"/>
+<rect x="1090" y="1004" width="300" height="74" rx="14" fill="#e2e8f0" stroke="#cbd5e1" stroke-width="2"/>
+<text x="1240" y="1038.5" text-anchor="middle" font-family="Arial, sans-serif" font-size="19" font-weight="bold" fill="#0f172a">Child AI agents</text>
+<text x="1240" y="1061.8" text-anchor="middle" font-family="Arial, sans-serif" font-size="14" font-weight="normal" fill="#475569">Results return through adapter</text>
+<path d="M1223 951 L1223 998" fill="none" stroke="#475569" stroke-width="2.2" marker-end="url(#arrow)"/>
+<path d="M1257 998 L1257 951" fill="none" stroke="#475569" stroke-width="2.2" marker-end="url(#arrow)" stroke-dasharray="7 6"/>
+<text x="525" y="1045.4" text-anchor="middle" font-family="Arial, sans-serif" font-size="16" font-weight="normal" fill="#475569">Apply this pattern per standalone capability; extend an existing capability for related work.</text>
+</svg>
